@@ -124,9 +124,9 @@ Servots vinklar säger inget om vilket håll som är öppet, eftersom det beror 
 
 I fliken **Servokort** finns en testbänk för valfri kanal 0–15. Guiden skickar två signaler, två sekunder var, en åt varje håll. Du svarar om servot vred sig och stannade (vinkelservo), snurrade hela tiden (360°-servo) eller inte reagerade. Gäller det nötdoseringens kanal kan inställningen för skivan ändras med en knapp. Under **Skicka en egen signal** går det att prova valfri signal i en sekund.
 
-## Testa från statussidan
+## Testa från startsidan
 
-När du är inloggad (via https://lennart.cam/admin) visas rutan **Testa stationen** längst ner på https://lennart.cam/status. Den syns inte för andra besökare, och servern kontrollerar inloggningen vid varje tryck.
+När du är inloggad (via https://lennart.cam/admin) visas rutan **Testa stationen** på startsidan https://lennart.cam/ (under tittarsiffrorna). Den syns inte för andra besökare, och servern kontrollerar inloggningen vid varje tryck.
 
 | Knapp | Vad som händer |
 |---|---|

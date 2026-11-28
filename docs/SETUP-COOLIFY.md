@@ -40,7 +40,7 @@ Under **Storages** (eller **Persistent Storage**) [verifiera namn], lägg till e
 | Typ | Volume |
 | Destination Path (i containern) | `/data` |
 
-**Varför:** adminvyns inställningar för livebilden sparas i `/data/settings.json`. Utan volym återställs de vid varje deploy, och adminvyn visar en varning om det.
+**Varför:** adminvyns inställningar för livebilden sparas i `/data/settings.json`, och loggen över besöken med bilder i `/data/events`. Utan volym återställs de vid varje deploy, och adminvyn visar en varning om det.
 
 ## 3. Hälsokontroll och deploy
 

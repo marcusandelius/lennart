@@ -116,3 +116,7 @@ Byggt 2026-11-28. I klippbiblioteket (lennart.cam/admin/klipp) har klippets spel
 - Resultatet sparas i `/data/clipdetect` och visas direkt nästa gång. Ett klipp i taget räknas, så att servern inte tyngs.
 - Här i molnet tog `yolov8n-oiv7` cirka 71 ms och `yolov8s-oiv7` cirka 132 ms per bild. Servern är inte mätt.
 - Nästa modell att lägga till här är SpeciesNet, som bara är tänkt för servern.
+
+## Loggen på lennart.cam
+
+Byggd 2026-11-28. När vakten bestämmer sig skickar `pi/events.py` händelsen till servern: insläppt eller nekad, djur, säkerhet, ruta, om det blev en nöt, bilden och ett delningskort. Syns en människa skickas händelsen utan bild. Samma djur som nekas om och om igen blir en händelse högst varannan minut, men varje utmatad nöt blir alltid en egen händelse. Med metoden "ekorrpoang" räknas en ruta där ekorrens poäng räckte som ekorre i loggen, även om modellens högsta klass var något annat. Se [webbplatsen.md](webbplatsen.md).
