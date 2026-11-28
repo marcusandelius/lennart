@@ -259,10 +259,6 @@
             </div>
             <div class="seen" aria-live="polite"><b>Igenkänningen ser</b><ul id="ovseen"><li>–</li></ul><p class="hint" id="ovseenhint"></p></div>
             <div class="buttons"><button type="button" class="secondary" id="ovcambtn">Visa kameran</button>
-              <button type="button" class="secondary" id="roibtn">Markera skålens område</button>
-              <button type="button" class="secondary" id="roiclear" hidden>Hela bilden</button></div>
-            <p class="hint" id="roihint" hidden>Dra en ruta runt skålen och platsen där Lennart äter. Modellen tittar då där i högre upplösning, så att ett djur blir större för den. Var tredje titt gäller ändå hela bilden.</p>
-            <div class="buttons" style="margin-top:.4rem">
               <span class="hint" style="margin:0">Fungerar även när livebilden är av för besökarna.</span></div>
           </div>
           <div class="actions">
@@ -1014,7 +1010,7 @@
       : "Ställer sig på en exakt vinkel. Skivan hamnar på samma ställe varje gång.";
     if ($("calibAtime")) { calibTexts(); showSegments(); vTexts(); }
     $("stopOnly").hidden = S.doser_pause_ms === 0;
-    luckaSaved(); tbChannelHint(); tbUsText(); roiButtons();
+    luckaSaved(); tbChannelHint(); tbUsText();
     $("dispensehint360").textContent = S.doser_pause_ms === 0
       ? `Ett jämnt varv utan stopp: ${S.doser_rev_ms} ms framåt eller ${S.doser_rev_back_ms} ms bakåt. Utgår från att hålet står i plockläget.`
       : `Framåt: ${S.doser_up_ms} ms till utfallet, ett stopp på ${(S.doser_pause_ms / 1000).toLocaleString("sv-SE")} s, och ${S.doser_rev_ms - S.doser_up_ms} ms vidare runt. `
@@ -1537,54 +1533,7 @@
   const groupClass = g => g === "ekorre" ? "ekorre" : g === "människa" ? "manniska" : "";
   // Ekorrens egen poäng när modellen gissade på något annat, t.ex. "Katt 82 % · ekorre 34 %".
   const squirrelNote = d => d.class !== "Squirrel" && d.squirrel >= 0.1 ? ` · ekorre ${Math.round(d.squirrel * 100)} %` : "";
-  // ---------- skålens område ----------
-  let roiDrawing = false, roiStart = null, roiTemp = null;
-  const roiNow = () => S ? [S.recog_roi_x1, S.recog_roi_y1, S.recog_roi_x2, S.recog_roi_y2].map(v => v / 1000) : [0, 0, 1, 1];
-  const roiFull = r => r[0] === 0 && r[1] === 0 && r[2] === 1 && r[3] === 1;
-  function camGeom() {
-    const canvas = $("ovboxes"), img = $("ovcam");
-    const cw = canvas.clientWidth, ch = canvas.clientHeight, vw = img.naturalWidth, vh = img.naturalHeight;
-    if (!vw || !vh) return null;
-    const scale = Math.max(cw / vw, ch / vh);
-    return { ox: (cw - vw * scale) / 2, oy: (ch - vh * scale) / 2, w: vw * scale, h: vh * scale };
-  }
-  function roiButtons() {
-    $("roiclear").hidden = roiFull(roiNow());
-    $("roibtn").textContent = roiDrawing ? "Avbryt" : roiFull(roiNow()) ? "Markera skålens område" : "Ändra skålens område";
-    $("roihint").hidden = !roiDrawing;
-    $("ovboxes").style.pointerEvents = roiDrawing ? "auto" : "none";
-    $("ovboxes").style.cursor = roiDrawing ? "crosshair" : "";
-  }
-  $("roibtn").addEventListener("click", () => {
-    if (!roiDrawing && $("ovcam").hidden) { toast("Visa kameran först.", "no"); return; }
-    roiDrawing = !roiDrawing; roiTemp = roiStart = null; roiButtons();
-  });
-  $("roiclear").addEventListener("click", async () => {
-    if (await save({ recog_roi_x1: 0, recog_roi_y1: 0, recog_roi_x2: 1000, recog_roi_y2: 1000 })) roiButtons();
-  });
-  function roiPoint(e) {
-    const g = camGeom(), r = $("ovboxes").getBoundingClientRect();
-    if (!g) return null;
-    return [Math.min(1, Math.max(0, (e.clientX - r.left - g.ox) / g.w)), Math.min(1, Math.max(0, (e.clientY - r.top - g.oy) / g.h))];
-  }
-  $("ovboxes").addEventListener("pointerdown", e => {
-    if (!roiDrawing) return;
-    roiStart = roiPoint(e); roiTemp = null; $("ovboxes").setPointerCapture(e.pointerId);
-  });
-  $("ovboxes").addEventListener("pointermove", e => {
-    if (!roiDrawing || !roiStart) return;
-    const p = roiPoint(e);
-    if (p) roiTemp = [Math.min(roiStart[0], p[0]), Math.min(roiStart[1], p[1]), Math.max(roiStart[0], p[0]), Math.max(roiStart[1], p[1])];
-  });
-  $("ovboxes").addEventListener("pointerup", async () => {
-    if (!roiDrawing || !roiTemp) { roiStart = null; return; }
-    const v = roiTemp.map(x => Math.round(x * 1000));
-    roiStart = null;
-    if (v[2] - v[0] < 100 || v[3] - v[1] < 100) { toast("Området måste vara minst en tiondel av bilden åt båda hållen.", "no"); roiTemp = null; return; }
-    if (await save({ recog_roi_x1: v[0], recog_roi_y1: v[1], recog_roi_x2: v[2], recog_roi_y2: v[3] })) {
-      roiDrawing = false; roiTemp = null; roiButtons();
-    }
-  });
+
   async function pollSeen() {
     if (currentTab !== "oversikt" || document.hidden) return;
     try {
@@ -1625,13 +1574,6 @@
     const vw = img.naturalWidth, vh = img.naturalHeight, scale = Math.max(cw / vw, ch / vh);
     const ox = (cw - vw * scale) / 2, oy = (ch - vh * scale) / 2;
     ctx.font = "700 13px system-ui, sans-serif"; ctx.textBaseline = "top"; ctx.lineWidth = 2.5;
-    // Skålens område (gult, streckat), eller den ruta som dras just nu.
-    const roi = roiTemp || roiNow();
-    if (!roiFull(roi) || roiDrawing) {
-      ctx.setLineDash([8, 6]); ctx.strokeStyle = "#ffd23f";
-      ctx.strokeRect(ox + roi[0] * vw * scale, oy + roi[1] * vh * scale, (roi[2] - roi[0]) * vw * scale, (roi[3] - roi[1]) * vh * scale);
-      ctx.setLineDash([]);
-    }
     if (!ovLook || Date.now() / 1000 + ovOffset - ovLook.t > 2.5) return;      // ingen eller för gammal titt
     for (const d of ovLook.items) {
       const x = ox + d.box[0] * vw * scale, y = oy + d.box[1] * vh * scale;

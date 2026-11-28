@@ -67,11 +67,7 @@ def _clean(raw: dict) -> dict | None:
         if isinstance(sq, (int, float)) and not isinstance(sq, bool) and 0 <= sq <= 1:
             item["squirrel"] = round(float(sq), 3)   # ekorrens poäng i rutan, även när en annan klass vann
         out.append(item)
-    roi = raw.get("roi")
-    look = {"t": round(float(t), 3), "items": out}
-    if isinstance(roi, list) and len(roi) == 4 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in roi):
-        look["roi"] = [round(float(v), 4) for v in roi]   # titten gällde bara området runt skålen
-    return look
+    return {"t": round(float(t), 3), "items": out}
 
 
 class SightingStore:

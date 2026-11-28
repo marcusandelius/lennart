@@ -95,7 +95,6 @@ Byggt 2026-11-28, efter att modellen ofta trott att Lennart är en katt.
 
 - **Ekorrens poäng i varje ruta.** Modellen ger en sannolikhet för alla 601 klasser i varje ruta. `detect.py` sparar nu även ekorrens (`squirrel`), också när till exempel Cat vann. Översikten i adminvyn visar det som "Katt 82 % · ekorre 34 %".
 - **Metod** (adminvyn, Skärmen → Igenkänning): *Toppklass* är som från början. Med *Ekorrpoäng* räknas en ruta som ekorre när ekorrens poäng är minst `recog_squirrel_min_pct`, och då ger den aldrig ACCESS DENIED. Standard är Toppklass tills utvärderingen visar något bättre.
-- **Skålens område** (översikten → Markera skålens område): modellen tittar på området i högre upplösning, så att ett djur blir större för den. Var tredje titt gäller hela bilden, så att människor hittas överallt och suddningen fungerar.
 - **Utvärdering:** `detect.py --eval` kör metoderna på stationens klipp som är märkta i klipparkivet (märkningarna hämtas från servern med enhetsnyckeln). Den visar per metod hur många klipp som blev rätt, hur många ekorrar som hittades och hur många fel nötter det hade blivit. Beslutsregeln är densamma som vaktens (`judge` i `detect.py`): två bilder i rad.
 
 ```bash

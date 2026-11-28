@@ -82,24 +82,12 @@ class Detector:
         canvas[top:top + nh, left:left + nw] = resized
         return canvas, scale, left, top
 
-    def detect(self, rgb: np.ndarray, conf: float = CONF_THRESHOLD, roi=None) -> list[dict]:
+    def detect(self, rgb: np.ndarray, conf: float = CONF_THRESHOLD) -> list[dict]:
         """Hitta objekt i en RGB-bild (höjd × bredd × 3). Rutorna anges i bildens egna bildpunkter.
-
-        roi = (x1, y1, x2, y2) i andelar av bilden: titta bara på det området. Det skalas upp till
-        modellens 640 punkter, så ett djur där blir större än om hela bilden krymps. Rutorna räknas
-        tillbaka till hela bildens bildpunkter.
 
         Varje ruta får också "squirrel": ekorrens egen poäng i rutan, även när en annan klass vann.
         Modellen tror ofta att ekorren är en katt, men ger ändå ekorren en del av poängen.
         """
-        if roi is not None:
-            h, w = rgb.shape[:2]
-            ox, oy = int(roi[0] * w), int(roi[1] * h)
-            crop = rgb[oy:int(roi[3] * h), ox:int(roi[2] * w)]
-            found = self.detect(crop, conf)
-            for d in found:
-                d["box"] = [d["box"][0] + ox, d["box"][1] + oy, d["box"][2] + ox, d["box"][3] + oy]
-            return found
         canvas, scale, left, top = self._letterbox(rgb)
         x = canvas.transpose(2, 0, 1)[None].astype(np.float32) / 255.0
         out = self.session.run(None, {self.input_name: x})[0][0]   # (4 + klasser, 8400)
@@ -132,13 +120,6 @@ class Detector:
 
 
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
-
-
-def roi_of(cfg: dict):
-    """Området runt skålen ur inställningarna, som andelar av bilden, eller None för hela bilden."""
-    roi = [cfg.get(k, d) / 1000 for k, d in (("recog_roi_x1", 0), ("recog_roi_y1", 0),
-                                              ("recog_roi_x2", 1000), ("recog_roi_y2", 1000))]
-    return None if roi == [0.0, 0.0, 1.0, 1.0] else roi
 
 
 def judge(found: list[dict], cfg: dict) -> dict:
@@ -261,58 +242,50 @@ def evaluate(args) -> int:
         return 1
     import settings_backup
     saved = settings_backup.load() or {}
-    base = {k: saved.get(k, d) for k, d in (("guard_squirrel_pct", 50), ("guard_other_pct", 45),
-                                            ("recog_roi_x1", 0), ("recog_roi_y1", 0), ("recog_roi_x2", 1000), ("recog_roi_y2", 1000))}
-    roi = roi_of(base)
-    # Metoderna som jämförs. Varje bild körs genom modellen en gång per synfält (hela bilden och området).
-    methods = [("Toppklass", "hel", {"recog_method": "topp"})]
+    base = {k: saved.get(k, d) for k, d in (("guard_squirrel_pct", 50), ("guard_other_pct", 45))}
+    # Metoderna som jämförs. Varje bild körs genom modellen en gång, och alla metoder bedömer samma fynd.
+    methods = [("Toppklass", {"recog_method": "topp"})]
     for pct in (15, 25, 35):
-        methods.append((f"Ekorrpoäng {pct} %", "hel", {"recog_method": "ekorrpoang", "recog_squirrel_min_pct": pct}))
-    if roi is not None:
-        methods += [(f"{name} + område", "område", cfg) for name, _, cfg in list(methods)]
+        methods.append((f"Ekorrpoäng {pct} %", {"recog_method": "ekorrpoang", "recog_squirrel_min_pct": pct}))
     detector = Detector(threads=2)
-    print(f"Modell: {MODEL_PATH.name}. Område runt skålen: {'inget' if roi is None else roi}. "
-          f"En bild per {args.every:g} s.\n")
-    results = {name: [] for name, _, _ in methods}
+    print(f"Modell: {MODEL_PATH.name}. En bild per {args.every:g} s.\n")
+    results = {name: [] for name, _ in methods}
     rows, times, cat_hits, squirrel_frames = [], [], 0, 0
     for path, truth in clips:
-        per_method = {name: [] for name, _, _ in methods}
+        per_method = {name: [] for name, _ in methods}
         for rgb in video_frames(path, args.every):
-            views = {"hel": None, "område": roi} if roi is not None else {"hel": None}
-            found_by_view = {}
-            for view, r in views.items():
-                started = time.perf_counter()
-                found_by_view[view] = detector.detect(rgb, roi=r)
-                times.append((time.perf_counter() - started) * 1000)
+            started = time.perf_counter()
+            found = detector.detect(rgb)
+            times.append((time.perf_counter() - started) * 1000)
             if truth == "ekorre":
-                top = max(found_by_view["hel"], key=lambda d: d["score"], default=None)
+                top = max(found, key=lambda d: d["score"], default=None)
                 if top is not None:
                     squirrel_frames += 1
                     cat_hits += top["class"] == "Cat"
-            for name, view, cfg in methods:
-                per_method[name].append(frame_verdict(judge(found_by_view[view], {**base, **cfg})))
+            for name, cfg in methods:
+                per_method[name].append(frame_verdict(judge(found, {**base, **cfg})))
         row = {"klipp": path.stem, "märkt": truth}
-        for name, _, _ in methods:
+        for name, _ in methods:
             verdict = clip_verdict(per_method[name])
             results[name].append((truth, verdict))
             row[name] = verdict
         rows.append(row)
-        print(f"{path.stem} ({truth}): " + " · ".join(f"{n}: {row[n]}" for n, _, _ in methods))
+        print(f"{path.stem} ({truth}): " + " · ".join(f"{n}: {row[n]}" for n, _ in methods))
 
     print("\nResultat per metod (klipp):")
-    for name, _, _ in methods:
+    for name, _ in methods:
         pairs = results[name]
         right = sum(t == v for t, v in pairs)
         sq_total = sum(t == "ekorre" for t, _ in pairs)
         sq_found = sum(t == v == "ekorre" for t, v in pairs)
         wrong_nut = sum(t != "ekorre" and v == "ekorre" for t, v in pairs)
-        print(f"  {name:28} rätt {right}/{len(pairs)} · ekorrar hittade {sq_found}/{sq_total}"
+        print(f"  {name:20} rätt {right}/{len(pairs)} · ekorrar hittade {sq_found}/{sq_total}"
               f" · fel nöt (inte ekorre men nöt) {wrong_nut}")
     if squirrel_frames:
         print(f"\nI ekorrklippen var modellens säkraste ruta en katt i {cat_hits} av {squirrel_frames} bilder.")
     if times:
         t = np.array(times)
-        print(f"Tid per bild och synfält: median {np.median(t):.0f} ms ({len(t)} körningar)")
+        print(f"Tid per bild: median {np.median(t):.0f} ms ({len(t)} körningar)")
     out = args.csv.with_name("utvardering.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="", encoding="utf-8") as f:

@@ -44,7 +44,6 @@ class Guard:
         self.today = time.strftime("%Y-%m-%d")
         self.last_event = ""
         self.seconds_per_look = None
-        self.looks = 0
         threading.Thread(target=self._run, name="vakt", daemon=True).start()
 
     @property
@@ -147,14 +146,8 @@ class Guard:
             if not self._load():
                 time.sleep(30)    # försök igen om en stund
                 continue
-            # Med ett område runt skålen tittar modellen där i högre upplösning, men var tredje titt
-            # gäller hela bilden, så att människor hittas överallt (suddningen) och översikten ser allt.
-            from detect import roi_of
-            roi = roi_of(self.device)
-            self.looks += 1
-            use_roi = roi if roi is not None and self.looks % 3 else None
             try:
-                found = self.detector.detect(frame, roi=use_roi)
+                found = self.detector.detect(frame)
             except Exception as e:
                 self.error = f"{type(e).__name__}: {e}"[:150]
                 time.sleep(5)
@@ -163,7 +156,7 @@ class Guard:
             self.seconds_per_look = time.monotonic() - started
             if self.on_look:
                 try:
-                    self.on_look(found, frame_t, frame.shape[1], frame.shape[0], use_roi)
+                    self.on_look(found, frame_t, frame.shape[1], frame.shape[0])
                 except Exception as e:
                     print(f"Vakten: rutorna kunde inte skickas vidare: {type(e).__name__}: {e}", flush=True)
             if not deciding:

@@ -98,9 +98,6 @@ DEFAULTS = {
     # räknas, som från början. "ekorrpoang": ekorrens egen poäng räknas även när en annan klass (ofta katt) vinner.
     "recog_method": "topp",
     "recog_squirrel_min_pct": 25,   # ekorrpoäng som krävs med metoden ekorrpoang [provas fram med detect.py --eval]
-    # Område runt skålen i promille av bilden. Modellen tittar då på området i högre upplösning.
-    # Hela bilden (0, 0, 1000, 1000) betyder inget område. Var tredje titt gäller ändå hela bilden.
-    "recog_roi_x1": 0, "recog_roi_y1": 0, "recog_roi_x2": 1000, "recog_roi_y2": 1000,
     "doser_reverse": False,    # vänd riktningen om skivan snurrar åt fel håll
     # Inspelning av klipp vid rörelse, för att samla material till igenkänningen.
     "recording_enabled": False,  # av tills admin slår på det
@@ -125,8 +122,7 @@ LIMITS = {
     "doser_up_back_ms": (50, 20000), "doser_rev_back_ms": (300, 20000), "doser_pause_ms": (0, 2000),
     "guard_squirrel_pct": (30, 95), "guard_other_pct": (30, 95), "guard_open_s": (5, 120),
     "guard_denied_s": (5, 120), "guard_cooldown_s": (0, 3600), "guard_max_per_day": (0, 500),
-    "recog_squirrel_min_pct": (5, 95), "recog_roi_x1": (0, 1000), "recog_roi_y1": (0, 1000),
-    "recog_roi_x2": (0, 1000), "recog_roi_y2": (0, 1000),
+    "recog_squirrel_min_pct": (5, 95),
     "rec_fps": (5, 15), "motion_sensitivity": (2, 200), "pre_roll_s": (0, 5),
     "post_roll_s": (2, 30), "max_clip_s": (10, 90), "min_brightness": (0, 100),
     "clips_max_gb": (1, 500),
@@ -141,8 +137,7 @@ CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS
            "recog_method": ("topp", "ekorrpoang")}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
-DEVICE_KEYS = ("recog_method", "recog_squirrel_min_pct", "recog_roi_x1", "recog_roi_y1", "recog_roi_x2", "recog_roi_y2",
-               "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
+DEVICE_KEYS = ("recog_method", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
                "guard_cooldown_s", "guard_max_per_day", "camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
                "servo_min_us", "servo_max_us", "dispense_angle", "pick_angle", "dispense_move_ms",
                "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle",
@@ -188,9 +183,6 @@ COMBINATIONS = (
      "Tiden till utfallet måste vara kortare än tiden för ett helt varv"),
     (("doser_up_back_ms", "doser_rev_back_ms"), lambda r: r["doser_up_back_ms"] < r["doser_rev_back_ms"],
      "Tiden till utfallet bakåt måste vara kortare än tiden för ett helt varv bakåt"),
-    (("recog_roi_x1", "recog_roi_y1", "recog_roi_x2", "recog_roi_y2"),
-     lambda r: r["recog_roi_x2"] - r["recog_roi_x1"] >= 100 and r["recog_roi_y2"] - r["recog_roi_y1"] >= 100,
-     "Området runt skålen måste vara minst en tiondel av bilden åt båda hållen"),
     (("pick_angle", "dispense_angle"), lambda r: r["dispense_angle"] - r["pick_angle"] >= 20,
      "Utmatningsvinkeln måste vara minst 20° större än plocklägets vinkel"),
 )
