@@ -14,7 +14,7 @@ Måtten kommer från takets geometri i model/patch5.py (HANDOFF):
 
 Användning:  python3 tools/nockbjalke.py nockbjalke.stl          (hel mittrygg)
              python3 tools/nockbjalke.py nockbjalke-latt.stl --latt  (mittstolpar vid tvärbjälkarna)
-Kräver:      pip install manifold3d trimesh numpy
+Kräver:      pip install manifold3d trimesh numpy matplotlib (matplotlib för texten)
 Utskrift:    som den kommer ut, med nocken uppåt och mittryggen och benen mot bädden.
              Inget stödmaterial behövs: benens undersida lutar ca 43°.
 Limning:     långsam tvåkomponents epoxi (30 min eller mer) på båda ytorna, slipade med
@@ -28,7 +28,7 @@ import sys
 
 import numpy as np
 import trimesh
-from manifold3d import CrossSection, Manifold
+from manifold3d import CrossSection, FillRule, Manifold
 
 HW, PEAK = 85.0, 240.0
 K = 80 / 85                                   # takets lutning
@@ -45,6 +45,7 @@ POCKET_MARGIN = 1.0   # urtaget är så här mycket större än kilen runt om
 TIE_W, TIE_T = 8.0, 3.0   # tvärbjälkarnas bredd längs nocken och tjocklek
 FOOT = 3.0            # plan fot längs benens nederkant, så att de inte börjar som en knivsegg mot bädden
 APEX_CUT = 2.0
+LABEL_H, LABEL_DEPTH = 5.0, 0.6   # graverad text FRAM/BAK: höjd och djup
 RIB_POSTS = "--latt" in sys.argv   # lätt variant: mittryggen bara som stolpar vid tvärbjälkarna        # nocken fasas av så mycket (mm, lodrätt), så att bjälken inte rider på takets innernock
 
 
@@ -70,6 +71,19 @@ def key_solid(yc, shrink=0.06, depth=3.0, below=0.0):
     return pl ^ band
 
 
+def text_solid(text: str, height: float, depth: float) -> Manifold:
+    """Text som solid, centrerad kring origo, spegelvänd så att den läses rätt underifrån."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextPath
+
+    path = TextPath((0, 0), text, size=height, prop=FontProperties(family="DejaVu Sans", weight="bold"))
+    polys = [np.array(p) for p in path.to_polygons() if len(p) >= 3]
+    xs = np.concatenate([p[:, 0] for p in polys]); ys = np.concatenate([p[:, 1] for p in polys])
+    cx, cy = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
+    polys = [np.c_[-(p[:, 0] - cx), p[:, 1] - cy] for p in polys]   # spegla i x
+    return CrossSection(polys, FillRule.EvenOdd).extrude(depth)
+
+
 def beam() -> Manifold:
     z_bed = zu(LEG_X) - LEG_T                 # benens nedre kant blir bädden
     xc = APEX_CUT / K                         # där fasen möter takets undersida
@@ -93,6 +107,9 @@ def beam() -> Manifold:
     for yc in KEYS_Y:
         # urtag i bjälkens ovansida, där de gamla kilarna sitter
         b -= key_solid(yc, shrink=-POCKET_MARGIN, depth=0.5, below=POCKET_DEPTH)
+    # FRAM på främre tvärbjälken och BAK på bakre, graverat i undersidan
+    for word, y0 in (("FRAM", ties[0]), ("BAK", ties[-1])):
+        b -= text_solid(word, LABEL_H, LABEL_DEPTH + 0.01).translate([0, y0 + TIE_W / 2, z_bed - 0.01])
     return b.translate([0, 0, -z_bed])         # bädden vid z = 0
 
 
