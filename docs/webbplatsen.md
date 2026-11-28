@@ -6,7 +6,7 @@ Byggd 2026-11-28 efter konceptförslaget **A · Kontrollrummet** (Marcus val bla
 
 | Svenska | Engelska | Innehåll |
 |---|---|---|
-| `/` | `/en` | **Live.** Kameran som övervakningsmonitor med AI-rutor, klocka och REC. Bredvid visas **skärmen på huset**, en kopia av stationens skärm i en ram som husets framsida (falurött, vit list, svart skärmram): VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED eller ACCESS DENIED med glitch, med samma typsnitt, storlek och placering som stationen ritar (`access_screen` i `pi/main.py`). Där finns också morgonens briefing, nötter i dag, nekade i dag, hotnivå, dagens incidentlogg och tittarsiffror. Inloggad admin ser dessutom **Testa stationen**. |
+| `/` | `/en` | **Live.** Kameran som övervakningsmonitor med AI-rutor, klocka och REC. Bredvid visas **skärmen på huset**, en kopia av stationens skärm med dess svarta kant: VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED eller ACCESS DENIED, med samma typsnitt, storlek och placering som stationen ritar (`access_screen` i `pi/main.py`). Glitchen kommer vid varje byte av läge och dessutom ibland av sig själv (var 6:e–20:e sekund) medan skärmen väntar. Där finns också briefingen, nötter i dag, nekade i dag, hotnivå, dagens incidentlogg och tittarsiffror. Inloggad admin ser **Testa stationen**, med **Simulera besök av Lennart** (kommandot `simulate_visit`: ACCESS GRANTED, luckan upp, en nöt, luckan stängs efter `guard_open_s`). |
 | `/logg` | `/en/log` | **Loggen.** Alla besök, filtrerbara på insläppta och nekade, grupperade per dag. |
 | `/logg/<id>` | `/en/log/<id>` | **Rapporten** för ett besök: bilden med rutan och stämpeln, fakta, rapporttext och knappar för att dela och spara delningskortet. Inloggad admin kan ta bort händelsen. |
 | `/efterlysta` | `/en/wanted` | **Efterlysta.** Lennart som behörig, och en efterlysningsaffisch per art som nekats. |
@@ -83,6 +83,8 @@ Gamla adresser som `/admin#luckan` och `/admin#wifi` leder till rätt flik. Pane
 ## Huset i 3D
 
 Om Lennart visar 3D-modellen av huset, version 9 (med plockskivan), från förhandsgranskningen i claude.ai. `tools/house_model.py` gör om delarna till `server/static/model/house.json` och `house.bin.gz` (16-bitars hörn och index, ca 1,3 MB komprimerat). Visaren är `server/static/house3d.js` med three.js r128 (`server/static/vendor/`, MIT). Allt ligger på vår egen server och skickas gzip-komprimerat. Sidan visar först en bild av huset (`house-poster.jpg`). Modellen hämtas när besökaren trycker **Visa i 3D**. Den snurrar sakta tills man rör den. Det går att dra, zooma och lyfta av taket.
+
+Utöver modellen ritar visaren (inte i 3D-filerna): **skärmen** bakom glaset, som växlar mellan VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED och ACCESS DENIED i stationens stil, **kameran** (kretskort, linsfattning och glas) bakom gavelfönstret, och en **kabel** som kommer ut ur ett hål på baksidan, ringlar över gräset och försvinner ner i mörkret utanför golvskivan. Baksidan visar med flit bara ett hål: de andra (Ø16, ventilationen, öppningen och skruvhålen) täcks av proppar i väggens färg. Den riktiga stationen har fler hål.
 
 ## Briefingen och solen
 

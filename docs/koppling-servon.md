@@ -130,6 +130,7 @@ När du är inloggad (via https://lennart.cam/admin) visas rutan **Testa station
 
 | Knapp | Vad som händer |
 |---|---|
+| Simulera besök av Lennart | Som när kameran känner igen Lennart: ACCESS GRANTED på skärmen, luckan öppnas, en nöt matas ut och luckan stängs efter tiden **Luckan öppen** (15 s från början). Kräver att luckans lägen är sparade. |
 | Plockskivan | Samma rörelse som **Testa utmatning** i adminvyn. |
 | Lilla servot | MG90S på kanal 1 sveper mellan 10° och 170° i 3 sekunder och släpps sedan. |
 | ACCESS GRANTED / ACCESS DENIED | Skärmen visar bilden i 4 sekunder och går sedan tillbaka till sitt vanliga läge. |
