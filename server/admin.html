@@ -1550,7 +1550,7 @@
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { ovCamStop(); stopPreview(); }
-    else if (currentTab === "oversikt" && ovCamWanted()) ovCamStart();
+    else if (currentTab === "kontrollrum" && ovCamWanted()) ovCamStart();
   });
 
   // ---------- vad igenkänningen ser (översikten) ----------
@@ -1559,7 +1559,7 @@
   let ovLook = null, ovOffset = 0, ovLast = 0;
   const groupClass = g => g === "ekorre" ? "ekorre" : g === "människa" ? "manniska" : g ? "djur" : "";
   async function pollSeen() {
-    if (currentTab !== "oversikt" || document.hidden) return;
+    if (currentTab !== "kontrollrum" || document.hidden) return;
     try {
       const r = await fetch(`/api/admin/sightings?since=${ovLast}`, { cache: "no-store" });
       if (!r.ok) return;
