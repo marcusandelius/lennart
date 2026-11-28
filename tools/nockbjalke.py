@@ -16,7 +16,10 @@ Användning:  python3 tools/nockbjalke.py nockbjalke.stl
 Kräver:      pip install manifold3d trimesh numpy
 Utskrift:    som den kommer ut, med nocken uppåt och mittryggen och benen mot bädden.
              Inget stödmaterial behövs: benens undersida lutar ca 43°.
-Limning:     tvåkomponents epoxi på båda ytorna, slipade med grovt sandpapper.
+Limning:     långsam tvåkomponents epoxi (30 min eller mer) på båda ytorna, slipade med
+             korn 80–120 och avfettade. Fasen i nocken blir en limficka.
+Råd från Fable (2026-11-28): skriv ut med nocken uppåt, 0,2 mm lager, 4 väggar,
+5 topp- och bottenlager, 40 % gyroid, brätte 5 mm, sömmen mot en gavelände.
 """
 
 import math
@@ -39,6 +42,7 @@ KEYS_Y = (40.0, 110.0)
 POCKET_DEPTH = 1.0    # urtag över de gamla kilarna
 POCKET_MARGIN = 1.0   # urtaget är så här mycket större än kilen runt om
 TIE_W, TIE_T = 8.0, 3.0   # tvärbjälkarnas bredd längs nocken och tjocklek
+APEX_CUT = 2.0        # nocken fasas av så mycket (mm, lodrätt), så att bjälken inte rider på takets innernock
 
 
 def ccw(pts):
@@ -65,7 +69,8 @@ def key_solid(yc, shrink=0.06, depth=3.0, below=0.0):
 
 def beam() -> Manifold:
     z_bed = zu(LEG_X) - LEG_T                 # benens nedre kant blir bädden
-    profile = [(-LEG_X, zu(LEG_X)), (0, PEAK), (LEG_X, zu(LEG_X)),
+    xc = APEX_CUT / K                         # där fasen möter takets undersida
+    profile = [(-LEG_X, zu(LEG_X)), (-xc, PEAK - APEX_CUT), (xc, PEAK - APEX_CUT), (LEG_X, zu(LEG_X)),
                (LEG_X, zu(LEG_X) - LEG_T), (RIB, zu(RIB) - LEG_T), (RIB, z_bed),
                (-RIB, z_bed), (-RIB, zu(RIB) - LEG_T), (-LEG_X, zu(LEG_X) - LEG_T)]
     b = xz_prism(profile, Y0, Y1)
