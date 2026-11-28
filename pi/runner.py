@@ -10,6 +10,7 @@ Inget här ändrar något. Omstart vid fel sköts av systemd (se docs/SETUP-PI.m
 
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -22,7 +23,8 @@ KNOWN_ERRORS = (
     ("re-configure the runner", "Runnern behöver registreras om (docs/SETUP-PI.md, steg 5)."),
 )
 
-_cache: dict = {"at": -CACHE_S, "value": None}
+_cache: dict = {"at": None, "value": None}
+_lock = threading.Lock()   # heartbeat och extrarapporter efter servokommandon kan fråga samtidigt
 
 
 def unit_name() -> str | None:
@@ -69,19 +71,26 @@ def _log_problem() -> str | None:
 
 def status() -> tuple[str | None, str | None]:
     """(tillstånd, beskrivning), t.ex. ("active", "Igång sedan 28 nov 21:10. 0 omstarter.")."""
-    now = time.monotonic()
-    if now - _cache["at"] < CACHE_S:
+    with _lock:
+        now = time.monotonic()
+        if _cache["at"] is not None and now - _cache["at"] < CACHE_S and _cache["value"] is not None:
+            return _cache["value"]
+        try:
+            _cache["value"] = _read()
+        except Exception as e:   # statusen får aldrig stoppa rapporten till lennart.cam
+            _cache["value"] = (None, f"Kunde inte läsa runnerns status: {type(e).__name__}: {e}"[:200])
+        _cache["at"] = now
         return _cache["value"]
-    _cache["at"] = now
+
+
+def _read() -> tuple[str | None, str | None]:
     unit = unit_name()
     if unit is None:
-        _cache["value"] = ("missing", "Hittar ingen runnertjänst på stationen.")
-        return _cache["value"]
+        return ("missing", "Hittar ingen runnertjänst på stationen.")
     try:
         props = _show(unit)
     except (OSError, subprocess.SubprocessError) as e:
-        _cache["value"] = (None, f"Kunde inte läsa runnerns status: {e}"[:200])
-        return _cache["value"]
+        return (None, f"Kunde inte läsa runnerns status: {e}"[:200])
     state = props.get("ActiveState") or "unknown"
     parts = []
     if state == "active":
@@ -101,8 +110,7 @@ def status() -> tuple[str | None, str | None]:
         parts.append(problem)
         if state == "active":
             state = "problem"
-    _cache["value"] = (state, " ".join(parts)[:200])
-    return _cache["value"]
+    return (state, " ".join(parts)[:200])
 
 
 if __name__ == "__main__":

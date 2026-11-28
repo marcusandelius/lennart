@@ -122,7 +122,11 @@ class Heartbeat:
 
     def _run(self) -> None:
         while not self._stop.is_set():
-            self.send_once()
+            try:
+                self.send_once()
+            except Exception as e:
+                # Ett fel i en rapport får aldrig stoppa heartbeaten, annars syns stationen inte alls.
+                print(f"Heartbeat: rapporten kunde inte byggas: {type(e).__name__}: {e}", flush=True)
             self._stop.wait(INTERVAL_S)
 
     def start(self) -> None:
