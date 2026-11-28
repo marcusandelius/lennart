@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="/static/logo.webp">
 <link rel="stylesheet" href="/static/site.css">
+<style>@font-face { font-family:"Lennart Mono"; font-weight:700; font-display:swap; src:url(/static/fonts/liberation-mono-bold-latin.woff2) format("woff2"); }</style>
 <style>
   main { padding:1.5rem 0 3rem; max-width:54rem; }
   .top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1rem; margin-bottom:1rem; }
@@ -184,8 +185,11 @@
   .seen b { display:block; font-size:.9rem; }
   .seen ul { list-style:none; margin:.35rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.35rem; }
   .seen li { font-size:.88rem; font-weight:700; padding:.15rem .55rem; border-radius:999px; background:var(--surface); border:1px solid var(--line); }
-  .seen li.ekorre { background:#ff8a2a; color:#14201a; border-color:#ff8a2a; }
-  .seen li.manniska { background:#5aa9ff; color:#0d1a2a; border-color:#5aa9ff; }
+  /* Samma färger och typsnitt som rutorna (static/detbox.js): grön ekorre, röd andra djur, blå människa. */
+  .seen li { font-family:"Lennart Mono", "Liberation Mono", "Courier New", monospace; text-transform:uppercase; letter-spacing:.02em; }
+  .seen li.ekorre { background:#5CFF8F; color:#06120B; border-color:#5CFF8F; }
+  .seen li.djur { background:#FF6B5C; color:#1A0806; border-color:#FF6B5C; }
+  .seen li.manniska { background:#8DB8FF; color:#0D1A2A; border-color:#8DB8FF; }
   .seen li small { font-weight:500; opacity:.75; }
   .seen .hint { margin:.35rem 0 0; }
   .camoff { display:grid; place-items:center; aspect-ratio:16/9; border-radius:10px; background:var(--paper); border:1px dashed var(--line); color:var(--ink-2); text-align:center; padding:1rem; }
@@ -215,10 +219,10 @@
 <body>
 <div class="wrap">
   <header class="site-head">
-    <a class="brand" href="/status" aria-label="Lennart.cam, till statussidan"><img src="/static/logo.webp" alt="Lennart.cam" width="720" height="490"></a>
+    <a class="brand" href="/" aria-label="Lennart.cam, till startsidan"><img src="/static/logo.webp" alt="Lennart.cam" width="720" height="490"></a>
     <div class="inline">
       <nav class="nav" aria-label="Sidor">
-        <a href="/status">Status</a>
+        <a href="/">Live</a>
         <a href="/demo">Demo</a>
         <a href="/admin" aria-current="page">Admin</a>
         <a href="/admin/klipp">Klipp</a>
@@ -963,6 +967,7 @@
 
 <p id="toast" role="status" aria-live="polite"></p>
 
+<script src="/static/detbox.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const $$ = sel => document.querySelectorAll(sel);
@@ -1538,10 +1543,7 @@
   // Adminvyn visar allt modellen hittar, även människor och osäkra fynd. Kamerabilden här är
   // nästan i realtid, så den senaste titten ritas direkt ovanpå.
   let ovLook = null, ovOffset = 0, ovLast = 0;
-  const groupClass = g => g === "ekorre" ? "ekorre" : g === "människa" ? "manniska" : "";
-  // Ekorrens egen poäng när modellen gissade på något annat, t.ex. "Katt 82 % · ekorre 34 %".
-  const squirrelNote = d => d.class !== "Squirrel" && d.squirrel >= 0.1 ? ` · ekorre ${Math.round(d.squirrel * 100)} %` : "";
-
+  const groupClass = g => g === "ekorre" ? "ekorre" : g === "människa" ? "manniska" : g ? "djur" : "";
   async function pollSeen() {
     if (currentTab !== "oversikt" || document.hidden) return;
     try {
@@ -1562,38 +1564,21 @@
     if (!ovLook.items.length) { const li = document.createElement("li"); li.textContent = "Inget"; list.append(li); }
     for (const d of ovLook.items) {
       const li = document.createElement("li"); li.className = groupClass(d.group);
-      li.textContent = `${d.label} ${Math.round(d.score * 100)} %${squirrelNote(d)} `;
+      li.textContent = `${Detbox.label(d)} `;
       const small = document.createElement("small"); small.textContent = d.class; li.append(small);
       list.append(li);
     }
-    $("ovseenhint").textContent = `Senaste titt för ${Math.max(0, Math.round(age))} s sedan. Orange: ekorre, blå: människa. Under 50 % är modellen osäker.`;
+    $("ovseenhint").textContent = `Senaste titt för ${Math.max(0, Math.round(age))} s sedan. Grön: ekorre, röd: andra djur, blå: människa. Under 50 % är modellen osäker (streckad ram).`;
   }
   setInterval(pollSeen, 1000);
+  // Rutorna ritas av static/detbox.js, i samma stil som på startsidan.
   function drawOvBoxes() {
     requestAnimationFrame(drawOvBoxes);
-    const canvas = $("ovboxes"), img = $("ovcam"), dpr = window.devicePixelRatio || 1;
-    const cw = canvas.clientWidth, ch = canvas.clientHeight;
-    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
-      canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
-    }
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+    const img = $("ovcam"), { ctx, cw, ch } = Detbox.prepare($("ovboxes"));
     if (img.hidden || !img.naturalWidth) return;
-    const vw = img.naturalWidth, vh = img.naturalHeight, scale = Math.max(cw / vw, ch / vh);
-    const ox = (cw - vw * scale) / 2, oy = (ch - vh * scale) / 2;
-    ctx.font = "700 13px system-ui, sans-serif"; ctx.textBaseline = "top"; ctx.lineWidth = 2.5;
     if (!ovLook || Date.now() / 1000 + ovOffset - ovLook.t > 2.5) return;      // ingen eller för gammal titt
-    for (const d of ovLook.items) {
-      const x = ox + d.box[0] * vw * scale, y = oy + d.box[1] * vh * scale;
-      const w = (d.box[2] - d.box[0]) * vw * scale, h = (d.box[3] - d.box[1]) * vh * scale;
-      const color = d.group === "ekorre" ? "#ff8a2a" : d.group === "människa" ? "#5aa9ff" : "#ffffff";
-      ctx.setLineDash(d.score < 0.5 ? [6, 4] : []);
-      ctx.strokeStyle = color; ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
-      const text = `${d.label} ${Math.round(d.score * 100)} %${squirrelNote(d)}`, tw = ctx.measureText(text).width + 10;
-      const ty = y >= 20 ? y - 20 : y + 2;
-      ctx.fillStyle = color; ctx.fillRect(x - 1, ty, tw, 18);
-      ctx.fillStyle = "#14201a"; ctx.fillText(text, x + 4, ty + 3);
-    }
+    const rect = Detbox.fit(cw, ch, img.naturalWidth, img.naturalHeight);
+    if (rect) Detbox.draw(ctx, rect, ovLook.items);
   }
   requestAnimationFrame(drawOvBoxes);
 
