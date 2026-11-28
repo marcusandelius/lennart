@@ -40,8 +40,11 @@
   .detect select { font:inherit; padding:.4rem .5rem; border-radius:9px; border:1px solid var(--line); background:var(--surface); color:var(--ink); }
   .seenrow { display:flex; flex-wrap:wrap; gap:.3rem; min-height:1.6rem; }
   .seenrow span { font-size:.85rem; font-weight:700; padding:.12rem .5rem; border-radius:999px; background:var(--surface); border:1px solid var(--line); }
-  .seenrow span.ekorre { background:#ff8a2a; color:#14201a; border-color:#ff8a2a; }
-  .seenrow span.manniska { background:#5aa9ff; color:#0d1a2a; border-color:#5aa9ff; }
+  /* Samma färger och typsnitt som rutorna (static/detbox.js): grön ekorre, röd andra djur, blå människa. */
+  .seenrow span { font-family:"Lennart Mono", "Liberation Mono", "Courier New", monospace; text-transform:uppercase; letter-spacing:.02em; }
+  .seenrow span.ekorre { background:#5CFF8F; color:#06120B; border-color:#5CFF8F; }
+  .seenrow span.djur { background:#FF6B5C; color:#1A0806; border-color:#FF6B5C; }
+  .seenrow span.manniska { background:#8DB8FF; color:#0D1A2A; border-color:#8DB8FF; }
   dialog .bar { padding:.8rem 1rem 1rem; display:grid; gap:.6rem; }
   dialog .row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
   .msg { min-height:1.4em; margin:0; font-weight:600; }
@@ -172,6 +175,7 @@
   </form>
 </dialog>
 
+<script src="/static/detbox.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   let clips = [], labels = {}, filter = "alla", current = null;
@@ -293,8 +297,7 @@
   const det = { clip: null, model: null, frames: [], status: "", timer: null };
   let dmodel = "yolov8n-oiv7";
   try { dmodel = localStorage.getItem("lennart-klippmodell") || dmodel; } catch (e) {}
-  const gclass = g => g === "ekorre" ? "ekorre" : g === "människa" ? "manniska" : "";
-  const sqNote = d => d.class !== "Squirrel" && d.squirrel >= 0.1 ? ` · ekorre ${Math.round(d.squirrel * 100)} %` : "";
+  const gclass = g => g === "ekorre" ? "ekorre" : g === "människa" ? "manniska" : g ? "djur" : "";
   async function detPoll(start = false) {
     if (!det.clip) return;
     const clip = det.clip, model = det.model;
@@ -356,23 +359,15 @@
       const row = $("dseen"); row.replaceChildren();
       if (f) for (const d of f.items.length ? f.items : [{ label: "Inget", score: -1 }]) {
         const el = document.createElement("span"); el.className = gclass(d.group);
-        el.textContent = d.score < 0 ? d.label : `${d.label} ${Math.round(d.score * 100)} %${sqNote(d)}`;
+        el.textContent = d.score < 0 ? d.label : Detbox.label(d);
         row.append(el);
       }
     }
     if (!f) return;
     // Videon visas med svarta kanter om formatet inte stämmer (object-fit: contain).
-    const scale = Math.min(cw / v.videoWidth, ch / v.videoHeight), w = v.videoWidth * scale, h = v.videoHeight * scale;
-    const ox = (cw - w) / 2, oy = (ch - h) / 2;
-    ctx.font = "700 13px system-ui, sans-serif"; ctx.textBaseline = "top"; ctx.lineWidth = 2.5;
-    for (const d of f.items) {
-      const x = ox + d.box[0] * w, y = oy + d.box[1] * h, bw = (d.box[2] - d.box[0]) * w, bh = (d.box[3] - d.box[1]) * h;
-      const color = d.group === "ekorre" ? "#ff8a2a" : d.group === "människa" ? "#5aa9ff" : "#ffffff";
-      ctx.setLineDash(d.score < 0.5 ? [6, 4] : []); ctx.strokeStyle = color; ctx.strokeRect(x, y, bw, bh); ctx.setLineDash([]);
-      const text = `${d.label} ${Math.round(d.score * 100)} %${sqNote(d)}`, tw = ctx.measureText(text).width + 10;
-      const ty = y >= 20 ? y - 20 : y + 2;
-      ctx.fillStyle = color; ctx.fillRect(x - 1, ty, tw, 18); ctx.fillStyle = "#14201a"; ctx.fillText(text, x + 4, ty + 3);
-    }
+    // Rutorna ritas av static/detbox.js, i samma stil som på startsidan och i adminvyn.
+    const rect = Detbox.fit(cw, ch, v.videoWidth, v.videoHeight, true);
+    if (rect) Detbox.draw(ctx, rect, f.items);
   }
   requestAnimationFrame(drawDetections);
 
