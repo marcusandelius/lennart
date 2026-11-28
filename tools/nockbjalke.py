@@ -42,6 +42,7 @@ KEYS_Y = (40.0, 110.0)
 POCKET_DEPTH = 1.0    # urtag över de gamla kilarna
 POCKET_MARGIN = 1.0   # urtaget är så här mycket större än kilen runt om
 TIE_W, TIE_T = 8.0, 3.0   # tvärbjälkarnas bredd längs nocken och tjocklek
+FOOT = 3.0            # plan fot längs benens nederkant, så att de inte börjar som en knivsegg mot bädden
 APEX_CUT = 2.0        # nocken fasas av så mycket (mm, lodrätt), så att bjälken inte rider på takets innernock
 
 
@@ -70,9 +71,11 @@ def key_solid(yc, shrink=0.06, depth=3.0, below=0.0):
 def beam() -> Manifold:
     z_bed = zu(LEG_X) - LEG_T                 # benens nedre kant blir bädden
     xc = APEX_CUT / K                         # där fasen möter takets undersida
+    xf = LEG_X - FOOT
     profile = [(-LEG_X, zu(LEG_X)), (-xc, PEAK - APEX_CUT), (xc, PEAK - APEX_CUT), (LEG_X, zu(LEG_X)),
-               (LEG_X, zu(LEG_X) - LEG_T), (RIB, zu(RIB) - LEG_T), (RIB, z_bed),
-               (-RIB, z_bed), (-RIB, zu(RIB) - LEG_T), (-LEG_X, zu(LEG_X) - LEG_T)]
+               (LEG_X, z_bed), (xf, z_bed), (xf, zu(xf) - LEG_T),
+               (RIB, zu(RIB) - LEG_T), (RIB, z_bed), (-RIB, z_bed), (-RIB, zu(RIB) - LEG_T),
+               (-xf, zu(xf) - LEG_T), (-xf, z_bed), (-LEG_X, z_bed)]
     b = xz_prism(profile, Y0, Y1)
     # tvärbjälkar i benens nederkant: i båda ändar och i mitten
     tie = [(-LEG_X, z_bed), (LEG_X, z_bed), (LEG_X, z_bed + TIE_T), (-LEG_X, z_bed + TIE_T)]
