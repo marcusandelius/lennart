@@ -211,13 +211,14 @@ class Recorder:
 
     def feed(self, rgb: np.ndarray) -> None:
         """Anropas med varje kamerabild (RGB, redan roterad)."""
+        now = time.monotonic()
+        # Rörelsen mäts alltid, även när inspelningen är av: livebilden använder den för att välja bildtakt.
+        motion = self._detect(rgb, now)
         if not self.enabled:
             if self.clip is not None:
                 self._end_clip()
             self.pre_roll.clear()
             return
-        now = time.monotonic()
-        motion = self._detect(rgb, now)
         frame = self._scale(rgb)
 
         if self.clip is not None and frame.shape != self.clip.shape:

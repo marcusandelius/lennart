@@ -47,7 +47,10 @@ DEFAULTS = {
     "resolution": "640x360",
     "fps": 2,               # bilder per sekund
     "quality": 70,          # JPEG-kvalitet, 30–90
-    "max_view_min": 5,      # efter så här många minuter får besökaren klicka igen
+    # När inget rör sig framför kameran skickas glesare bilder i lägre kvalitet, och full takt
+    # så fort något rör sig. Stationen skickar bara när någon tittar, oavsett hur många.
+    "live_idle_s": 3,       # sekunder mellan bilderna när inget rör sig
+    "live_idle_quality": 45,  # JPEG-kvalitet när inget rör sig
     "camera_rotation": 0,   # vrid kamerabilden, t.ex. om kameran sitter på sidan
     "display_mode": "camera",  # kamerabilden, VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED, ACCESS DENIED eller demoläget
     "lcd_spi_mhz": 32,         # skärmens SPI-hastighet
@@ -93,7 +96,7 @@ DEFAULTS = {
 }
 
 LIMITS = {
-    "fps": (1, 10), "quality": (30, 90), "max_view_min": (1, 30),
+    "fps": (1, 10), "quality": (30, 90), "live_idle_s": (1, 30), "live_idle_quality": (20, 90),
     "servo_doser_channel": (0, 15), "servo_lucka_channel": (0, 15),
     "servo_min_us": (400, 1500), "servo_max_us": (1500, 2600),
     "dispense_angle": (30, 180), "pick_angle": (0, 90), "dispense_move_ms": (300, 5000),
@@ -423,7 +426,8 @@ class Settings:
 
     def for_pi(self) -> dict:
         width, height = RESOLUTIONS[self.values["resolution"]]
-        return {"width": width, "height": height, "fps": self.values["fps"], "quality": self.values["quality"]}
+        return {"width": width, "height": height, "fps": self.values["fps"], "quality": self.values["quality"],
+                "idle_s": self.values["live_idle_s"], "idle_quality": self.values["live_idle_quality"]}
 
 
 class LiveRelay:
@@ -535,6 +539,6 @@ class LiveRelay:
             "max_viewers": MAX_VIEWERS,
             "resolution": f"{width} × {height}",
             "fps": self.settings.values["fps"],
-            "max_view_min": self.settings.values["max_view_min"],
+            "idle_s": self.settings.values["live_idle_s"],
             "last_frame_age_s": round(age) if age is not None else None,
         }

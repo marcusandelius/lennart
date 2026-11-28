@@ -47,6 +47,7 @@ import re
 
 import admin
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
+from stats import ViewerStats
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
                   RESOLUTIONS, LiveRelay, Settings, clean_wifi, masked, validate_command)
 
@@ -114,6 +115,7 @@ _wifi: dict = {}                    # stationens senaste wifirapport, bara för 
 settings = Settings(DATA_DIR)
 relay = LiveRelay(settings)
 clips = ClipStore(DATA_DIR)
+stats = ViewerStats(DATA_DIR)
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
 CLIP_UPLOAD = re.compile(r"^/api/clips/([0-9a-f-]+)(/thumb)?$")
@@ -147,6 +149,16 @@ def status_payload(public: bool = False) -> dict:
         "server_version": SERVER_VERSION,
         "heartbeats": count,
     }
+
+
+def live_info() -> dict:
+    """Livebildens läge och tittarsiffrorna, för startsidan. Inget om enskilda besökare."""
+    return {**relay.info(), "stats": stats.snapshot()}
+
+
+def device_reply() -> dict:
+    """Svaret till Pi:n: inställningar och kommandon, plus tittarsiffrorna så att stationen har en kopia."""
+    return {**relay.device_reply(), "stats": stats.snapshot(), "needs_stats": stats.fresh}
 
 
 def wifi_payload() -> dict | None:
@@ -257,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/status":
             self._json(200, status_payload(public=True))
         elif path == "/api/live/info":
-            self._json(200, relay.info())
+            self._json(200, live_info())
         elif path == "/live.mjpg":
             # ?admin=1 är adminvyns kamerabild: kräver inloggning och fungerar även när livebilden är av.
             admin_view = parse_qs(urlparse(self.path).query).get("admin") == ["1"]
@@ -273,7 +285,7 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     known = 0
                 relay.wait_for_device(known, timeout=LIVE_WAIT_S)
-                self._json(200, relay.device_reply())
+                self._json(200, device_reply())
         elif path == "/admin":
             if not admin.enabled():
                 self._html("login", 503, fel="Adminvyn är inte påslagen. Sätt ADMIN_PASSWORD i Coolify.")
@@ -386,9 +398,10 @@ class Handler(BaseHTTPRequestHandler):
     def _stream_live(self, admin_view: bool = False) -> None:
         """Skicka livebilden som en ström av JPEG-bilder (multipart/x-mixed-replace).
 
-        Webbläsaren visar strömmen i en vanlig <img>. Strömmen slutar efter
-        max_view_min minuter, när admin stänger av livebilden, eller när Pi:n
-        slutar skicka bilder.
+        Webbläsaren visar strömmen i en vanlig <img>. Strömmen pågår tills besökaren
+        stänger eller pausar (startsidan pausar när fliken inte syns), admin stänger av
+        livebilden, eller Pi:n slutar skicka bilder. Ingen tidsgräns: när inget rör sig
+        skickar stationen glesa bilder, och den skickar bara en ström hur många som än tittar.
         """
         if not settings.values["live_enabled"] and not admin_view:
             self._json(503, {"fel": "Livebilden är avstängd"})
@@ -396,6 +409,9 @@ class Handler(BaseHTTPRequestHandler):
         if not relay.add_viewer(admin_view):
             self._json(503, {"fel": "Många tittar just nu. Försök igen om en stund."})
             return
+        if not admin_view:
+            stats.session(parse_qs(urlparse(self.path).query).get("s", [None])[0])
+            stats.viewers(relay.viewers)
         try:
             self.send_response(200)
             self.send_header("Content-Type", f"multipart/x-mixed-replace; boundary={BOUNDARY.decode()}")
@@ -403,14 +419,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("X-Accel-Buffering", "no")
             self.send_header("Connection", "close")
             self.end_headers()
-            deadline = time.monotonic() + settings.values["max_view_min"] * 60
             last_id, last_frame_at = relay.frame_id, time.monotonic()  # vänta på en färsk bild
-            while time.monotonic() < deadline:
+            while True:
                 got = relay.wait_frame(last_id, timeout=5, admin=admin_view)
                 if got is None:
                     if not settings.values["live_enabled"] and not admin_view:
                         break
-                    if time.monotonic() - last_frame_at > NO_FRAME_GIVE_UP_S:
+                    # Utan rörelse kommer bilderna glest, så vänta längre än så innan strömmen ges upp.
+                    if time.monotonic() - last_frame_at > NO_FRAME_GIVE_UP_S + 2 * settings.values["live_idle_s"]:
                         break
                     continue
                 last_id, jpeg = got
@@ -445,6 +461,15 @@ class Handler(BaseHTTPRequestHandler):
                     _wifi.clear()
                     _wifi.update(clean_wifi(raw), received_at=time.time())
                 self._json(200, {"ok": True})
+        elif path == "/api/device/stats":
+            if self._device_ok():
+                raw = self._read_json(4096)
+                if raw is None:
+                    return
+                adopted = stats.adopt(raw)
+                if adopted:
+                    print("Tittarsiffrorna återställdes från stationens kopia", flush=True)
+                self._json(200, {"adopted": adopted})
         elif path == "/api/device/settings":
             if self._device_ok():
                 raw = self._read_json(64 * 1024)
@@ -468,7 +493,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"fel": "Inte en JPEG-bild"})
                 return
             relay.put_frame(jpeg)
-            self._json(200, {"continue": relay.wanted, **relay.device_reply()})
+            self._json(200, {"continue": relay.wanted, **device_reply()})
         elif path == "/api/admin/clips/bulk":
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})

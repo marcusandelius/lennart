@@ -276,7 +276,9 @@ def main() -> int:
     if saved:
         on_config(saved)
 
-    live = LiveSender(lambda: latest["rgb"], on_config, on_commands)
+    # Livebilden går i full takt när något rör sig. Rörelsen mäts av inspelningen (även när den är av).
+    live = LiveSender(lambda: latest["rgb"], on_config, on_commands,
+                      is_moving=lambda: recorder.motion >= device.get("motion_sensitivity", 10))
     live.start()
     uploader.start()
 

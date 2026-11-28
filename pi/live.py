@@ -1,6 +1,8 @@
 """Förbindelsen med lennart.cam: livebild, inställningar och kommandon.
 
-Livebilden skickas bara när någon tittar.
+Livebilden skickas bara när någon tittar, och bara en ström hur många som än tittar:
+servern delar ut den. När inget rör sig framför kameran skickas en bild med några
+sekunders mellanrum i lägre kvalitet, och full takt så fort något rör sig.
 
 Pi:n håller ett anrop öppet mot /api/live/wait. Servern svarar så fort en
 besökare öppnar livebilden, och då skickar Pi:n JPEG-bilder till
@@ -25,9 +27,11 @@ from PIL import Image
 
 import settings_backup
 
+ACTIVE_HOLD_S = 5.0   # så länge full takt behålls efter senaste rörelsen
+
 
 class LiveSender:
-    def __init__(self, get_frame, on_config, on_commands) -> None:
+    def __init__(self, get_frame, on_config, on_commands, is_moving=None) -> None:
         url = urlparse(os.environ.get("LENNART_SERVER_URL", ""))
         self.secure = url.scheme == "https"
         self.host = url.netloc
@@ -35,6 +39,8 @@ class LiveSender:
         self.get_frame = get_frame       # ger senaste kamerabilden (RGB, numpy) eller None
         self.on_config = on_config       # anropas med nya inställningar från adminvyn
         self.on_commands = on_commands   # anropas med kommandon från adminvyn
+        self.is_moving = is_moving       # True när något rör sig framför kameran
+        self._stats_sent = False         # har kopian av tittarsiffrorna skickats till servern?
         self.config_version = 0          # vilken version av inställningarna Pi:n har
         self._backup_sent = False        # har kopian av inställningarna skickats till servern?
         self.active = False              # True medan någon tittar
@@ -87,6 +93,24 @@ class LiveSender:
             self._backup_sent = False    # nästa gång servern saknar inställningar skickas kopian igen
         elif not self._backup_sent:
             self._send_backup()
+        # Samma sak för tittarsiffrorna på startsidan.
+        if isinstance(reply.get("stats"), dict) and not reply.get("needs_stats"):
+            settings_backup.save_stats(reply["stats"])
+            self._stats_sent = False
+        elif reply.get("needs_stats") and not self._stats_sent:
+            self._send_stats()
+
+    def _send_stats(self) -> None:
+        saved = settings_backup.load_stats()
+        self._stats_sent = True          # ett försök per gång servern ber om dem
+        if not saved:
+            return
+        try:
+            answer = self._request("POST", "/api/device/stats", json.dumps(saved).encode(), "application/json", timeout=10)
+            if answer.get("adopted"):
+                print("Servern saknade tittarsiffror och fick stationens kopia", flush=True)
+        except Exception as e:
+            print(f"Kopian av tittarsiffrorna kunde inte skickas: {type(e).__name__}: {e}", flush=True)
 
     def _send_backup(self) -> None:
         saved = settings_backup.load()
@@ -111,29 +135,47 @@ class LiveSender:
         img.save(buf, "JPEG", quality=quality)
         return buf.getvalue()
 
+    def _moving(self) -> bool:
+        try:
+            return bool(self.is_moving()) if self.is_moving else True
+        except Exception:
+            return True
+
     def _stream(self, cfg: dict) -> None:
-        """Skicka bilder tills servern säger att ingen tittar längre."""
+        """Skicka bilder tills servern säger att ingen tittar längre.
+
+        Full takt och kvalitet när något rör sig (och några sekunder efteråt), annars en bild
+        med idle_s sekunders mellanrum i idle_quality. En äldre server utan de värdena får alltid full takt.
+        """
         self.active = True
         print(f"Livebild: någon tittar, skickar {cfg['width']}×{cfg['height']} i {cfg['fps']} bilder/s", flush=True)
-        sent = 0
+        sent, active_until = 0, 0.0
         try:
             while not self._stop.is_set():
                 started = time.monotonic()
-                self.fps = float(cfg["fps"])
+                if self._moving() or "idle_s" not in cfg:
+                    active_until = started + ACTIVE_HOLD_S
+                active = sent == 0 or started < active_until
+                self.fps = float(cfg["fps"]) if active else 1 / cfg["idle_s"]
                 rgb = self.get_frame()
                 if rgb is None:
                     time.sleep(0.5)  # kameran har inte levererat någon bild än
                     continue
-                jpeg = self.encode(rgb, cfg["width"], cfg["height"], cfg["quality"])
+                quality = cfg["quality"] if active else cfg.get("idle_quality", cfg["quality"])
+                jpeg = self.encode(rgb, cfg["width"], cfg["height"], quality)
                 reply = self._request("POST", "/api/live/frame", jpeg, "image/jpeg", timeout=10)
                 self._handle(reply)
                 sent += 1
                 if not reply.get("continue"):
                     break
                 cfg = reply  # admin kan ha ändrat upplösning eller bilder per sekund
-                spare = 1 / self.fps - (time.monotonic() - started)
-                if spare > 0:
-                    time.sleep(spare)
+                # Vänta till nästa bild. Utan rörelse kollas det ofta om något börjar röra sig,
+                # så att full takt kommer direkt i stället för efter flera sekunder.
+                next_at = started + 1 / self.fps
+                while not self._stop.is_set() and time.monotonic() < next_at:
+                    if not active and self._moving():
+                        break
+                    time.sleep(min(0.2, max(0.0, next_at - time.monotonic())))
         finally:
             self.active = False
             print(f"Livebild: ingen tittar längre ({sent} bilder skickade)", flush=True)
