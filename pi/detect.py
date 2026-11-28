@@ -31,7 +31,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-MODEL_PATH = Path(os.environ.get("LENNART_MODEL", Path(__file__).parent / "models" / "yolov8n-oiv7.onnx"))
+MODEL_DIR = Path(__file__).parent / "models"
+MODEL_PATH = Path(os.environ.get("LENNART_MODEL", MODEL_DIR / "yolov8n-oiv7.onnx"))
+
+
+def model_path(name: str) -> Path:
+    """Sökvägen till en modell som valts i adminvyn, t.ex. "yolov8s-oiv7". Okänd eller saknad: standardmodellen."""
+    path = MODEL_DIR / f"{name}.onnx"
+    return path if name.replace("-", "").isalnum() and path.exists() else MODEL_PATH
 INPUT_SIZE = 640
 CONF_THRESHOLD = 0.25   # lägsta sannolikhet för att en ruta ska räknas
 IOU_THRESHOLD = 0.45    # så mycket två rutor får överlappa innan den svagare kastas
@@ -244,48 +251,61 @@ def evaluate(args) -> int:
     saved = settings_backup.load() or {}
     base = {k: saved.get(k, d) for k, d in (("guard_squirrel_pct", 50), ("guard_other_pct", 45))}
     # Metoderna som jämförs. Varje bild körs genom modellen en gång, och alla metoder bedömer samma fynd.
-    methods = [("Toppklass", {"recog_method": "topp"})]
+    rules = [("Toppklass", {"recog_method": "topp"})]
     for pct in (15, 25, 35):
-        methods.append((f"Ekorrpoäng {pct} %", {"recog_method": "ekorrpoang", "recog_squirrel_min_pct": pct}))
-    detector = Detector(threads=2)
-    print(f"Modell: {MODEL_PATH.name}. En bild per {args.every:g} s.\n")
-    results = {name: [] for name, _ in methods}
-    rows, times, cat_hits, squirrel_frames = [], [], 0, 0
+        rules.append((f"Ekorrpoäng {pct} %", {"recog_method": "ekorrpoang", "recog_squirrel_min_pct": pct}))
+    # Varje modell körs på varje bild en gång, och alla metoder bedömer samma fynd.
+    names = [m.strip() for m in args.modeller.split(",") if m.strip()]
+    detectors = {}
+    for name in names:
+        path = MODEL_DIR / f"{name}.onnx"
+        if path.exists():
+            detectors[name] = Detector(path, threads=2)
+        else:
+            print(f"Modellen {name} finns inte i {MODEL_DIR}, hoppar över den.")
+    short = {name: name.replace("-oiv7", "") for name in detectors}
+    methods = [(f"{short[m]} {r}" if len(detectors) > 1 else r, m, cfg) for m in detectors for r, cfg in rules]
+    print(f"Modeller: {', '.join(detectors)}. En bild per {args.every:g} s.\n")
+    results = {name: [] for name, _, _ in methods}
+    rows, times, cat_hits, squirrel_frames = [], {m: [] for m in detectors}, {m: 0 for m in detectors}, 0
     for path, truth in clips:
-        per_method = {name: [] for name, _ in methods}
+        per_method = {name: [] for name, _, _ in methods}
         for rgb in video_frames(path, args.every):
-            started = time.perf_counter()
-            found = detector.detect(rgb)
-            times.append((time.perf_counter() - started) * 1000)
+            found_by_model = {}
+            for m, det in detectors.items():
+                started = time.perf_counter()
+                found_by_model[m] = det.detect(rgb)
+                times[m].append((time.perf_counter() - started) * 1000)
+                if truth == "ekorre":
+                    top = max(found_by_model[m], key=lambda d: d["score"], default=None)
+                    cat_hits[m] += top is not None and top["class"] == "Cat"
             if truth == "ekorre":
-                top = max(found, key=lambda d: d["score"], default=None)
-                if top is not None:
-                    squirrel_frames += 1
-                    cat_hits += top["class"] == "Cat"
-            for name, cfg in methods:
-                per_method[name].append(frame_verdict(judge(found, {**base, **cfg})))
+                squirrel_frames += 1
+            for name, m, cfg in methods:
+                per_method[name].append(frame_verdict(judge(found_by_model[m], {**base, **cfg})))
         row = {"klipp": path.stem, "märkt": truth}
-        for name, _ in methods:
+        for name, _, _ in methods:
             verdict = clip_verdict(per_method[name])
             results[name].append((truth, verdict))
             row[name] = verdict
         rows.append(row)
-        print(f"{path.stem} ({truth}): " + " · ".join(f"{n}: {row[n]}" for n, _ in methods))
+        print(f"{path.stem} ({truth}): " + " · ".join(f"{n}: {row[n]}" for n, _, _ in methods))
 
     print("\nResultat per metod (klipp):")
-    for name, _ in methods:
+    for name, _, _ in methods:
         pairs = results[name]
         right = sum(t == v for t, v in pairs)
         sq_total = sum(t == "ekorre" for t, _ in pairs)
         sq_found = sum(t == v == "ekorre" for t, v in pairs)
         wrong_nut = sum(t != "ekorre" and v == "ekorre" for t, v in pairs)
-        print(f"  {name:20} rätt {right}/{len(pairs)} · ekorrar hittade {sq_found}/{sq_total}"
+        print(f"  {name:28} rätt {right}/{len(pairs)} · ekorrar hittade {sq_found}/{sq_total}"
               f" · fel nöt (inte ekorre men nöt) {wrong_nut}")
-    if squirrel_frames:
-        print(f"\nI ekorrklippen var modellens säkraste ruta en katt i {cat_hits} av {squirrel_frames} bilder.")
-    if times:
-        t = np.array(times)
-        print(f"Tid per bild: median {np.median(t):.0f} ms ({len(t)} körningar)")
+    print()
+    for m in detectors:
+        if squirrel_frames:
+            print(f"{m}: i ekorrklippen var den säkraste rutan en katt i {cat_hits[m]} av {squirrel_frames} bilder.")
+        if times[m]:
+            print(f"{m}: tid per bild median {np.median(np.array(times[m])):.0f} ms")
     out = args.csv.with_name("utvardering.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="", encoding="utf-8") as f:
@@ -302,6 +322,8 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=0, help="bara de N senaste klippen")
     parser.add_argument("--every", type=float, default=0.5, help="sekunder mellan bilderna som testas (standard 0,5)")
     parser.add_argument("--csv", type=Path, default=Path.home() / "lennart-data" / "detektering-test.csv")
+    parser.add_argument("--modeller", default="yolov8n-oiv7,yolov8s-oiv7",
+                        help="modeller att jämföra med --eval, kommaseparerade (filer i models/)")
     parser.add_argument("--eval", action="store_true",
                         help="jämför vaktens metoder på klippen som är märkta i klipparkivet på lennart.cam")
     args = parser.parse_args()

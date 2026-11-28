@@ -44,6 +44,7 @@ class Guard:
         self.today = time.strftime("%Y-%m-%d")
         self.last_event = ""
         self.seconds_per_look = None
+        self.model_name = None
         threading.Thread(target=self._run, name="vakt", daemon=True).start()
 
     @property
@@ -63,7 +64,7 @@ class Guard:
             return f"Igenkänningen fungerar inte: {self.error}"
         if self.detector is None:
             return "Igenkänningen startar"
-        parts = ["Igenkänningen är på"]
+        parts = [f"Igenkänningen är på ({self.model_name})"]
         if self.seconds_per_look:
             parts.append(f"{self.seconds_per_look:.1f} s per bild")
         parts.append(f"nötter i dag {self.fed_today} av {self.device.get('guard_max_per_day', 20)}")
@@ -120,14 +121,17 @@ class Guard:
     # ---------- tråden ----------
 
     def _load(self) -> bool:
-        if self.detector is not None:
+        wanted = self.device.get("recog_model", "yolov8n-oiv7")
+        if self.detector is not None and self.model_name == wanted:
             return True
         try:
-            from detect import Detector
+            from detect import Detector, model_path
             # Två trådar: modellen får två av Pi:ns fyra kärnor, så att videokodningen (stream.py) hinner med.
-            self.detector = Detector(threads=2)
+            path = model_path(wanted)
+            self.detector = Detector(path, threads=2)
+            self.model_name = wanted
             self.error = ""
-            print("Vakten: modellen är laddad", flush=True)
+            print(f"Vakten: modellen {path.name} är laddad", flush=True)
             return True
         except Exception as e:
             self.error = f"{type(e).__name__}: {e}"[:150]

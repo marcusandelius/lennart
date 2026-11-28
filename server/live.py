@@ -97,6 +97,7 @@ DEFAULTS = {
     # Hur ekorren känns igen (pi/guard.py, pi/detect.py). "topp": bara modellens högsta klass i varje ruta
     # räknas, som från början. "ekorrpoang": ekorrens egen poäng räknas även när en annan klass (ofta katt) vinner.
     "recog_method": "topp",
+    "recog_model": "yolov8n-oiv7",  # liten och snabb, eller yolov8s-oiv7: större, bättre och ungefär dubbelt så långsam
     "recog_squirrel_min_pct": 25,   # ekorrpoäng som krävs med metoden ekorrpoang [provas fram med detect.py --eval]
     "doser_reverse": False,    # vänd riktningen om skivan snurrar åt fel håll
     # Inspelning av klipp vid rörelse, för att samla material till igenkänningen.
@@ -128,16 +129,17 @@ LIMITS = {
     "clips_max_gb": (1, 500),
 }
 
+RECOG_MODELS = ("yolov8n-oiv7", "yolov8s-oiv7")   # ONNX-filer i pi/models, se docs/igenkanning.md
 STREAM_QUALITIES = ("auto", "720p", "540p", "360p", "360p-5")
 BOOL_KEYS = ("blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
 DOSER_SERVOS = ("360", "vinkel")
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark"), "stream_quality": STREAM_QUALITIES,
-           "recog_method": ("topp", "ekorrpoang")}
+           "recog_method": ("topp", "ekorrpoang"), "recog_model": RECOG_MODELS}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
-DEVICE_KEYS = ("recog_method", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
+DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
                "guard_cooldown_s", "guard_max_per_day", "camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
                "servo_min_us", "servo_max_us", "dispense_angle", "pick_angle", "dispense_move_ms",
                "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle",

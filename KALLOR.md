@@ -79,6 +79,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 - **PCA9685-register** i `pi/servo.py` (MODE1, PRESCALE, LED0_ON_L, frekvens 50 Hz): från NXP:s datablad för PCA9685 [verifiera länk].
 - **ST7789-kommandon** i `pi/display.py`: från Sitronix datablad för ST7789 och Waveshares beskrivning av Pico-LCD-2 [verifiera länk].
 - **YOLOv8n tränad på Open Images V7** (`yolov8n-oiv7`), Ultralytics, [docs](https://docs.ultralytics.com/datasets/detect/open-images-v7/). Licens: AGPL-3.0. Exporterad till ONNX och inlagd som `pi/models/yolov8n-oiv7.onnx` 2026-11-20, se [docs/igenkanning.md](docs/igenkanning.md).
+- **YOLOv8s tränad på Open Images V7** (`yolov8s-oiv7`), Ultralytics, samma källa och licens (AGPL-3.0). Större än n-modellen. Exporterad till ONNX och inlagd som `pi/models/yolov8s-oiv7.onnx` 2026-11-28, så att den kan väljas i adminvyn och jämföras med `detect.py --eval`.
 - **Open Images V7** (Google), som modellen är tränad på, [webbplats](https://storage.googleapis.com/openimages/web/factsfigures_v7.html). Licens: annoteringarna CC BY 4.0, bilderna listade som CC BY 2.0.
 - **ONNX Runtime** (Microsoft), kör modellen på Pi:n, [GitHub](https://github.com/microsoft/onnxruntime). Licens: MIT.
 - **Ultralytics** 8.4.216 (AGPL-3.0), **PyTorch** 2.15.0 (BSD-3-Clause), **onnx** 1.23.2 (Apache-2.0) och **onnxslim** 0.1.99 (MIT): användes bara för att exportera modellen till ONNX, i molnet. Finns inte på Pi:n.

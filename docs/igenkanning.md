@@ -41,6 +41,10 @@ Versioner: Python 3.13, torch 2.15.0+cpu, ultralytics 8.4.216, onnx 1.23.2, onnx
 |---|---|
 | `yolov8n-oiv7.pt` (hämtad, inte i repot) | `3851dfbf39ed2a076b1f39215cc22dba64eb5646f282bf964703785b0bed6a41` |
 | `pi/models/yolov8n-oiv7.onnx` (13,6 MB) | `33b2922ca0018e3051208e59d1eb9592aaf133d033f7b380bc2572b3ac62d785` |
+| `yolov8s-oiv7.pt` (hämtad 2026-11-28, inte i repot) | `4663086e1b8edbc4202a9ec589b03195ed149ef8aa8beeb4b503e0e35ff1731a` |
+| `pi/models/yolov8s-oiv7.onnx` (45,7 MB) | `2ae14f0423eecbef25a7d3814f5922a18812319610aec34432cb52ea20bd6f5a` |
+
+`yolov8s-oiv7` exporterades 2026-11-28 på samma sätt, i Claude Code-sessionen, med torch 2.15.0+cpu, ultralytics 8.4.220, onnx 1.23.2 och onnxruntime 1.32.0 (`yolo export model=yolov8s-oiv7.pt format=onnx imgsz=640 opset=17 simplify=True`). Modellen väljs i adminvyn (Skärmen → Igenkänning → Modell). Här i molnet tog den ungefär dubbelt så lång tid per bild som n-modellen (cirka 135 mot 71 ms med två trådar). På Pi:n är den inte mätt.
 
 **Kontroll:** `pi/detect.py` kördes på Ultralytics två exempelbilder och gav samma klasser, nästan samma sannolikheter och rutor som Ultralytics egen `predict`. De små skillnaderna beror på att Ultralytics fyller ut bilden lite annorlunda. Tid per bild i molncontainern: cirka 80–150 ms. Pi 5 är inte mätt än.
 

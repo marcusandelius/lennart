@@ -460,6 +460,14 @@
             <div><span class="inline"><input type="number" id="guard_max_per_day" data-key="guard_max_per_day" data-label="Högsta antal nötter per dygn"><span class="unit">nötter</span></span><p class="hint">Skydd mot för mycket mat. Räkningen börjar om vid midnatt och när stationen startar om.</p></div>
           </div>
           <div class="field">
+            <label for="recog_model">Modell</label>
+            <div><select id="recog_model" data-key="recog_model" style="max-width:17rem">
+              <option value="yolov8n-oiv7">yolov8n-oiv7 (liten, snabb)</option>
+              <option value="yolov8s-oiv7">yolov8s-oiv7 (större, långsammare)</option>
+            </select>
+            <p class="hint">Den större modellen känner ofta igen djur bättre men tar ungefär dubbelt så lång tid per bild, och stationen blir varmare. Byte gäller direkt. Jämför dem på märkta klipp med <code>detect.py --eval</code>.</p></div>
+          </div>
+          <div class="field">
             <label for="recog_method">Metod</label>
             <div><select id="recog_method" data-key="recog_method" style="max-width:17rem">
               <option value="topp">Toppklass</option>
