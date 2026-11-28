@@ -62,9 +62,11 @@ class Sightings:
 
     # ---------- suddning ----------
 
-    def blur(self, rgb: np.ndarray) -> np.ndarray:
-        """Bilden med människor pixliga. Utan människor (eller med suddningen av) samma bild, utan kopia."""
-        if not self.blur_enabled:
+    def blur(self, rgb: np.ndarray, force: bool = False) -> np.ndarray:
+        """Bilden med människor pixliga. Utan människor (eller med suddningen av) samma bild, utan kopia.
+
+        force: sudda även om inställningen är av (bilderna i loggen på lennart.cam)."""
+        if not (self.blur_enabled or force):
             return rgb
         now = time.time()
         with self._lock:

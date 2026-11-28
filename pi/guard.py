@@ -22,10 +22,14 @@ INTERVAL_S = 1.0    # så ofta modellen tittar
 CONFIRM = 2         # så många gånger i rad som krävs
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
 CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRANTED efter att den börjat stängas
+# Händelser till loggen på lennart.cam (events.py): samma djur som nekas om och om igen, eller en
+# ekorre som känns igen igen utan ny nöt, blir en händelse i stället för en var tjugonde sekund.
+# Varje nöt som matas ut blir alltid en egen händelse.
+EVENT_GAP_S = 120
 
 
 class Guard:
-    def __init__(self, servo, device: dict, flash, on_look=None, look_always=lambda: False) -> None:
+    def __init__(self, servo, device: dict, flash, on_look=None, look_always=lambda: False, on_event=None) -> None:
         self.servo = servo
         self.device = device          # inställningarna från adminvyn
         self.flash = flash            # flash(skärmbild, sekunder): visa en ACCESS-bild en stund
@@ -35,6 +39,9 @@ class Guard:
         # look_always() säger om modellen ska titta även när skärmläget inte är Igenkänning.
         self.on_look = on_look
         self.look_always = look_always
+        # on_event(typ, fyndet, alla fynd, bilden, tid, nöt, skäl): till loggen på lennart.cam (events.py).
+        self.on_event = on_event
+        self._logged: dict[tuple, float] = {}   # (typ, klass) -> när den senast loggades
         self.detector = None
         self.error = ""
         self.streak = {"ekorre": 0, "nekad": 0}
@@ -74,7 +81,21 @@ class Guard:
 
     # ---------- beslut ----------
 
-    def _granted(self, score: float) -> None:
+    def _event(self, kind: str, item: dict | None, look: tuple | None, nut: bool, reason: str = "") -> None:
+        if not self.on_event or item is None or look is None:
+            return
+        key = (kind, item["class"])
+        now = time.monotonic()
+        if not nut and now - self._logged.get(key, -1e9) < EVENT_GAP_S:
+            return
+        self._logged[key] = now
+        found, frame, frame_t = look
+        try:
+            self.on_event(kind, item, found, frame, frame_t, nut, reason)
+        except Exception as e:
+            print(f"Vakten: händelsen kunde inte skickas vidare: {type(e).__name__}: {e}", flush=True)
+
+    def _granted(self, score: float, item: dict | None = None, look: tuple | None = None) -> None:
         now = time.monotonic()
         today = time.strftime("%Y-%m-%d")
         if today != self.today:
@@ -87,11 +108,13 @@ class Guard:
             self.flash("granted", 5)
             self.busy_until = now + 5
             self.last_event = f"ekorre {score:.2f} kl. {clock}, ingen nöt (spärrtid)"
+            self._event("granted", item, look, False, "cooldown")
             return
         if self.fed_today >= self.device.get("guard_max_per_day", 20):
             self.flash("granted", 5)
             self.busy_until = now + 5
             self.last_event = f"ekorre {score:.2f} kl. {clock}, ingen nöt (dygnets nötter är slut)"
+            self._event("granted", item, look, False, "daylimit")
             return
         self.flash("granted", open_s + CLOSE_MARGIN_S)
         if cmds.get("open"):
@@ -109,14 +132,16 @@ class Guard:
         if not cmds.get("open"):
             what += ", luckan rördes inte (dess lägen är inte sparade)"
         self.last_event = f"ekorre {score:.2f} kl. {clock}, {what}"
+        self._event("granted", item, look, bool(cmds.get("dispense")), "" if cmds.get("dispense") else "no_dispense")
         print(f"Vakten: ekorre ({score:.2f}), ACCESS GRANTED, {what}", flush=True)
 
-    def _denied(self, group: str, score: float) -> None:
+    def _denied(self, group: str, score: float, item: dict | None = None, look: tuple | None = None) -> None:
         seconds = self.device.get("guard_denied_s", 15)
         self.flash("denied", seconds)
         self.busy_until = time.monotonic() + seconds
         self.last_event = f"{group} {score:.2f} kl. {time.strftime('%H.%M')}, nekad"
         print(f"Vakten: {group} ({score:.2f}), ACCESS DENIED", flush=True)
+        self._event("denied", item, look, False)
 
     # ---------- tråden ----------
 
@@ -172,14 +197,23 @@ class Guard:
             j = judge(found, self.device)       # metoden väljs i adminvyn (recog_method)
             squirrel, squirrel_ok = j["squirrel"], j["squirrel_ok"]
             other_group, other, other_ok = j["other_group"], j["other"], j["other_ok"]
+            # Rutorna till loggen på lennart.cam: den troligaste ekorren och det säkraste andra djuret.
+            best_item: dict[str, dict] = {}
+            sq = [d for d in found if d.get("squirrel", d["score"] if d["group"] == "ekorre" else 0.0) > 0]
+            if sq:
+                top = max(sq, key=lambda d: d.get("squirrel", d["score"]))
+                best_item["ekorre"] = {**top, "class": "Squirrel", "group": "ekorre", "score": squirrel}
+            others = [d for d in found if d["group"] == other_group]
+            if others:
+                best_item[other_group] = max(others, key=lambda d: d["score"])
             self.streak["ekorre"] = self.streak["ekorre"] + 1 if squirrel_ok else 0
             self.streak["nekad"] = self.streak["nekad"] + 1 if other_ok and not squirrel_ok else 0
             if self.streak["ekorre"] >= CONFIRM:
                 self.streak = {"ekorre": 0, "nekad": 0}
-                self._granted(squirrel)
+                self._granted(squirrel, best_item.get("ekorre"), (found, frame, frame_t))
             elif self.streak["nekad"] >= CONFIRM:
                 self.streak = {"ekorre": 0, "nekad": 0}
-                self._denied(other_group, other)
+                self._denied(other_group, other, best_item.get(other_group), (found, frame, frame_t))
             spare = INTERVAL_S - (time.monotonic() - started)
             if spare > 0:
                 time.sleep(spare)

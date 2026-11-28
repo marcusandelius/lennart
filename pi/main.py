@@ -38,6 +38,7 @@ from live import LiveSender
 from recorder import ClipUploader, Recorder
 from servo import ServoController
 from sightings import Sightings
+from events import EventSender
 from stream import HlsStreamer
 
 CAMERA_RETRY_S = 30
@@ -220,8 +221,12 @@ def main() -> int:
     # Rutorna på lennart.cam och suddningen av människor bygger på vaktens tittar (sightings.py).
     # Modellen tittar även utan skärmläget Igenkänning, så länge videoströmmen eller livebilden går.
     sightings = Sightings()
+    # Varje ACCESS GRANTED och ACCESS DENIED går till loggen på lennart.cam, med bild (events.py).
+    events = EventSender(extra_blur=lambda rgb: sightings.blur(rgb, force=True))
     guard = Guard(servo, device, flash, on_look=sightings.on_look,
-                  look_always=lambda: streamer.wants_frames or live.active)
+                  look_always=lambda: streamer.wants_frames or live.active,
+                  on_event=lambda kind, item, found, frame, t, nut, reason:
+                  events.report(kind, item, found, frame, t, nut, reason))
 
     def status() -> dict:
         # Felmeddelandet skickas med, så att fel kan felsökas från lennart.cam utan att logga in på Pi:n.
@@ -237,7 +242,7 @@ def main() -> int:
                                          device.get("min_brightness", 15))[:200]
                   if device["display_mode"] == "demo" else None,
                   "servo_ok": servo.ok, "servo_info": servo.info()[:200],
-                  "guard_info": guard.info()[:200]}
+                  "guard_info": (guard.info() + (f" · {events.info()}" if events.enabled else ""))[:200]}
         rec_info = recorder.info(len(uploader.waiting()))
         if uploader.last_error:
             rec_info += f" · {uploader.last_error}"
