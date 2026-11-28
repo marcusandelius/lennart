@@ -53,7 +53,7 @@
   .live { margin-bottom:1.25rem; }
   .live h2 { font-size:1.3rem; font-weight:800; margin:0 0 .75rem; }
   .live-frame { position:relative; aspect-ratio:16/9; background:#0d1410; border-radius:10px; overflow:hidden; display:grid; place-items:center; }
-  .live-frame img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .live-frame img, .live-frame video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#0d1410; }
   .live-frame p { color:#cfd8cf; text-align:center; padding:1rem; margin:0; max-width:28rem; }
   .live .note { color:var(--ink-2); font-size:.92rem; margin:.7rem 0 0; min-height:1.3em; }
   /* Märken ovanpå bilden: LIVE och hur många som tittar */
@@ -113,6 +113,7 @@
           <span class="badge" id="livebadge" hidden><span class="rec"></span>LIVE</span>
           <span class="badge" id="watchbadge" hidden></span>
         </div>
+        <video id="livevideo" muted autoplay playsinline disablepictureinpicture aria-label="Livevideo från kameran vid matstationen" hidden></video>
         <img id="liveimg" alt="Livebild från kameran vid matstationen" hidden>
         <p id="livemsg">Väcker kameran …</p>
       </div>
@@ -251,27 +252,66 @@
   // Sid-id:t nedan finns bara i sidans minne och gör att en paus inte räknas som en ny tittning.
   const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
   let live = { enabled: false }, stationOnline = false, watching = false, startedAt = 0;
-  const img = $("liveimg"), msg = $("livemsg");
+  let mode = null, player = null;   // mode: "hls" (video) eller "mjpeg" (reservbilden)
+  const img = $("liveimg"), video = $("livevideo"), msg = $("livemsg");
   const fmt = n => n == null ? "–" : n.toLocaleString("sv-SE");
-  function showMsg(text) {
-    img.hidden = true; img.removeAttribute("src"); msg.hidden = false; msg.textContent = text;
-    $("livebadge").hidden = true;
+  function playing() { msg.hidden = true; $("livebadge").hidden = false; }
+  function stopMedia() {
+    if (player) { player.destroy(); player = null; }
+    video.onplaying = video.onerror = null;
+    video.removeAttribute("src"); video.load(); video.hidden = true;
+    img.onload = img.onerror = null; img.removeAttribute("src"); img.hidden = true;
+    mode = null;
   }
+  function showMsg(text) { stopMedia(); msg.hidden = false; msg.textContent = text; $("livebadge").hidden = true; }
   function stopLive(text) { watching = false; showMsg(text); }
+  // hls.js laddas bara när den behövs. Safari på iPhone och Mac spelar HLS själv.
+  let hlsLoading = null;
+  function loadHls() {
+    if (window.Hls) return Promise.resolve();
+    return hlsLoading ||= new Promise((ok, fail) => {
+      const el = document.createElement("script"); el.src = "/static/hls.light.min.js";
+      el.onload = ok; el.onerror = fail; document.head.append(el);
+    });
+  }
+  function startMjpeg() {
+    mode = "mjpeg";
+    img.onload = () => { img.hidden = false; playing(); };
+    img.onerror = () => { if (watching) stopLive("Livebilden kunde inte visas just nu. Den försöker igen strax."); };
+    img.src = `/live.mjpg?s=${sid}&t=${Date.now()}`;
+  }
+  function fallback() {           // videon gick inte: visa reservbilden i stället
+    if (!watching) return;
+    stopMedia(); startMjpeg();
+  }
+  async function startHls() {
+    mode = "hls";
+    const url = `/hls/live.m3u8?s=${sid}`;
+    video.onplaying = () => { video.hidden = false; playing(); };
+    video.onerror = fallback;
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = url;
+    } else {
+      try { await loadHls(); } catch (e) { fallback(); return; }
+      if (!watching || mode !== "hls") return;
+      if (!window.Hls || !Hls.isSupported()) { fallback(); return; }
+      player = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5, maxBufferLength: 10, backBufferLength: 10 });
+      player.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) fallback(); });
+      player.loadSource(url);
+      player.attachMedia(video);
+    }
+    video.play().catch(() => {});
+  }
   function startLive() {
     if (watching || document.hidden || !live.enabled || !stationOnline) return;
     watching = true; startedAt = Date.now();
     msg.hidden = false; msg.textContent = "Väcker kameran …";
-    img.onload = () => {
-      msg.hidden = true; img.hidden = false;
-      $("livebadge").hidden = false;
-    };
-    img.onerror = () => { if (watching) stopLive("Livebilden kunde inte visas just nu. Den försöker igen strax."); };
-    img.src = `/live.mjpg?s=${sid}&t=${Date.now()}`;
+    if (live.hls && live.hls.available) startHls(); else startMjpeg();
   }
   function note() {
     $("livenote").textContent = !live.enabled ? "Livebilden är avstängd just nu."
       : !stationOnline ? "Stationen hörs inte av just nu. Bilden startar av sig själv när den är tillbaka."
+      : mode === "hls" && live.hls ? `Video${live.hls.level ? ` i ${live.hls.level}` : ""}, några sekunder efter verkligheten.`
       : `${live.resolution}. Full takt när något rör sig, annars en bild var ${live.idle_s}:e sekund.`;
   }
   function showStats() {
@@ -291,9 +331,13 @@
       stationOnline = (await (await fetch("/api/status", { cache: "no-store" })).json()).online;
       if (watching && !live.enabled) stopLive("Livebilden stängdes av.");
       else if (watching && !stationOnline) stopLive("Stationen hörs inte av just nu. Bilden startar av sig själv när den är tillbaka.");
-      // Har strömmen tystnat (servern ger upp när stationen slutar skicka) startas den om.
-      else if (watching && Date.now() - startedAt > 30000 && live.last_frame_age_s != null
-               && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { watching = false; startLive(); }
+      // Videon kom igång på stationen: byt från reservbilden till video.
+      else if (watching && mode === "mjpeg" && live.hls && live.hls.available) { watching = false; stopMedia(); startLive(); }
+      // Videon försvann: byt till reservbilden.
+      else if (watching && mode === "hls" && live.hls && !live.hls.available) { watching = false; stopMedia(); startLive(); }
+      // Har reservbilden tystnat (servern ger upp när stationen slutar skicka) startas den om.
+      else if (watching && mode === "mjpeg" && Date.now() - startedAt > 30000 && live.last_frame_age_s != null
+               && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { watching = false; stopMedia(); startLive(); }
       if (!watching && !document.hidden) {
         if (!live.enabled) showMsg("Livebilden är avstängd just nu.");
         else if (!stationOnline) showMsg("Stationen hörs inte av just nu.");

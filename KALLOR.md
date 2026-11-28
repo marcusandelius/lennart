@@ -20,6 +20,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Namn | Licens | Används till | Länk |
 |---|---|---|---|
 | manifold3d | Apache-2.0 [verifiera] | Solidgeometri för 3D-modellen | https://github.com/elalish/manifold |
+| hls.js 1.7.4 (`hls.light.min.js`) | Apache-2.0 (licensfilen ligger bredvid: `server/static/hls.js-LICENSE.txt`) | Spelar livevideon (HLS) på startsidan i webbläsare som inte spelar HLS själva. Ligger på vår egen server, så besökarnas webbläsare kontaktar ingen tredje part. SHA-256 `482cccb3a224554f64d8c2cf0d335dba4a3819bdb726afbfddfe15de4c277d82`. | https://github.com/video-dev/hls.js |
 | trimesh | MIT [verifiera] | Nät, STL och GLB | https://github.com/mikedh/trimesh |
 | numpy | BSD-3-Clause [verifiera] | Beräkningar | https://numpy.org |
 | shapely | BSD-3-Clause [verifiera] | Analys av lager och överhäng | https://github.com/shapely/shapely |

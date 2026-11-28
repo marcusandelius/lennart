@@ -36,6 +36,7 @@ from heartbeat import Heartbeat
 from live import LiveSender
 from recorder import ClipUploader, Recorder
 from servo import ServoController
+from stream import HlsStreamer
 
 CAMERA_RETRY_S = 30
 FLASH_S = 4.0  # så länge ACCESS GRANTED eller DENIED visas när den triggas från statussidan
@@ -201,6 +202,9 @@ def main() -> int:
     # Efter varje servokommando skickas en rapport direkt, så att adminvyn ser resultatet.
     servo = ServoController(on_change=lambda: threading.Thread(target=heartbeat.send_once, daemon=True).start())
     recorder = Recorder()
+    # Videoströmmen till lennart.cam går hela tiden (H.264 i HLS), se stream.py.
+    # Den får kamerans senaste bild, samma som skärmen och livebilden.
+    streamer = HlsStreamer(lambda: latest["rgb"])
     uploader = ClipUploader()
 
     def status() -> dict:
@@ -220,7 +224,8 @@ def main() -> int:
         rec_info = recorder.info(len(uploader.waiting()))
         if uploader.last_error:
             rec_info += f" · {uploader.last_error}"
-        report.update({"recording_ok": recorder.ok, "recording_info": rec_info[:200]})
+        report.update({"recording_ok": recorder.ok, "recording_info": rec_info[:200],
+                       "stream_ok": streamer.ok, "stream_info": streamer.info()[:200]})
         # Wifi och GitHub-runnern visas bara i adminvyn, aldrig på den publika statussidan.
         runner_state, runner_info = runner.status()
         report.update({"wifi": wifi_manager.summary(), "runner": runner_state, "runner_info": runner_info})
@@ -240,6 +245,7 @@ def main() -> int:
 
     def on_config(config: dict) -> None:
         device.update(config)
+        streamer.configure(config)
         servo.config.update({k: v for k, v in config.items() if k in servo.config})
         recorder.configure(config)
         print(f"Nya inställningar från lennart.cam: {config}", flush=True)
@@ -281,6 +287,7 @@ def main() -> int:
                       is_moving=lambda: recorder.motion >= device.get("motion_sensitivity", 10))
     live.start()
     uploader.start()
+    streamer.start()
 
     frames, fps_since = 0, time.monotonic()
     shown = None  # vad skärmen senast fick, så att ACCESS-bilderna bara skickas när läget ändras

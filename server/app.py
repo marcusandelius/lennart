@@ -47,6 +47,7 @@ import re
 
 import admin
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
+from hls import MAX_SEGMENT, HlsRelay
 from stats import ViewerStats
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
                   RESOLUTIONS, LiveRelay, Settings, clean_wifi, masked, validate_command)
@@ -81,11 +82,13 @@ ALLOWED_FIELDS = {
     "servo_info": str,
     "recording_ok": bool,
     "recording_info": str,
+    "stream_ok": bool,
+    "stream_info": str,
     "wifi": str,
     "runner": str,
     "runner_info": str,
 }
-LONG_FIELDS = ("message", "servo_info", "recording_info", "display_info", "demo_info", "runner_info")
+LONG_FIELDS = ("message", "servo_info", "recording_info", "display_info", "demo_info", "runner_info", "stream_info")
 # Visas bara i adminvyn. Wifinätets namn kan avslöja var stationen står.
 PRIVATE_FIELDS = ("wifi", "runner", "runner_info")
 
@@ -100,6 +103,7 @@ CONTENT_TYPES = {
     ".webp": "image/webp",
     ".woff2": "font/woff2",
     ".txt": "text/plain; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
 }
 STATIC_DIR = HERE / "static"
 STATIC_FILES = {
@@ -116,6 +120,7 @@ settings = Settings(DATA_DIR)
 relay = LiveRelay(settings)
 clips = ClipStore(DATA_DIR)
 stats = ViewerStats(DATA_DIR)
+hls = HlsRelay()
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
 CLIP_UPLOAD = re.compile(r"^/api/clips/([0-9a-f-]+)(/thumb)?$")
@@ -153,7 +158,9 @@ def status_payload(public: bool = False) -> dict:
 
 def live_info() -> dict:
     """Livebildens läge och tittarsiffrorna, för startsidan. Inget om enskilda besökare."""
-    return {**relay.info(), "stats": stats.snapshot()}
+    info = relay.info()
+    # Tittar nu: de som ser HLS-strömmen plus de som ser reservbilden (MJPEG).
+    return {**info, "viewers": info["viewers"] + hls.viewer_count(), "hls": hls.info(), "stats": stats.snapshot()}
 
 
 def device_reply() -> dict:
@@ -270,6 +277,25 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, status_payload(public=True))
         elif path == "/api/live/info":
             self._json(200, live_info())
+        elif path == "/hls/live.m3u8":
+            if not settings.values["live_enabled"]:
+                self._json(503, {"fel": "Livebilden är avstängd"})
+                return
+            if not hls.available():
+                self._json(404, {"fel": "Ingen videoström från stationen just nu"})
+                return
+            sid = parse_qs(urlparse(self.path).query).get("s", [None])[0]
+            if hls.seen(sid):
+                stats.session(sid)
+            stats.viewers(relay.viewers + hls.viewer_count())
+            self._send(200, hls.playlist().encode(), "application/vnd.apple.mpegurl", "no-cache, no-store")
+        elif path.startswith("/hls/") and path.endswith(".ts"):
+            data = hls.segment(path[len("/hls/"):])
+            if data is None:
+                self._json(404, {"fel": "Biten finns inte längre"})
+            else:
+                # Varje bit har ett unikt namn och ändras aldrig, så den får sparas en stund.
+                self._send(200, data, "video/mp2t", "public, max-age=60")
         elif path == "/live.mjpg":
             # ?admin=1 är adminvyns kamerabild: kräver inloggning och fungerar även när livebilden är av.
             admin_view = parse_qs(urlparse(self.path).query).get("admin") == ["1"]
@@ -310,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
                 "display_modes": list(DISPLAY_MODES),
                 "lcd_spi_mhz": list(LCD_SPI_MHZ),
                 "limits": LIMITS,
-                "live": relay.info(),
+                "live": live_info(),
                 "status": status_payload(),
                 "clips": clips.summary(),
                 "wifi": wifi_payload(),
@@ -461,6 +487,19 @@ class Handler(BaseHTTPRequestHandler):
                     _wifi.clear()
                     _wifi.update(clean_wifi(raw), received_at=time.time())
                 self._json(200, {"ok": True})
+        elif path == "/api/hls/segment":
+            if not self._device_ok():
+                return
+            data = self._read_body(MAX_SEGMENT)
+            if data is None:
+                return
+            try:
+                hls.add(self.headers.get("X-Run", ""), float(self.headers.get("X-Start", "0")),
+                        float(self.headers.get("X-Duration", "0")), self.headers.get("X-Level", ""), data)
+            except ValueError as e:
+                self._json(400, {"fel": str(e)})
+                return
+            self._json(200, {"ok": True})
         elif path == "/api/device/stats":
             if self._device_ok():
                 raw = self._read_json(4096)

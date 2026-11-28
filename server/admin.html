@@ -306,6 +306,23 @@
         </div>
       </div>
       <div class="card">
+        <h2>Videoström (H.264)</h2>
+        <p class="lead">Stationen skickar video hela tiden, i korta bitar på två sekunder. Besökarna ser den som video med några sekunders fördröjning. Kamerabilden här i adminvyn är fortfarande enskilda bilder, utan fördröjning.</p>
+        <div class="status" id="streamstatus"><span class="dot"></span><p>–</p></div>
+        <label class="switch"><div><b>Videoströmmen är på</b><span>När den är av ser besökarna enskilda bilder i stället.</span></div><input type="checkbox" data-key="stream_enabled"></label>
+        <div class="field">
+          <label for="stream_quality">Kvalitet</label>
+          <div><select id="stream_quality" data-key="stream_quality">
+            <option value="auto">Automatisk</option>
+            <option value="720p">1280 × 720, 10 bilder/s</option>
+            <option value="540p">960 × 540, 10 bilder/s</option>
+            <option value="360p">640 × 360, 10 bilder/s</option>
+            <option value="360p-5">640 × 360, 5 bilder/s</option>
+          </select>
+          <p class="hint">Automatisk börjar på bästa nivån och går ner ett steg direkt om uppladdningen eller kodningen inte hinner med, eller om stationen blir varmare än 80 °C. Efter en minut utan problem går den upp ett steg igen.</p></div>
+        </div>
+      </div>
+      <div class="card">
         <h2>Just nu</h2>
         <dl class="facts">
           <dt>Tittar</dt><dd id="viewers">–</dd>
@@ -1643,6 +1660,11 @@
     setDots("live", S.live_enabled ? on : undefined);
     $("viewers").textContent = `${s.live.viewers} av högst ${s.live.max_viewers}`;
     $("lastframe").textContent = s.live.last_frame_age_s == null ? "ingen än" : `${s.live.last_frame_age_s} s sedan`;
+    const streamState = on && S.stream_enabled ? rep.stream_ok : undefined;
+    setStatus("streamstatus", streamState,
+      !on ? offline : !S.stream_enabled ? "Videoströmmen är avstängd." : rep.stream_info === undefined ? "Ingen uppgift från stationen än. Den behöver den nya versionen."
+        : rep.stream_ok ? "Videoströmmen går." : "Videoströmmen går inte just nu.",
+      on ? [rep.stream_info, s.live.hls && s.live.hls.age_s != null ? `Senaste biten kom för ${s.live.hls.age_s} s sedan.` : ""].filter(Boolean).join(" · ") : "");
     $("ov-live").textContent = !S.live_enabled ? "Avstängd för besökarna." : `På för besökarna. ${s.live.viewers} tittar just nu.`;
 
     // Wifi
