@@ -14,7 +14,8 @@ ligger i fickan på insidan, dess insida vid y = -63,87.
     (var 8) och ut under hela fliken, flikarna 5 mm tjocka (var 4) och 14,5 mm breda, och ett block bakom klacken
     binder ihop flik, tvärslå och platta. Minst 2,5 mm plast runt de avlånga hålen (var 1,0 mm ytterst).
     Justeringen fram och tillbaka är ±2 mm (var ±2,5).
-Kör:  python3 kamerasläde_stark.py <utkatalog>
+OANVÄND: skrevs av misstag (det var skärmfickan som gick sönder, inte kamerasläden).
+Kör:  python3 kamerasläde_stark_oanvand.py <utkatalog>
 Skriver 15_kamerafaste.stl (utskriftsläge) och asm_kamerafaste.stl (monterat, kroppens koordinater).
 """
 import sys, os
