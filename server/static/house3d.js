@@ -136,8 +136,9 @@ function house3d() {
     floor.rotation.x = -Math.PI / 2; floor.position.y = man.min[2] - 0.5; scene.add(floor);
 
     const camera = new THREE.PerspectiveCamera(32, 1.5, 10, 6000);
-    const target = new THREE.Vector3(0, 115, 0);
-    const START = { th: 0.55, ph: 1.12, r: 880 };
+    // Startvinkeln: framifrån, lite ovanifrån, så att skärmen, kameran och luckan syns direkt.
+    const target = new THREE.Vector3(0, 100, 0);
+    const START = { th: 0.12, ph: 1.3, r: 800 };
     const view = { ...START };
     let auto = !calm, dirty = true, roofUp = 0, roofGoal = 0;
     function place() {
@@ -219,7 +220,7 @@ function house3d() {
       drawScreen(cycle[step][0]); dirty = true;
       setTimeout(next, cycle[step][1]); step = (step + 1) % cycle.length;
     })();
-    window.__house = { view, redraw() { dirty = true; }, still() { auto = false; } };   // för testerna
+    window.__house = { view, target, redraw() { dirty = true; }, still() { auto = false; } };   // för testerna
     window.__houseReady = true;
   }
 }
