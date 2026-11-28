@@ -28,7 +28,7 @@ Y_RAM = 3.2           # skärmramens baksida = kortets framsida
 ZC = 103.0            # 9.22: kortets mitt 5 mm lägre än fönstrets mitt (108), efter provmontering
 DX = 3.0              # 9.22: kortet 3 mm åt höger sett utifrån (+x), efter provmontering
 REGEL_IN = 2.5        # 9.22: regelns tryckyta 2,5 mm närmare skärmen
-# 9.24: kraftigare (flikarna i block bakom klackarna). 9.23: justerbart. Höjd: distansbrickor (19c) under flikarna, 2 mm som utgångsläge (ZC 103), 0-4 mm ger ZC 101-105.
+# 9.23b: förstärkt höger skena och plats för skruvskallarna. 9.23: justerbart. Höjd: distansbrickor (19c) under flikarna, 2 mm som utgångsläge (ZC 103), 0-4 mm ger ZC 101-105.
 # Sidled: avlånga hål i flikarna, +-SLIDE. Regeln i tre varianter (+0, +1, +2 mm).
 SHIM = 2.0            # brickor under flikarna i utgångsläget
 SLIDE = 2.0           # hur långt fickan kan skjutas åt vardera hållet
@@ -65,34 +65,45 @@ GROOVE_Y = (Y_FREE + 0.2, Y_FREE + 2.8) # regelns spår i skenorna
 Y_GUIDE = 23.5
 
 def fickan():
-    """9.24: kraftigare. 9.23 gick sönder: flikarna satt bara på smala skenor (3,4 x 5,3 mm) bakom klackarna.
-    Nu sitter varje flik i ett stort block bakom klacken (x 23,3/29,3 till 40, y 18,4-28,6, upp till flikens
-    ovansida), som också styr hylsorna och bär regelns spår. Blocken går fria från klackarna (y <= 18) och från
-    kamerafästets klackar (y <= 17,6) när fickan sänks ner, och från magasinet (y >= 29,5)."""
+    """9.23: justerbar. Kortets styrning sitter DX åt höger och fickan står på SHIM mm brickor på klackarna.
+    Båda skenorna går bara bakom (y > 18,2) och ovanför klackarna (x +-30-38, y 3,3-18, z 90,5-112), så fickan
+    kan flyttas +-SLIDE i sidled och SHIM nedåt utan att ta i dem. Kortet styrs i sidled av hylsorna mot
+    skenorna bakom klackarna (0,9 mm spel). Flikarna har avlånga hål."""
     f = Manifold()
     gi_r, gi_l = DX + GX0, DX - GX0            # styrytor för hylsorna: 29,3 och -23,3
     zf = PIL_TOP + SHIM                        # flikarnas undersida i utgångsläget
-    YB0, YB1 = 18.4, 28.6                      # blockens djup
-    XO = 40.0                                  # blockens och flikarnas ytterkant (|x|)
-    for sgn in (1, -1):
-        xa, xb = (gi_r, XO) if sgn > 0 else (-XO, gi_l)
-        f += box(xa, xb, YB0, YB1, Z_BOT, Z_TOP)                            # block bakom klacken
-        fa, fb = (xa, xb) if sgn > 0 else (xa, -GX0 - 0.1)                  # vänster flik utanför kamerafästets klack (x -26)
-        f += box(fa, fb, Y_RAM + 0.3, YB0 + 0.01, zf, zf + 3.0)             # flik på klacken, i ett med blocket
+    klack = lambda sgn: box(-60 if sgn < 0 else 26.0, -26.0 if sgn < 0 else 60, Y_RAM, 18.2, 0, zf)
+    # höger skena
+    f += box(gi_r, gi_r + 3.4, Y_RAM + 0.1, Y_GUIDE, Z_BOT, Z_TOP) - klack(1)
+    # vänster skena (bakom kamerafästet hela vägen in till hylsorna) och list
+    f += box(-GX1 - 0.1, gi_l, 18.2, Y_GUIDE, Z_BOT, Z_TOP)
+    f += box(-GX1 - 0.1, -GX0, Y_RAM + 0.1, Y_GUIDE, zf, Z_TOP)
+    # flikarna, med avlånga hål
+    for sgn, xa, xb in ((1, gi_r, 38.0 + SLIDE), (-1, -38.0 - SLIDE, -GX0)):
+        f += box(xa, xb, 3.6, 18.0, zf, zf + 3.0)
         hx = sgn * HOLE[0]
         f -= cylz(hx - SLIDE, HOLE[1], zf - 1, zf + 4, 1.7) + cylz(hx + SLIDE, HOLE[1], zf - 1, zf + 4, 1.7) + box(hx - SLIDE, hx + SLIDE, HOLE[1] - 1.7, HOLE[1] + 1.7, zf - 1, zf + 4)
-    # spår för regeln (öppna uppåt)
+    # 9.23b: höger skena hängde bara ihop med 1,2 mm (regelns spår åt upp skenan där fram- och bakdel möts);
+    # förstärkning utanför spåret, ner till bottnen bakom klacken
+    f += box(gi_r + 2.2, 36.2, 14.5, Y_GUIDE, zf, Z_TOP)
+    f += box(gi_r + 3.4, 36.2, 18.2, Y_GUIDE, Z_BOT, zf)
+    # 9.23b: plats för M3-skallen (Ø5,5) ovanpå flikarna i alla sidlägen
+    for sgn in (1, -1):
+        hx = sgn * HOLE[0]
+        f -= cylz(hx - SLIDE, HOLE[1], zf + 3.0, Z_TOP + 1, 3.4) + cylz(hx + SLIDE, HOLE[1], zf + 3.0, Z_TOP + 1, 3.4) + box(hx - SLIDE, hx + SLIDE, HOLE[1] - 3.4, HOLE[1] + 3.4, zf + 3.0, Z_TOP + 1)
+    # spår för regeln
     f -= box(gi_r - 0.1, gi_r + 2.2, GROOVE_Y[0] - 0.2, GROOVE_Y[1] + 0.2, Z_HDR_HI + 0.4, Z_TOP + 1)
     f -= box(gi_l - 2.2, gi_l + 0.1, GROOVE_Y[0] - 0.2, GROOVE_Y[1] + 0.2, Z_HDR_HI + 0.4, Z_TOP + 1)
-    # tvärbalk bak längst ner mellan blocken, hylla och läpp
-    f += box(gi_l - 0.01, gi_r + 0.01, YB0 - 0.2, YB1, Z_BOT, Z_HDR_LO - 1.5)     # tvärbalk under nedre hylsraden och Pico-kortet (fri för kontakter bakåt)
-    f += box(DX - SHELF_X, DX + SHELF_X, Y_COLLAR, YB0, Z_BOT, Z_SHELF)
+    # tvärslåar bak och hylla
+    f += box(DX + SHELF_X - 0.1, gi_r + 0.1, 18.2, Y_GUIDE, Z_BOT, Z_SHELF)
+    f += box(-GX1 - 0.1, DX - SHELF_X + 0.1, 18.2, Y_GUIDE, Z_BOT, Z_SHELF)
+    f += box(DX - SHELF_X, DX + SHELF_X, Y_COLLAR, Y_GUIDE, Z_BOT, Z_SHELF)
     lip = box(DX - LIP_X, DX + LIP_X, Y_LIP, Y_LIP + 4.0, Z_SHELF - 0.1, Z_HDR_LO - 0.6)
     zt = Z_HDR_LO - 0.6
     lip -= yz_prism([(Y_LIP - 0.1, zt - 1.5), (Y_LIP + 1.5, zt + 0.1), (Y_LIP - 0.1, zt + 0.1)], DX - LIP_X - 1, DX + LIP_X + 1)
     f = f + lip
-    # bakre underkanten avfasad 45 grader: fri från skivkåpan (z = y + 61,8) även i lägsta läget
-    f -= yz_prism([(13.6, 78.0), (YB1 + 1, 78.0), (YB1 + 1, YB1 + 1 + 62.4 + SHIM)], -45, 45)
+    # bakre underkanten avfasad 45 grader: fri från skivkåpan (z = y + 61,8) även i lägsta läget (SHIM mm lägre)
+    f -= yz_prism([(13.6, 78.0), (Y_GUIDE + 1, 78.0), (Y_GUIDE + 1, Y_GUIDE + 1 + 62.4 + SHIM)], -45, 45)   # linjen z = y + 64,4
     return f
 
 

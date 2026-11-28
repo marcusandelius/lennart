@@ -4,14 +4,15 @@ Ritad i en annan dialog 2026-11-25, skriptet ligger på grenen `claude/serene-ri
 (måtten på kortet och motiveringen i `docs/hardvara.md` avsnitt 3.6 och `docs/beslut/beslutslogg.md` på samma gren).
 Filerna här är skapade med det skriptet mot husmodellen i förhandsgranskningen.
 
-## Version 9.24 (2026-11-28), kraftigare
-Första utskriften av 9.23 gick sönder: flikarna satt bara på smala skenor (3,4 × 5,3 mm) bakom klackarna.
-Nu sitter varje flik i ett stort block bakom klacken (y 18,4–28,6, ut till x ±40, hela höjden) som också styr
-hylsorna och bär regelns spår, och en tvärbalk (cirka 9 × 7 mm) under nedre hylsraden binder ihop sidorna.
-Blocken går fria från klackarna, kamerafästets klackar och magasinet. Justeringen nedan gäller oförändrat.
+## Version 9.23b (2026-11-28), höger flik förstärkt
+Den första utskriften av 9.23 gick sönder: höger flik och skenans övre del hängde ihop med resten bara genom en
+1,2 mm tunn vägg (14 mm²), eftersom regelns spår åt upp höger skena där fram- och bakdelen möts (granskat med
+Fable, uppmätt i STL:en). Ändring, inget annat: en förstärkning utanför spåret (x 31,5–36,2, y 14,5–23,5 ovanför
+fliken och y 18,2–23,5 ner till botten bakom klacken), halsen blir 56 mm². Dessutom plats för M3-skallen (Ø5,5)
+ovanpå båda flikarna i alla sidlägen (skenorna tog i skallen). Allt annat som 9.23.
 
 ## Version 9.23 (2026-11-28), justerbar
-`skarmficka_v4.py` (kör: `python3 skarmficka_v4.py <parts_from_html.json> <utmapp>`, `lib.py` bredvid).
+`skarmficka_v3b.py` (kör: `python3 skarmficka_v3b.py <parts_from_html.json> <utmapp>`, `lib.py` bredvid).
 Efter provmontering satt skärmen inte centrerad. Utgångsläget är kortet **3 mm åt höger** (sett utifrån) och
 **5 mm lägre** än från början, och det går att justera:
 * **Sidled ±2 mm:** flikarnas hål är avlånga. Lossa M3-skruvarna, skjut fickan, dra åt.
