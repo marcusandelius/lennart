@@ -61,9 +61,17 @@ def _clean(raw: dict) -> dict | None:
         x1, y1, x2, y2 = (min(1.0, max(0.0, v)) for v in (box[0] / w, box[1] / h, box[2] / w, box[3] / h))
         if x2 <= x1 or y2 <= y1:
             continue
-        out.append({"class": name, "label": swedish(name, group), "group": group, "score": round(float(score), 3),
-                    "box": [round(x1, 4), round(y1, 4), round(x2, 4), round(y2, 4)]})
-    return {"t": round(float(t), 3), "items": out}
+        item = {"class": name, "label": swedish(name, group), "group": group, "score": round(float(score), 3),
+                "box": [round(x1, 4), round(y1, 4), round(x2, 4), round(y2, 4)]}
+        sq = d.get("squirrel")
+        if isinstance(sq, (int, float)) and not isinstance(sq, bool) and 0 <= sq <= 1:
+            item["squirrel"] = round(float(sq), 3)   # ekorrens poäng i rutan, även när en annan klass vann
+        out.append(item)
+    roi = raw.get("roi")
+    look = {"t": round(float(t), 3), "items": out}
+    if isinstance(roi, list) and len(roi) == 4 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in roi):
+        look["roi"] = [round(float(v), 4) for v in roi]   # titten gällde bara området runt skålen
+    return look
 
 
 class SightingStore:

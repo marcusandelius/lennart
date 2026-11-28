@@ -47,11 +47,14 @@ class Sightings:
 
     # ---------- från vakten ----------
 
-    def on_look(self, found: list[dict], t: float, width: int, height: int) -> None:
-        items = [{"class": d["class"], "group": d["group"], "score": d["score"], "box": d["box"]} for d in found[:20]]
+    def on_look(self, found: list[dict], t: float, width: int, height: int, roi=None) -> None:
+        items = [{"class": d["class"], "group": d["group"], "score": d["score"], "box": d["box"],
+                  "squirrel": d.get("squirrel", 0.0)} for d in found[:20]]
         now = time.time()
         with self._lock:
             self._latest = {"t": round(t, 3), "w": width, "h": height, "items": items}
+            if roi is not None:
+                self._latest["roi"] = [round(v, 4) for v in roi]   # titten gällde bara området runt skålen
             self._people = [(pt, box) for pt, box in self._people if now - pt < BLUR_HOLD_S]
             for d in found:
                 if d["group"] == "människa" and d["score"] >= PERSON_MIN:

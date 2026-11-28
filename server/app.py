@@ -291,6 +291,10 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 since = 0.0
             self._json(200, {"now": round(time.time(), 3), "looks": sightings.recent(since, public)})
+        elif path == "/api/device/clip-labels":
+            # Märkningarna från klipparkivet, för utvärderingen på stationen (pi/detect.py --eval).
+            if self._device_ok():
+                self._json(200, {"labels": {c["id"]: c["label"] for c in clips.list() if c.get("label")}})
         elif path == "/hls/live.m3u8":
             if not settings.values["live_enabled"]:
                 self._json(503, {"fel": "Livebilden är avstängd"})

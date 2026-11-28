@@ -88,3 +88,18 @@ Byggt 2026-11-28. Vakten (`pi/guard.py`) tittar ungefär en gång i sekunden, ä
 - **Sudda människor** (inställning, på från början): delen av bilden där en människa syns blir grovt pixlig i videoströmmen och i de enskilda bilderna. Rutan görs lite större och ligger kvar i 3 sekunder efter att människan senast syntes. Igenkänningen och inspelningen får den osuddade bilden. Modellen kan missa, till exempel en arm i bildkanten.
 
 Mätt på Pi 5 2026-11-28 (`detect.py --limit 3`, utan videokodning): median 678 ms per bild. Med vakten igång och två trådar visar stationen 0,3–0,4 s per bild. En modell exporterad för 320 × 320 punkter bör vara snabbare [inte mätt].
+
+## Ekorre eller katt: metoder och utvärdering
+
+Byggt 2026-11-28, efter att modellen ofta trott att Lennart är en katt.
+
+- **Ekorrens poäng i varje ruta.** Modellen ger en sannolikhet för alla 601 klasser i varje ruta. `detect.py` sparar nu även ekorrens (`squirrel`), också när till exempel Cat vann. Översikten i adminvyn visar det som "Katt 82 % · ekorre 34 %".
+- **Metod** (adminvyn, Skärmen → Igenkänning): *Toppklass* är som från början. Med *Ekorrpoäng* räknas en ruta som ekorre när ekorrens poäng är minst `recog_squirrel_min_pct`, och då ger den aldrig ACCESS DENIED. Standard är Toppklass tills utvärderingen visar något bättre.
+- **Skålens område** (översikten → Markera skålens område): modellen tittar på området i högre upplösning, så att ett djur blir större för den. Var tredje titt gäller hela bilden, så att människor hittas överallt och suddningen fungerar.
+- **Utvärdering:** `detect.py --eval` kör metoderna på stationens klipp som är märkta i klipparkivet (märkningarna hämtas från servern med enhetsnyckeln). Den visar per metod hur många klipp som blev rätt, hur många ekorrar som hittades och hur många fel nötter det hade blivit. Beslutsregeln är densamma som vaktens (`judge` i `detect.py`): två bilder i rad.
+
+```bash
+set -a; . ~/.config/lennart/.env; set +a; ~/lennart-app/.venv/bin/python ~/lennart-app/detect.py --eval
+```
+
+Nästa steg enligt råd från Fable (2026-11-28): SpeciesNet på servern i skuggläge (bedömer utsnitt men påverkar inget), sedan Pi + server med tidsgräns och reserv. På sikt en egen liten klassificerare tränad på stationens egna bilder.

@@ -44,6 +44,7 @@ class Guard:
         self.today = time.strftime("%Y-%m-%d")
         self.last_event = ""
         self.seconds_per_look = None
+        self.looks = 0
         threading.Thread(target=self._run, name="vakt", daemon=True).start()
 
     @property
@@ -146,8 +147,14 @@ class Guard:
             if not self._load():
                 time.sleep(30)    # försök igen om en stund
                 continue
+            # Med ett område runt skålen tittar modellen där i högre upplösning, men var tredje titt
+            # gäller hela bilden, så att människor hittas överallt (suddningen) och översikten ser allt.
+            from detect import roi_of
+            roi = roi_of(self.device)
+            self.looks += 1
+            use_roi = roi if roi is not None and self.looks % 3 else None
             try:
-                found = self.detector.detect(frame)
+                found = self.detector.detect(frame, roi=use_roi)
             except Exception as e:
                 self.error = f"{type(e).__name__}: {e}"[:150]
                 time.sleep(5)
@@ -156,7 +163,7 @@ class Guard:
             self.seconds_per_look = time.monotonic() - started
             if self.on_look:
                 try:
-                    self.on_look(found, frame_t, frame.shape[1], frame.shape[0])
+                    self.on_look(found, frame_t, frame.shape[1], frame.shape[0], use_roi)
                 except Exception as e:
                     print(f"Vakten: rutorna kunde inte skickas vidare: {type(e).__name__}: {e}", flush=True)
             if not deciding:
@@ -164,16 +171,10 @@ class Guard:
                 self.streak = {"ekorre": 0, "nekad": 0}
                 time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
                 continue
-            best: dict[str, float] = {}
-            for d in found:
-                if d["group"]:
-                    best[d["group"]] = max(best.get(d["group"], 0.0), d["score"])
-            squirrel = best.get("ekorre", 0.0)
-            other_group = max(("fågel", "annat djur"), key=lambda g: best.get(g, 0.0))
-            other = best.get(other_group, 0.0)
-            person = best.get("människa", 0.0) >= PERSON_THRESHOLD
-            squirrel_ok = squirrel >= self.device.get("guard_squirrel_pct", 50) / 100   # även med en människa i bild
-            other_ok = not person and other >= self.device.get("guard_other_pct", 45) / 100
+            from detect import judge
+            j = judge(found, self.device)       # metoden väljs i adminvyn (recog_method)
+            squirrel, squirrel_ok = j["squirrel"], j["squirrel_ok"]
+            other_group, other, other_ok = j["other_group"], j["other"], j["other_ok"]
             self.streak["ekorre"] = self.streak["ekorre"] + 1 if squirrel_ok else 0
             self.streak["nekad"] = self.streak["nekad"] + 1 if other_ok and not squirrel_ok else 0
             if self.streak["ekorre"] >= CONFIRM:
