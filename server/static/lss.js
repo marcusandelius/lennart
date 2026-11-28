@@ -67,6 +67,8 @@
   function isAdmin() {
     return adminCheck ||= fetch("/api/admin/session", { cache: "no-store" }).then(r => r.json()).then(s => !!s.admin).catch(() => false);
   }
+  // Inloggad admin får en tydlig väg tillbaka till kontrollrummet. Andra ser bara låset i sidfoten.
+  isAdmin().then(admin => { const chip = document.getElementById("adminchip"); if (chip && admin) chip.hidden = false; });
 
   // =====================================================================
   // Live

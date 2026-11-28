@@ -3,28 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lennart.cam – admin</title>
+<title>Kontrollrum · lennart.cam</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/static/logo.webp">
-<link rel="stylesheet" href="/static/site.css">
+<link rel="stylesheet" href="/static/admin.css">
 <style>@font-face { font-family:"Lennart Mono"; font-weight:700; font-display:swap; src:url(/static/fonts/liberation-mono-bold-latin.woff2) format("woff2"); }</style>
 <style>
-  main { padding:1.5rem 0 3rem; max-width:54rem; }
-  .top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1rem; margin-bottom:1rem; }
-  h1 { font-size:clamp(1.9rem,5vw,2.5rem); font-weight:800; letter-spacing:-.02em; margin:0; }
   .pill { display:inline-flex; align-items:center; gap:.5rem; font-weight:700; padding:.4rem .85rem; border-radius:999px; background:var(--surface); border:1px solid var(--line); }
   .dot { width:.7rem; height:.7rem; border-radius:50%; background:var(--ink-2); flex:none; opacity:.55; }
   .is-ok > .dot { background:var(--granted); opacity:1; box-shadow:0 0 0 3px color-mix(in srgb, var(--granted) 25%, transparent); }
   .is-bad > .dot { background:var(--denied); opacity:1; }
 
-  /* Flikar */
-  .tabs { display:flex; flex-wrap:wrap; gap:.25rem; padding:3px; margin:0 0 1.25rem;
-          background:var(--surface); border:1px solid var(--line); border-radius:14px; }
-  .tabs button { flex:1 0 auto; justify-content:center; font:inherit; font-weight:700; font-size:.95rem; color:var(--ink-2); background:transparent;
-                 border:0; border-radius:11px; padding:.55rem .9rem; cursor:pointer; display:flex; align-items:center; gap:.45rem; }
-  .tabs button:hover { color:var(--ink); }
-  .tabs button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
-  .tabs .dot { width:.5rem; height:.5rem; box-shadow:none !important; }
   [role=tabpanel] { display:grid; gap:1rem; }
   [role=tabpanel][hidden] { display:none; }
 
@@ -168,7 +157,6 @@
     .card { padding:1rem; }
     .steps > li { padding:.85rem .85rem .85rem 2.75rem; }
     .steps > li::before { left:.75rem; top:.85rem; width:1.4rem; height:1.4rem; font-size:.8rem; }
-    .tabs button { padding:.5rem .7rem; font-size:.9rem; }
   }
 
   details.more { margin-top:1rem; border-top:1px solid var(--line); padding-top:.8rem; }
@@ -214,44 +202,64 @@
            background:var(--ink); color:var(--paper); box-shadow:0 6px 24px rgba(0,0,0,.25); transition:opacity .2s, transform .2s; z-index:10; }
   #toast.show { opacity:1; transform:translate(-50%, 0); }
   #toast.ok { background:var(--granted); color:#fff; } #toast.no { background:var(--denied); color:#fff; }
+  /* Nya delar i kontrollrummet */
+  .problems { display:grid; gap:.4rem; }
+  .problems:empty { display:none; }
+  .problem { display:flex; gap:.6rem; align-items:flex-start; padding:.6rem .8rem; border-radius:10px; border:1px solid var(--line-2); background:var(--paper); }
+  .problem.bad { border-color:color-mix(in srgb, var(--red) 55%, transparent); background:color-mix(in srgb, var(--red) 9%, var(--paper)); }
+  .problem.warn2 { border-color:color-mix(in srgb, #ffd23f 50%, transparent); background:color-mix(in srgb, #ffd23f 7%, var(--paper)); }
+  .problem.ok { border-color:color-mix(in srgb, var(--green) 35%, transparent); }
+  .problem b { font-family:var(--mono); font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
+  .problem.bad b { color:var(--red); } .problem.warn2 b { color:#ffd23f; } .problem.ok b { color:var(--green); }
+  .problem span { color:var(--text); font-size:.92rem; }
+  .problem button { margin-left:auto; padding:.25rem .6rem; font-size:.82rem; }
+  .flashrow { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+  .flashrow button { font-size:.92rem !important; padding:.75rem .4rem !important; }
+  button.flash-granted { background:var(--green-bg); color:var(--green); border:1px solid var(--green); }
+  button.denied { background:var(--red-bg) !important; color:var(--red) !important; border:1px solid var(--red); }
+  button.granted { background:var(--green) !important; color:#04140a !important; }
+  .todaystats { display:grid; grid-template-columns:repeat(3, 1fr); gap:.5rem; margin:.3rem 0 .8rem; }
+  .todaystats div { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:.55rem .7rem; }
+  .todaystats b { display:block; font-family:var(--mono); font-size:1.6rem; line-height:1.1; color:var(--bright); }
+  .todaystats span { color:var(--dim); font-size:.82rem; }
+  .evlist { list-style:none; margin:0; padding:0; display:grid; gap:.3rem; }
+  .evlist li a { display:flex; gap:.7rem; align-items:baseline; padding:.45rem .6rem; border-radius:8px; border:1px solid var(--line); background:var(--paper); color:var(--text); text-decoration:none; }
+  .evlist li a:hover { border-color:var(--green); }
+  .evlist time { font-family:var(--mono); color:var(--dim); font-size:.85rem; }
+  .evlist .k { font-family:var(--mono); font-weight:700; font-size:.78rem; letter-spacing:.06em; }
+  .evlist .k.g { color:var(--green); } .evlist .k.d { color:var(--red); }
+  .jump { display:flex; flex-wrap:wrap; gap:.4rem; }
+  .jump button { background:var(--paper); color:var(--text); border:1px solid var(--line-2); font-family:var(--mono); font-size:.78rem; letter-spacing:.06em; text-transform:uppercase; }
+  pre.cmd { white-space:pre-wrap; word-break:break-all; font-family:var(--mono); font-size:.82rem; background:var(--deep); border:1px solid var(--line); border-radius:8px; padding:.6rem .7rem; color:var(--bright); }
+  a.button { display:inline-block; font-weight:700; padding:.55rem 1.05rem; border-radius:10px; background:var(--green); color:#04140a; text-decoration:none; }
+  .choice.auto b { color:var(--green); }
+  @media (max-width:520px) { #stationtext { display:none; } .pill { padding:.45rem; } }
 </style>
 </head>
 <body>
+<header class="atop">
+  <a class="amark" href="/admin"><span class="org">LENNART SECURITY SYSTEMS</span><span class="name">Kontrollrum</span></a>
+  <div class="aright">
+    <span class="pill" id="stationpill"><span class="dot"></span><span id="stationtext">Hämtar status …</span></span>
+    <a class="site" href="/">Webbplatsen</a>
+    <form method="post" action="/admin/logout" style="margin:0"><button type="submit">Logga ut</button></form>
+  </div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Kontrollrummet">
+  <button role="tab" id="tab-kontrollrum" aria-controls="p-kontrollrum" data-tab="kontrollrum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4"/></svg><span>Kontrollrum</span></button>
+  <button role="tab" id="tab-igenkanning" aria-controls="p-igenkanning" data-tab="igenkanning"><span class="dot" data-dot="guard"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><circle cx="12" cy="12" r="3"/></svg><span>Igenkänning</span></button>
+  <a href="/admin/klipp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 9l5 3-5 3z"/></svg><span>Klipp</span></a>
+  <button role="tab" id="tab-video" aria-controls="p-video" data-tab="video"><span class="dot" data-dot="live"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3z"/><path d="M15 10l6-3v10l-6-3"/></svg><span>Video</span></button>
+  <button role="tab" id="tab-mekanik" aria-controls="p-mekanik" data-tab="mekanik"><span class="dot" data-dot="servo"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Mekanik</span></button>
+  <button role="tab" id="tab-system" aria-controls="p-system" data-tab="system"><span class="dot" data-dot="wifi"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="18.5" r="1"/></svg><span>System</span></button>
+</nav>
 <div class="wrap">
-  <header class="site-head">
-    <a class="brand" href="/" aria-label="Lennart.cam, till startsidan"><img src="/static/logo.webp" alt="Lennart.cam" width="720" height="490"></a>
-    <div class="inline">
-      <nav class="nav" aria-label="Sidor">
-        <a href="/">Live</a>
-        <a href="/demo">Demo</a>
-        <a href="/admin" aria-current="page">Admin</a>
-        <a href="/admin/klipp">Klipp</a>
-      </nav>
-      <form method="post" action="/admin/logout"><button type="submit" class="secondary">Logga ut</button></form>
-    </div>
-  </header>
-
   <main>
-    <div class="top">
-      <h1>Admin</h1>
-      <span class="pill" id="stationpill"><span class="dot"></span><span id="stationtext">Hämtar status …</span></span>
-    </div>
-    <p class="warn" id="notpersisted" hidden><b>Servern sparar inställningarna bara i minnet.</b> Stationen har en kopia och lämnar tillbaka den efter en deploy, så de försvinner inte. Säkrast är ändå en volym på <code>/data</code> i Coolify.</p>
+    <p class="warn" id="notpersisted" hidden style="display:none"><b>Servern sparar inställningarna bara i minnet.</b> Stationen har en kopia och lämnar tillbaka den efter en deploy, så de försvinner inte. Säkrast är ändå en volym på <code>/data</code> i Coolify.</p>
 
-    <div class="tabs" role="tablist" aria-label="Delar av stationen">
-      <button role="tab" id="tab-oversikt" aria-controls="oversikt" data-tab="oversikt">Översikt</button>
-      <button role="tab" id="tab-livebild" aria-controls="livebild" data-tab="livebild"><span class="dot" data-dot="live"></span>Livebild</button>
-      <button role="tab" id="tab-kamera" aria-controls="kamera" data-tab="kamera"><span class="dot" data-dot="camera"></span>Kamera</button>
-      <button role="tab" id="tab-inspelning" aria-controls="inspelning" data-tab="inspelning"><span class="dot" data-dot="recording"></span>Inspelning</button>
-      <button role="tab" id="tab-skarmen" aria-controls="skarmen" data-tab="skarmen"><span class="dot" data-dot="display"></span>Skärmen</button>
-      <button role="tab" id="tab-dosering" aria-controls="dosering" data-tab="dosering"><span class="dot" data-dot="servo"></span>Nötdosering</button>
-      <button role="tab" id="tab-luckan" aria-controls="luckan" data-tab="luckan"><span class="dot" data-dot="servo"></span>Luckan</button>
-      <button role="tab" id="tab-servokort" aria-controls="servokort" data-tab="servokort"><span class="dot" data-dot="servo"></span>Servokort</button>
-      <button role="tab" id="tab-wifi" aria-controls="wifi" data-tab="wifi"><span class="dot" data-dot="wifi"></span>Wifi</button>
-    </div>
-
-    <!-- ===================== Översikt ===================== -->
-    <section role="tabpanel" id="oversikt" aria-labelledby="tab-oversikt" hidden>
+    <!-- ===================== Kontrollrum: det som används varje dag ===================== -->
+    <section role="tabpanel" id="p-kontrollrum" aria-labelledby="tab-kontrollrum" hidden>
+      <div class="problems" id="problems" aria-live="polite"></div>
       <div class="card">
         <h2>Styr stationen</h2>
         <div class="control">
@@ -269,41 +277,145 @@
             <button type="button" class="granted" id="ov-give">Ge nöt</button>
             <p class="hint" style="margin:-.2rem 0 .3rem">ACCESS GRANTED en stund, luckan öppnas och en nöt matas ut.</p>
             <button type="button" class="secondary" id="ov-close">Stäng luckan</button>
-            <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
-            <p class="hint" style="margin:-.2rem 0 0">Visar bara ACCESS DENIED på skärmen. Inget servo rör sig.</p>
+            <div class="flashrow">
+              <button type="button" class="flash-granted" data-cmd='{"action":"display_flash","screen":"granted","seconds":8}' data-label="ACCESS GRANTED">ACCESS GRANTED</button>
+              <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
+            </div>
+            <p class="hint" style="margin:-.2rem 0 0">Visar bara bilden på stationens skärm i 8 sekunder. Inget servo rör sig.</p>
           </div>
         </div>
       </div>
-      <div class="tiles">
-        <button class="tile" data-goto="kamera"><span class="name"><span class="dot" data-dot="camera"></span>Kamera</span><span class="what" id="ov-camera">–</span></button>
-        <button class="tile" data-goto="skarmen"><span class="name"><span class="dot" data-dot="display"></span>Skärmen</span><span class="what" id="ov-display">–</span></button>
-        <button class="tile" data-goto="dosering"><span class="name"><span class="dot" data-dot="servo"></span>Servon</span><span class="what" id="ov-servo">–</span></button>
-        <button class="tile" data-goto="inspelning"><span class="name"><span class="dot" data-dot="recording"></span>Inspelning</span><span class="what" id="ov-recording">–</span></button>
-        <button class="tile" data-goto="livebild"><span class="name"><span class="dot" data-dot="live"></span>Livebild</span><span class="what" id="ov-live">–</span></button>
-        <button class="tile" data-goto="wifi"><span class="name"><span class="dot" data-dot="wifi"></span>Wifi</span><span class="what" id="ov-wifi">–</span></button>
-      </div>
       <div class="card">
-        <h2>Stationen</h2>
-        <p class="warn" id="ov-message" hidden></p>
-        <p class="warn" id="ov-runnerwarn" hidden></p>
-        <dl class="facts">
-          <dt>Senast hörd av</dt><dd id="ov-seen">–</dd>
-          <dt>Temperatur</dt><dd id="ov-temp">–</dd>
-          <dt>Uppkoppling</dt><dd id="ov-net">–</dd>
-          <dt>Igång sedan</dt><dd id="ov-uptime">–</dd>
-          <dt>Version på stationen</dt><dd id="ov-version">–</dd>
-          <dt>Version på servern</dt><dd id="ov-sversion">–</dd>
-          <dt>Uppdateringar (GitHub-runnern)</dt><dd id="ov-runner">–</dd>
-        </dl>
+        <h2>Läge</h2>
+        <p class="lead">Vad stationen gör just nu. <b>Igenkänning</b> är stationen på riktigt. Övriga lägen styr bara skärmen, för test och visning. Ändras direkt.</p>
+        <div class="status" id="displaystatus"><span class="dot"></span><p>–</p></div>
+        <div class="choices" role="radiogroup" aria-label="Stationens läge">
+          <label class="choice auto"><input type="radio" name="display_mode" value="auto" data-key="display_mode"><b>Igenkänning</b><span>Stationen på riktigt: ekorre ger ACCESS GRANTED, öppen lucka och en nöt. Fågel och andra djur ger ACCESS DENIED.</span></label>
+          <label class="choice"><input type="radio" name="display_mode" value="camera" data-key="display_mode"><b>Kamerabilden</b><span>Det kameran ser, med en statusrad.</span></label>
+          <label class="choice waiting"><input type="radio" name="display_mode" value="waiting" data-key="display_mode"><b>Väntar på besökare</b><span>"VÄNTAR PÅ BESÖKARE…", som i trailern.</span></label>
+          <label class="choice granted"><input type="radio" name="display_mode" value="granted" data-key="display_mode"><b>ACCESS GRANTED</b><span>Grön skärm hela tiden.</span></label>
+          <label class="choice denied"><input type="radio" name="display_mode" value="denied" data-key="display_mode"><b>ACCESS DENIED</b><span>Röd skärm hela tiden.</span></label>
+          <label class="choice"><input type="radio" name="display_mode" value="demo" data-key="display_mode"><b>Demo</b><span>Kamerabilden. När något rör sig lottas GRANTED eller DENIED fram i 4 sekunder.</span></label>
+        </div>
+        <p class="hint" id="demoinfo" hidden></p>
+      </div>
+      <div class="card" id="todaycard">
+        <h2>I dag</h2>
+        <div class="todaystats">
+          <div><b id="td-nuts">–</b><span>nötter</span></div>
+          <div><b id="td-granted" class="text-granted">–</b><span>insläppta</span></div>
+          <div><b id="td-denied" class="text-denied">–</b><span>nekade</span></div>
+        </div>
+        <ul class="evlist" id="td-list"><li class="hint">Hämtar loggen …</li></ul>
+        <p class="hint"><a href="/logg">Hela loggen på webbplatsen</a></p>
       </div>
     </section>
 
-    <!-- ===================== Livebild ===================== -->
-    <section role="tabpanel" id="livebild" aria-labelledby="tab-livebild" hidden>
+    <!-- ===================== Igenkänning ===================== -->
+    <section role="tabpanel" id="p-igenkanning" aria-labelledby="tab-igenkanning" hidden>
+      <div class="card" id="guardcard">
+        <h2>Igenkänning</h2>
+        <p class="lead">Gäller när läget är <b>Igenkänning</b> (Kontrollrum). Då visar skärmen VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden. Ett djur måste kännas igen två gånger i rad, så att en enstaka felbedömning inte räcker.</p>
+        <div class="status" id="guardstatus"><span class="dot"></span><p>–</p></div>
+        <ul class="guard-rules">
+          <li><b class="text-granted">Ekorre:</b> ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan stängs efter tiden nedan. Sedan VÄNTAR PÅ BESÖKARE… igen.</li>
+          <li><b class="text-denied">Fågel eller annat djur:</b> ACCESS DENIED i tiden nedan, sedan VÄNTAR PÅ BESÖKARE… igen.</li>
+          <li><b>Människa:</b> ingenting händer. Syns en ekorre samtidigt räknas det som en ekorre.</li>
+        </ul>
+        <p class="warn" id="guardwarn" hidden></p>
+      </div>
       <div class="card">
-        <h2>Livebild på statussidan</h2>
+        <h2>Modell och metod</h2>
+        <p class="lead">Vilken modell som tittar, och hur dess svar tolkas. Ändringar gäller direkt på stationen.</p>
+          <div class="field">
+            <label for="recog_model">Modell</label>
+            <div><select id="recog_model" data-key="recog_model" style="max-width:17rem">
+              <option value="yolov8n-oiv7">yolov8n-oiv7 (liten, snabb)</option>
+              <option value="yolov8s-oiv7">yolov8s-oiv7 (större, långsammare)</option>
+            </select>
+            <p class="hint">Den större modellen känner ofta igen djur bättre men tar ungefär dubbelt så lång tid per bild, och stationen blir varmare. Byte gäller direkt. Jämför dem på märkta klipp med <code>detect.py --eval</code>.</p></div>
+          </div>
+          <div class="field">
+            <label for="recog_method">Metod</label>
+            <div><select id="recog_method" data-key="recog_method" style="max-width:17rem">
+              <option value="topp">Toppklass</option>
+              <option value="ekorrpoang">Ekorrpoäng</option>
+            </select>
+            <p class="hint"><b>Toppklass:</b> en ruta räknas som ekorre bara när modellens säkraste gissning är ekorre. <b>Ekorrpoäng:</b> ekorrens egen poäng räknas även när modellen gissar på något annat, till exempel katt. En sådan ruta ger då aldrig ACCESS DENIED. Jämför metoderna på märkta klipp med <code>detect.py --eval</code> på stationen.</p></div>
+          </div>
+          <div class="field">
+            <label for="recog_squirrel_min_pct">Ekorrpoäng minst</label>
+            <div><span class="inline"><input type="number" id="recog_squirrel_min_pct" data-key="recog_squirrel_min_pct" data-label="Ekorrpoängen" step="5"><span class="unit">%</span></span><p class="hint">Gäller metoden Ekorrpoäng. Översikten visar ekorrens poäng bredvid andra gissningar, till exempel "Katt 82 % · ekorre 34 %".</p></div>
+          </div>
+          <div class="field">
+            <label for="guard_squirrel_pct">Säkerhet för ekorre</label>
+            <div><span class="inline"><input type="number" id="guard_squirrel_pct" data-key="guard_squirrel_pct" data-label="Säkerheten för ekorre" step="5"><span class="unit">%</span></span><p class="hint">Gäller metoden Toppklass. Hur säker modellen måste vara. Högre = färre misstag, men en ekorre i dåligt ljus kan missas.</p></div>
+          </div>
+          <div class="field">
+            <label for="guard_other_pct">Säkerhet för fågel och djur</label>
+            <div><span class="inline"><input type="number" id="guard_other_pct" data-key="guard_other_pct" data-label="Säkerheten för fågel och djur" step="5"><span class="unit">%</span></span></div>
+          </div>
+      </div>
+      <div class="card">
+        <h2>Lucka och spärrar</h2>
+          <div class="field">
+          <label for="guard_open_s">Luckan öppen</label>
+          <div><span class="inline"><input type="number" id="guard_open_s" data-key="guard_open_s" data-label="Tiden luckan är öppen"><span class="unit">sekunder</span></span><p class="hint">Så länge luckan står öppen efter nöten. Sedan stängs den långsamt.</p></div>
+        </div>
+          <div class="field">
+          <label for="guard_denied_s">ACCESS DENIED</label>
+          <div><span class="inline"><input type="number" id="guard_denied_s" data-key="guard_denied_s" data-label="Tiden för ACCESS DENIED"><span class="unit">sekunder</span></span></div>
+        </div>
+          <div class="field">
+            <label for="guard_cooldown_s">Spärrtid mellan nötter</label>
+            <div><span class="inline"><input type="number" id="guard_cooldown_s" data-key="guard_cooldown_s" data-label="Spärrtiden" step="10"><span class="unit">sekunder</span></span><p class="hint">Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut.</p></div>
+          </div>
+          <div class="field">
+            <label for="guard_max_per_day">Högst per dygn</label>
+            <div><span class="inline"><input type="number" id="guard_max_per_day" data-key="guard_max_per_day" data-label="Högsta antal nötter per dygn"><span class="unit">nötter</span></span><p class="hint">Skydd mot för mycket mat. Räkningen börjar om vid midnatt och när stationen startar om.</p></div>
+          </div>
+      </div>
+      <div class="card">
+        <h2>Integritet</h2>
+        <label class="switch"><div><b>Sudda människor</b><span>När igenkänningen ser en människa blir den delen av bilden pixlig, i videon och i de enskilda bilderna. Modellen tittar ungefär en gång i sekunden och kan missa ibland.</span></div><input type="checkbox" data-key="blur_people"></label>
+      </div>
+      <div class="card">
+        <h2>Testa och jämför</h2>
+        <p class="lead">Kör modellerna på inspelade klipp och se rutorna på videon, utan att belasta stationen. Märk klippen (Ekorre, Skata …) så kan metoderna jämföras.</p>
+        <div class="buttons"><a class="button" href="/admin/klipp">Öppna klippen</a></div>
+        <details class="more">
+          <summary>Jämför alla metoder på stationen</summary>
+          <p class="hint">Kör på Pi:n. Den hämtar märkningarna från servern och visar för varje modell och metod hur många klipp som blev rätt och hur många fel nötter det hade blivit. Stationen blir varm under tiden.</p>
+          <pre class="cmd">set -a; . ~/.config/lennart/.env; set +a; ~/lennart-app/.venv/bin/python ~/lennart-app/detect.py --eval</pre>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===================== Video: videoström, livebild, kamera, inspelning ===================== -->
+    <section role="tabpanel" id="p-video" aria-labelledby="tab-video" hidden>
+      <div class="card">
+        <h2>Videoström (H.264)</h2>
+        <p class="lead">Stationen skickar video hela tiden, i korta bitar på två sekunder. Besökarna ser den som video med några sekunders fördröjning. Kamerabilden här i adminvyn är fortfarande enskilda bilder, utan fördröjning.</p>
+        <div class="status" id="streamstatus"><span class="dot"></span><p>–</p></div>
+        <label class="switch"><div><b>Videoströmmen är på</b><span>När den är av ser besökarna enskilda bilder i stället.</span></div><input type="checkbox" data-key="stream_enabled"></label>
+        <div class="field">
+          <label for="stream_quality">Kvalitet</label>
+          <div><select id="stream_quality" data-key="stream_quality" style="max-width:17rem">
+            <option value="auto">Automatisk</option>
+            <option value="720p">1280 × 720, 10 bilder/s</option>
+            <option value="540p">960 × 540, 10 bilder/s</option>
+            <option value="360p">640 × 360, 10 bilder/s</option>
+            <option value="360p-5">640 × 360, 5 bilder/s</option>
+          </select>
+          <p class="hint">Automatisk börjar på bästa nivån och går ner ett steg direkt om uppladdningen eller kodningen inte hinner med, eller om stationen blir varmare än 80 °C. Efter en minut utan problem går den upp ett steg igen.</p></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Livebild för besökarna</h2>
         <p class="lead">Besökare på lennart.cam ser kameran live direkt när de öppnar sidan, utan att klicka, och bilden pausas när deras flik inte syns. Besökarna ser videoströmmen nedan. Inställningarna i den här rutan gäller de enskilda bilderna: kamerabilden i adminvyn och reservbilden när videon inte går. Ändringar sparas direkt.</p>
         <label class="switch"><div><b>Livebilden är på</b><span>När den är av ser besökarna "Livebilden är avstängd just nu".</span></div><input type="checkbox" data-key="live_enabled"></label>
+        <details class="more">
+          <summary>Enskilda bilder: reserv och adminvyns kamera</summary>
         <div class="field">
           <label for="resolution">Upplösning</label>
           <div><select id="resolution" data-key="resolution"></select><p class="hint">Högre upplösning ger skarpare bild men mer mobildata från stationen.</p></div>
@@ -325,36 +437,8 @@
           <label for="live_idle_quality">Kvalitet när inget rör sig</label>
           <div><input type="number" id="live_idle_quality" data-key="live_idle_quality" data-label="Bildkvaliteten när inget rör sig" step="5"><p class="hint">JPEG-kvalitet, 20–90. Lägre ger mindre data när inget händer.</p></div>
         </div>
+        </details>
       </div>
-      <div class="card">
-        <h2>Videoström (H.264)</h2>
-        <p class="lead">Stationen skickar video hela tiden, i korta bitar på två sekunder. Besökarna ser den som video med några sekunders fördröjning. Kamerabilden här i adminvyn är fortfarande enskilda bilder, utan fördröjning.</p>
-        <div class="status" id="streamstatus"><span class="dot"></span><p>–</p></div>
-        <label class="switch"><div><b>Videoströmmen är på</b><span>När den är av ser besökarna enskilda bilder i stället.</span></div><input type="checkbox" data-key="stream_enabled"></label>
-        <label class="switch"><div><b>Sudda människor</b><span>När igenkänningen ser en människa blir den delen av bilden pixlig, i videon och i de enskilda bilderna. Modellen tittar ungefär en gång i sekunden och kan missa ibland.</span></div><input type="checkbox" data-key="blur_people"></label>
-        <div class="field">
-          <label for="stream_quality">Kvalitet</label>
-          <div><select id="stream_quality" data-key="stream_quality" style="max-width:17rem">
-            <option value="auto">Automatisk</option>
-            <option value="720p">1280 × 720, 10 bilder/s</option>
-            <option value="540p">960 × 540, 10 bilder/s</option>
-            <option value="360p">640 × 360, 10 bilder/s</option>
-            <option value="360p-5">640 × 360, 5 bilder/s</option>
-          </select>
-          <p class="hint">Automatisk börjar på bästa nivån och går ner ett steg direkt om uppladdningen eller kodningen inte hinner med, eller om stationen blir varmare än 80 °C. Efter en minut utan problem går den upp ett steg igen.</p></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Just nu</h2>
-        <dl class="facts">
-          <dt>Tittar</dt><dd id="viewers">–</dd>
-          <dt>Senaste bild från kameran</dt><dd id="lastframe">–</dd>
-        </dl>
-      </div>
-    </section>
-
-    <!-- ===================== Kamera ===================== -->
-    <section role="tabpanel" id="kamera" aria-labelledby="tab-kamera" hidden>
       <div class="card">
         <h2>Kameran</h2>
         <div class="status" id="camerastatus"><span class="dot"></span><p>–</p></div>
@@ -364,16 +448,6 @@
           <p class="hint">Vrider bilden medsols, både på skärmen i huset och i livebilden. Använd om kameran sitter på sidan eller upp och ner.</p></div>
         </div>
       </div>
-      <div class="card preview">
-        <h2>Förhandsvisning</h2>
-        <p class="lead">Samma bild som besökarna ser. Fungerar även när livebilden är avstängd för besökarna, och räknas inte som en besökare.</p>
-        <button type="button" id="previewbtn">Visa kamerabilden</button>
-        <img id="previewimg" alt="Livebild från kameran vid matstationen" hidden>
-      </div>
-    </section>
-
-    <!-- ===================== Inspelning ===================== -->
-    <section role="tabpanel" id="inspelning" aria-labelledby="tab-inspelning" hidden>
       <div class="card">
         <h2>Inspelning vid rörelse</h2>
         <p class="lead">Stationen spelar in ett klipp när något rör sig framför kameran. Klippen blir underlag för att testa och träna igenkänningen. <a href="/admin/klipp">Visa klippen →</a></p>
@@ -417,123 +491,23 @@
           </div>
         </details>
       </div>
-    </section>
-
-    <!-- ===================== Skärmen ===================== -->
-    <section role="tabpanel" id="skarmen" aria-labelledby="tab-skarmen" hidden>
       <div class="card">
-        <h2>Vad skärmen visar</h2>
-        <p class="lead">2"-skärmen på husets framsida. Senare ska igenkänningen styra den. Ändras direkt när du väljer.</p>
-        <div class="status" id="displaystatus"><span class="dot"></span><p>–</p></div>
-        <div class="choices" role="radiogroup" aria-label="Vad skärmen visar">
-          <label class="choice"><input type="radio" name="display_mode" value="camera" data-key="display_mode"><b>Kamerabilden</b><span>Det kameran ser, med en statusrad.</span></label>
-          <label class="choice waiting"><input type="radio" name="display_mode" value="waiting" data-key="display_mode"><b>Väntar på besökare</b><span>"VÄNTAR PÅ BESÖKARE…", som i trailern.</span></label>
-          <label class="choice granted"><input type="radio" name="display_mode" value="granted" data-key="display_mode"><b>ACCESS GRANTED</b><span>Grön skärm hela tiden.</span></label>
-          <label class="choice denied"><input type="radio" name="display_mode" value="denied" data-key="display_mode"><b>ACCESS DENIED</b><span>Röd skärm hela tiden.</span></label>
-          <label class="choice auto"><input type="radio" name="display_mode" value="auto" data-key="display_mode"><b>Igenkänning</b><span>Stationen på riktigt: ekorre ger ACCESS GRANTED, öppen lucka och en nöt. Fågel och andra djur ger ACCESS DENIED.</span></label>
-          <label class="choice"><input type="radio" name="display_mode" value="demo" data-key="display_mode"><b>Demo</b><span>Kamerabilden. När något rör sig lottas GRANTED eller DENIED fram i 4 sekunder.</span></label>
-        </div>
-        <p class="hint" id="demoinfo" hidden></p>
-      </div>
-      <div class="card" id="guardcard">
-        <h2>Igenkänning</h2>
-        <p class="lead">Med läget <b>Igenkänning</b> visar skärmen VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden. Ett djur måste kännas igen två gånger i rad, så att en enstaka felbedömning inte räcker.</p>
-        <div class="status" id="guardstatus"><span class="dot"></span><p>–</p></div>
-        <ul class="guard-rules">
-          <li><b class="text-granted">Ekorre:</b> ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan stängs efter tiden nedan. Sedan VÄNTAR PÅ BESÖKARE… igen.</li>
-          <li><b class="text-denied">Fågel eller annat djur:</b> ACCESS DENIED i tiden nedan, sedan VÄNTAR PÅ BESÖKARE… igen.</li>
-          <li><b>Människa:</b> ingenting händer. Syns en ekorre samtidigt räknas det som en ekorre.</li>
-        </ul>
-        <p class="warn" id="guardwarn" hidden></p>
-        <div class="field">
-          <label for="guard_open_s">Luckan öppen</label>
-          <div><span class="inline"><input type="number" id="guard_open_s" data-key="guard_open_s" data-label="Tiden luckan är öppen"><span class="unit">sekunder</span></span><p class="hint">Så länge luckan står öppen efter nöten. Sedan stängs den långsamt.</p></div>
-        </div>
-        <div class="field">
-          <label for="guard_denied_s">ACCESS DENIED</label>
-          <div><span class="inline"><input type="number" id="guard_denied_s" data-key="guard_denied_s" data-label="Tiden för ACCESS DENIED"><span class="unit">sekunder</span></span></div>
-        </div>
-        <details class="more">
-          <summary>Spärrar och säkerhet</summary>
-          <div class="field">
-            <label for="guard_cooldown_s">Spärrtid mellan nötter</label>
-            <div><span class="inline"><input type="number" id="guard_cooldown_s" data-key="guard_cooldown_s" data-label="Spärrtiden" step="10"><span class="unit">sekunder</span></span><p class="hint">Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut.</p></div>
-          </div>
-          <div class="field">
-            <label for="guard_max_per_day">Högst per dygn</label>
-            <div><span class="inline"><input type="number" id="guard_max_per_day" data-key="guard_max_per_day" data-label="Högsta antal nötter per dygn"><span class="unit">nötter</span></span><p class="hint">Skydd mot för mycket mat. Räkningen börjar om vid midnatt och när stationen startar om.</p></div>
-          </div>
-          <div class="field">
-            <label for="recog_model">Modell</label>
-            <div><select id="recog_model" data-key="recog_model" style="max-width:17rem">
-              <option value="yolov8n-oiv7">yolov8n-oiv7 (liten, snabb)</option>
-              <option value="yolov8s-oiv7">yolov8s-oiv7 (större, långsammare)</option>
-            </select>
-            <p class="hint">Den större modellen känner ofta igen djur bättre men tar ungefär dubbelt så lång tid per bild, och stationen blir varmare. Byte gäller direkt. Jämför dem på märkta klipp med <code>detect.py --eval</code>.</p></div>
-          </div>
-          <div class="field">
-            <label for="recog_method">Metod</label>
-            <div><select id="recog_method" data-key="recog_method" style="max-width:17rem">
-              <option value="topp">Toppklass</option>
-              <option value="ekorrpoang">Ekorrpoäng</option>
-            </select>
-            <p class="hint"><b>Toppklass:</b> en ruta räknas som ekorre bara när modellens säkraste gissning är ekorre. <b>Ekorrpoäng:</b> ekorrens egen poäng räknas även när modellen gissar på något annat, till exempel katt. En sådan ruta ger då aldrig ACCESS DENIED. Jämför metoderna på märkta klipp med <code>detect.py --eval</code> på stationen.</p></div>
-          </div>
-          <div class="field">
-            <label for="recog_squirrel_min_pct">Ekorrpoäng minst</label>
-            <div><span class="inline"><input type="number" id="recog_squirrel_min_pct" data-key="recog_squirrel_min_pct" data-label="Ekorrpoängen" step="5"><span class="unit">%</span></span><p class="hint">Gäller metoden Ekorrpoäng. Översikten visar ekorrens poäng bredvid andra gissningar, till exempel "Katt 82 % · ekorre 34 %".</p></div>
-          </div>
-          <div class="field">
-            <label for="guard_squirrel_pct">Säkerhet för ekorre</label>
-            <div><span class="inline"><input type="number" id="guard_squirrel_pct" data-key="guard_squirrel_pct" data-label="Säkerheten för ekorre" step="5"><span class="unit">%</span></span><p class="hint">Gäller metoden Toppklass. Hur säker modellen måste vara. Högre = färre misstag, men en ekorre i dåligt ljus kan missas.</p></div>
-          </div>
-          <div class="field">
-            <label for="guard_other_pct">Säkerhet för fågel och djur</label>
-            <div><span class="inline"><input type="number" id="guard_other_pct" data-key="guard_other_pct" data-label="Säkerheten för fågel och djur" step="5"><span class="unit">%</span></span></div>
-          </div>
-        </details>
-      </div>
-      <div class="card">
-        <h2>Visa en kort stund</h2>
-        <p class="lead">Visar bilden i 4 sekunder och går sedan tillbaka till läget ovan. Bra för att testa skärmen eller visa upp stationen.</p>
-        <div class="buttons">
-          <button type="button" class="secondary" data-cmd='{"action":"display_flash","screen":"granted"}' data-label="ACCESS GRANTED"><span class="text-granted">ACCESS GRANTED</span></button>
-          <button type="button" class="secondary" data-cmd='{"action":"display_flash","screen":"denied"}' data-label="ACCESS DENIED"><span class="text-denied">ACCESS DENIED</span></button>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Kontrast</h2>
-        <p class="lead">Skärmen har tre inbyggda kontrastlägen. <b>Stark</b> gör rött och grönt mer mättat och bakgrunden mörkare, <b>Mjuk</b> gör mellantonerna ljusare. Gäller allt på skärmen och ändras direkt.</p>
-        <div class="seg" role="radiogroup" aria-label="Skärmens kontrast">
-          <label><input type="radio" name="lcd_gamma" value="mjuk" data-key="lcd_gamma"><span>Mjuk</span></label>
-          <label><input type="radio" name="lcd_gamma" value="normal" data-key="lcd_gamma"><span>Normal</span></label>
-          <label><input type="radio" name="lcd_gamma" value="stark" data-key="lcd_gamma"><span>Stark</span></label>
-        </div>
-        <p class="hint">Jämför genom att visa ACCESS DENIED en kort stund ovan och byta läge medan den syns.</p>
-      </div>
-      <div class="card">
-        <h2>Glitch-effekt</h2>
-        <label class="switch"><div><b>Glitch när skärmen byter läge</b><span>En kort störning, cirka 0,4 sekunder, som i trailern: förskjutna band, färger som glider isär och lite brus.</span></div><input type="checkbox" data-key="lcd_glitch"></label>
-        <p class="hint">Syns vid varje byte, till exempel från Väntar på besökare till ACCESS GRANTED, och tillbaka efter "Visa en kort stund".</p>
-      </div>
-      <div class="card">
-        <h2>Felsökning</h2>
-        <div class="field">
-          <label for="lcd_spi_mhz">SPI-hastighet</label>
-          <div><select id="lcd_spi_mhz" data-key="lcd_spi_mhz" data-type="int"></select><p class="hint">Hur fort bilden skickas till skärmen. Blir bilden randig eller svart med långa kablar: prova en lägre hastighet.</p></div>
-        </div>
-        <div class="field">
-          <span class="label">Starta om skärmen</span>
-          <div><button type="button" class="secondary" data-cmd='{"action":"display_restart"}' data-label="Omstart av skärmen">Starta om</button>
-          <p class="hint">Skickar skärmens startkommandon igen. Behövs om skärmen fick ström efter att programmet startade.</p></div>
-        </div>
-        <p class="hint">Grön prick betyder att programmet kunde starta skärmen. Skärmen kan inte svara tillbaka, så är den ändå svart sitter felet i kopplingen.</p>
-        <p class="hint" id="displayinfo"></p>
+        <h2>Just nu</h2>
+        <dl class="facts">
+          <dt>Tittar</dt><dd id="viewers">–</dd>
+          <dt>Senaste bild från kameran</dt><dd id="lastframe">–</dd>
+        </dl>
       </div>
     </section>
 
-    <!-- ===================== Nötdosering ===================== -->
-    <section role="tabpanel" id="dosering" aria-labelledby="tab-dosering" hidden>
+    <!-- ===================== Mekanik: nötdosering, luckan, servokortet ===================== -->
+    <section role="tabpanel" id="p-mekanik" aria-labelledby="tab-mekanik" hidden>
+      <div class="jump" role="navigation" aria-label="Mekanik">
+        <button type="button" data-jump="m-dosering">Nötdosering</button>
+        <button type="button" data-jump="m-luckan">Luckan</button>
+        <button type="button" data-jump="m-servokort">Servokort</button>
+      </div>
+      <h2 class="sechead" id="m-dosering">Nötdosering</h2>
       <div class="card">
         <h2>Nötdoseringen</h2>
         <p class="lead">Plockskivan lutar 45°. Hålet i skivan plockar en nöt längst ner i nöthögen (<b>plockläget</b>). Servot vrider sedan upp hålet till <b>utfallet</b>, där nöten faller ner i rännan till skålen.</p>
@@ -549,8 +523,6 @@
           </div>
         </div>
       </div>
-
-      <!-- 360°-servo: styrs med tid -->
       <div class="card" id="doser360" hidden>
         <h2>Kalibrera nötdoseringen</h2>
         <p class="lead">En guide i fem steg för plockskivan med 360°-servo. Allt du ställer in sparas direkt, på servern och som en kopia i stationen, så att inget försvinner vid en deploy eller omstart.</p>
@@ -765,8 +737,6 @@
           </div>
         </details>
       </div>
-
-      <!-- Vinkelservo: styrs med vinkel -->
       <div class="card" id="doserVinkel" hidden>
         <h2>Vinkel och utmatning</h2>
         <p class="lead">Ett vinkelservo ställer sig på en exakt vinkel, så skivan hamnar på samma ställe varje gång.</p>
@@ -792,10 +762,7 @@
         <div class="buttons"><button type="button" class="big" data-cmd='{"action":"test_dispense"}' data-label="Utmatningen">Testa utmatning</button></div>
         <p class="hint" id="dispensehintVinkel"></p>
       </div>
-    </section>
-
-    <!-- ===================== Luckan ===================== -->
-    <section role="tabpanel" id="luckan" aria-labelledby="tab-luckan" hidden>
+      <h2 class="sechead" id="m-luckan">Luckan</h2>
       <div class="card">
         <h2>Luckan</h2>
         <p class="lead">Luckan framför skålen styrs av ett litet vinkelservo (MG90S). Servots vinklar säger inget om vilket håll som är öppet, eftersom det beror på hur servot sitter. Därför sparar du luckans två lägen här, och sedan används bara Öppna och Stäng.</p>
@@ -807,7 +774,6 @@
         </div>
         <p class="hint">Luckan rör sig långsamt, så att ingen kläms.</p>
       </div>
-
       <div class="card">
         <h2>Ställ in luckans lägen</h2>
         <ol class="steps">
@@ -848,10 +814,7 @@
           </div>
         </details>
       </div>
-    </section>
-
-    <!-- ===================== Servokort ===================== -->
-    <section role="tabpanel" id="servokort" aria-labelledby="tab-servokort" hidden>
+      <h2 class="sechead" id="m-servokort">Servokort</h2>
       <div class="card">
         <h2>Servokortet (PCA9685)</h2>
         <p class="lead">Kortet skapar signalerna till servona. Signalen släpps efter varje rörelse, så att servona inte står och surrar. Kommandon som inte når stationen inom 20 sekunder kastas.</p>
@@ -875,7 +838,6 @@
         </div>
         <div class="buttons"><button type="button" class="secondary" data-release="alla">Släpp alla servon</button></div>
       </div>
-
       <div class="card">
         <h2>Testbänk</h2>
         <p class="lead">Prova ett servo på valfri kanal, till exempel för att se vilken sorts servo det är eller hur det reagerar. Signalen hålls en kort stund och släpps sedan.</p>
@@ -922,8 +884,30 @@
       </div>
     </section>
 
-    <!-- ===================== Wifi ===================== -->
-    <section role="tabpanel" id="wifi" aria-labelledby="tab-wifi" hidden>
+    <!-- ===================== System: stationen, wifi, skärmen ===================== -->
+    <section role="tabpanel" id="p-system" aria-labelledby="tab-system" hidden>
+      <div class="card">
+        <h2>Stationen</h2>
+        <p class="warn" id="ov-message" hidden></p>
+        <p class="warn" id="ov-runnerwarn" hidden></p>
+        <dl class="facts">
+          <dt>Senast hörd av</dt><dd id="ov-seen">–</dd>
+          <dt>Temperatur</dt><dd id="ov-temp">–</dd>
+          <dt>Uppkoppling</dt><dd id="ov-net">–</dd>
+          <dt>Igång sedan</dt><dd id="ov-uptime">–</dd>
+          <dt>Version på stationen</dt><dd id="ov-version">–</dd>
+          <dt>Version på servern</dt><dd id="ov-sversion">–</dd>
+          <dt>Uppdateringar (GitHub-runnern)</dt><dd id="ov-runner">–</dd>
+        </dl>
+      </div>
+      <div class="tiles">
+        <button class="tile" data-goto="video"><span class="name"><span class="dot" data-dot="camera"></span>Kamera</span><span class="what" id="ov-camera">–</span></button>
+        <button class="tile" data-goto="system"><span class="name"><span class="dot" data-dot="display"></span>Skärmen</span><span class="what" id="ov-display">–</span></button>
+        <button class="tile" data-goto="mekanik"><span class="name"><span class="dot" data-dot="servo"></span>Servon</span><span class="what" id="ov-servo">–</span></button>
+        <button class="tile" data-goto="video"><span class="name"><span class="dot" data-dot="recording"></span>Inspelning</span><span class="what" id="ov-recording">–</span></button>
+        <button class="tile" data-goto="video"><span class="name"><span class="dot" data-dot="live"></span>Livebild</span><span class="what" id="ov-live">–</span></button>
+        <button class="tile" data-goto="system"><span class="name"><span class="dot" data-dot="wifi"></span>Wifi</span><span class="what" id="ov-wifi">–</span></button>
+      </div>
       <div class="card">
         <h2>Wifi</h2>
         <div class="status" id="wifistatus"><span class="dot"></span><p>–</p></div>
@@ -960,6 +944,36 @@
         <h2>Nät i närheten</h2>
         <ul class="netlist" id="wifinearby"><li>Väntar på stationen …</li></ul>
         <div class="buttons"><button type="button" class="secondary" id="wifiscan">Sök igen</button><span class="hint" id="wifiage" style="margin:0"></span></div>
+      </div>
+      <h2 class="sechead">Skärmen</h2>
+      <div class="card">
+        <h2>Kontrast</h2>
+        <p class="lead">Skärmen har tre inbyggda kontrastlägen. <b>Stark</b> gör rött och grönt mer mättat och bakgrunden mörkare, <b>Mjuk</b> gör mellantonerna ljusare. Gäller allt på skärmen och ändras direkt.</p>
+        <div class="seg" role="radiogroup" aria-label="Skärmens kontrast">
+          <label><input type="radio" name="lcd_gamma" value="mjuk" data-key="lcd_gamma"><span>Mjuk</span></label>
+          <label><input type="radio" name="lcd_gamma" value="normal" data-key="lcd_gamma"><span>Normal</span></label>
+          <label><input type="radio" name="lcd_gamma" value="stark" data-key="lcd_gamma"><span>Stark</span></label>
+        </div>
+        <p class="hint">Jämför genom att visa ACCESS DENIED (Kontrollrum) och byta läge medan den syns.</p>
+      </div>
+      <div class="card">
+        <h2>Glitch-effekt</h2>
+        <label class="switch"><div><b>Glitch när skärmen byter läge</b><span>En kort störning, cirka 0,4 sekunder, som i trailern: förskjutna band, färger som glider isär och lite brus.</span></div><input type="checkbox" data-key="lcd_glitch"></label>
+        <p class="hint">Syns vid varje byte, till exempel från Väntar på besökare till ACCESS GRANTED, och tillbaka efter en kort ACCESS-bild.</p>
+      </div>
+      <div class="card">
+        <h2>Felsökning</h2>
+        <div class="field">
+          <label for="lcd_spi_mhz">SPI-hastighet</label>
+          <div><select id="lcd_spi_mhz" data-key="lcd_spi_mhz" data-type="int"></select><p class="hint">Hur fort bilden skickas till skärmen. Blir bilden randig eller svart med långa kablar: prova en lägre hastighet.</p></div>
+        </div>
+        <div class="field">
+          <span class="label">Starta om skärmen</span>
+          <div><button type="button" class="secondary" data-cmd='{"action":"display_restart"}' data-label="Omstart av skärmen">Starta om</button>
+          <p class="hint">Skickar skärmens startkommandon igen. Behövs om skärmen fick ström efter att programmet startade.</p></div>
+        </div>
+        <p class="hint">Grön prick betyder att programmet kunde starta skärmen. Skärmen kan inte svara tillbaka, så är den ändå svart sitter felet i kopplingen.</p>
+        <p class="hint" id="displayinfo"></p>
       </div>
     </section>
   </main>
@@ -1646,20 +1660,27 @@
   // ---------- flikar ----------
   var currentTab = null;
   const tabs = [...$$("[role=tab]")];
+  // Gamla flikar och adresser (#luckan, #wifi …) leder till den flik där delen ligger nu.
+  const TAB_ALIAS = { oversikt: "kontrollrum", skarmen: "kontrollrum", livebild: "video", kamera: "video", inspelning: "video",
+                      dosering: "mekanik", luckan: "mekanik", servokort: "mekanik", wifi: "system" };
+  const TAB_SCROLL = { dosering: "m-dosering", luckan: "m-luckan", servokort: "m-servokort" };
   function showTab(name, focus = false) {
-    if (!tabs.some(t => t.dataset.tab === name)) name = "oversikt";
+    const scrollTo = TAB_SCROLL[name];
+    name = TAB_ALIAS[name] || name;
+    if (!tabs.some(t => t.dataset.tab === name)) name = "kontrollrum";
     tabs.forEach(t => {
       const on = t.dataset.tab === name;
       t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
-      $(t.dataset.tab).hidden = !on;
+      $(`p-${t.dataset.tab}`).hidden = !on;   // panelen heter p-<flik>, så att #flik i adressen inte får sidan att hoppa
       if (on && focus) t.focus();
     });
     history.replaceState(null, "", `#${name}`);
     currentTab = name;
-    if (name !== "kamera") stopPreview();  // stäng kamerabilden när den inte syns
-    if (name === "oversikt" && ovCamWanted()) ovCamStart(); else ovCamStop();
-    // Wififliken ber stationen om en färsk lista om den senaste är äldre än en minut.
-    if (name === "wifi" && (wifiAge === null || wifiAge > 60)) wifiCommand({ action: "wifi_refresh" }, "Hämta wifi");
+    if (name === "kontrollrum" && ovCamWanted()) ovCamStart(); else ovCamStop();
+    // Systemfliken ber stationen om en färsk wifilista om den senaste är äldre än en minut.
+    if (name === "system" && (wifiAge === null || wifiAge > 60)) wifiCommand({ action: "wifi_refresh" }, "Hämta wifi");
+    if (name === "kontrollrum") loadToday();
+    if (scrollTo) setTimeout(() => $(scrollTo).scrollIntoView({ block: "start" }), 50);
   }
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => showTab(t.dataset.tab));
@@ -1670,16 +1691,71 @@
   });
   $$("[data-goto]").forEach(b => b.addEventListener("click", () => { showTab(b.dataset.goto); window.scrollTo({ top: 0 }); }));
 
-  // ---------- förhandsvisning ----------
-  function stopPreview() {
-    const img = $("previewimg");
-    img.removeAttribute("src"); img.hidden = true; $("previewbtn").textContent = "Visa kamerabilden";
+  function stopPreview() {}   // förhandsvisningen finns nu bara i Kontrollrum (kamerabilden där)
+  $$("[data-jump]").forEach(b => b.addEventListener("click", () => $(b.dataset.jump).scrollIntoView({ behavior: "smooth", block: "start" })));
+
+  // ---------- i dag: loggen från webbplatsen ----------
+  const hhmm = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+  async function loadToday() {
+    if (currentTab !== "kontrollrum" || document.hidden) return;
+    try {
+      const d = await (await fetch("/api/today", { cache: "no-store" })).json();
+      $("td-nuts").textContent = `${d.nuts} / ${d.max}`;
+      $("td-granted").textContent = d.granted; $("td-denied").textContent = d.denied;
+      const list = $("td-list"); list.replaceChildren();
+      if (!d.recent.length) { const li = document.createElement("li"); li.className = "hint"; li.textContent = "Inga besök i dag än."; list.append(li); }
+      for (const e of d.recent) {
+        const li = document.createElement("li"), a = document.createElement("a");
+        a.href = `/logg/${e.id}`;
+        const who = e.kind === "granted" ? "Lennart" : (e.species && e.species.sv) || "Okänd";
+        const what = e.kind === "granted" ? (e.nut ? "nöt" : (e.reason || "ingen nöt")) : `${Math.round((e.score || 0) * 100)} %`;
+        a.innerHTML = `<time>${hhmm(e.t)}</time><span class="k ${e.kind === "granted" ? "g" : "d"}">${e.kind === "granted" ? "GRANTED" : "DENIED"}</span>`;
+        const span = document.createElement("span"); span.textContent = `${who} · ${what}`; a.append(span);
+        li.append(a); list.append(li);
+      }
+    } catch (e) { /* nästa gång */ }
   }
-  $("previewbtn").addEventListener("click", () => {
-    const img = $("previewimg");
-    if (img.hidden) { img.src = "/live.mjpg?admin=1&t=" + Date.now(); img.hidden = false; $("previewbtn").textContent = "Stäng"; }
-    else stopPreview();
-  });
+  setInterval(loadToday, 15000);
+
+  // ---------- problemraden överst i Kontrollrum: syns bara när något behöver göras ----------
+  function renderProblems(s, rep, on) {
+    const items = [];
+    const add = (level, title, text, goto) => items.push({ level, title, text, goto });
+    if (!on) add("bad", "Stationen", s.status.report ? `Hörs inte av sedan ${ago(s.status.seen_ago_s)}.` : "Ingen kontakt med stationen än.", "system");
+    else {
+      const temp = rep.cpu_temp_c, thr = parseInt(rep.throttled || "0", 16);
+      if (thr & 0x1) add("bad", "Ström", "För låg spänning just nu. Kontrollera nätdelen och kabeln.", "system");
+      else if (thr & 0x10000) add("warn2", "Ström", "För låg spänning har inträffat sedan uppstart. Kan göra stationen långsam eller få den att hänga sig.", "system");
+      if (temp != null && temp >= 80) add("bad", "Värme", `${temp.toFixed(0)} °C. Videon och igenkänningen går ner i kvalitet.`, "system");
+      else if (temp != null && temp >= 75) add("warn2", "Värme", `${temp.toFixed(0)} °C, nära gränsen 80 °C.`, "system");
+      if (rep.camera_ok === false) add("bad", "Kamera", problem(rep, "Kamera:") || "Kameran fungerar inte.", "video");
+      if (rep.display_ok === false) add("bad", "Skärm", problem(rep, "Skärm:") || "Skärmen gick inte att starta.", "system");
+      if (rep.servo_ok === false) add("bad", "Servon", "Servokortet svarar inte.", "mekanik");
+      if (S.stream_enabled && rep.stream_ok === false) add("warn2", "Video", rep.stream_info || "Videoströmmen går inte just nu.", "video");
+      else if (S.stream_enabled && /360/.test(rep.stream_info || "") && S.stream_quality === "auto") add("warn2", "Video", `Låg nivå: ${rep.stream_info}`, "video");
+      if (rep.runner && rep.runner !== "active") add("warn2", "Uppdateringar", rep.runner_info || "GitHub-runnern går inte.", "system");
+      if (rep.wifi === "Inte ansluten till wifi") add("warn2", "Wifi", "Inte ansluten till wifi.", "system");
+      if (S.display_mode === "auto" && S.lucka_open_angle === S.lucka_closed_angle) add("warn2", "Luckan", "Luckans lägen är inte sparade, så luckan rörs inte.", "luckan");
+      if (rep.message && !items.length) add("warn2", "Meddelande", rep.message, "system");
+    }
+    if (!s.persisted) add("warn2", "Servern", "Sparar inställningarna bara i minnet. Stationen har en kopia, men en volym på /data i Coolify är säkrast.", "system");
+    const box = $("problems"); box.replaceChildren();
+    if (!items.length && on) {
+      const el = document.createElement("div"); el.className = "problem ok";
+      el.innerHTML = "<b>Allt fungerar</b>";
+      const sp = document.createElement("span");
+      sp.textContent = [rep.cpu_temp_c != null ? `${rep.cpu_temp_c.toFixed(0)} °C` : "", (rep.stream_info || "").split(" · ")[0], rep.wifi || ""].filter(Boolean).join(" · ");
+      el.append(sp); box.append(el); return;
+    }
+    for (const it of items) {
+      const el = document.createElement("div"); el.className = `problem ${it.level}`;
+      const b = document.createElement("b"); b.textContent = it.title;
+      const sp = document.createElement("span"); sp.textContent = it.text;
+      const go = document.createElement("button"); go.type = "button"; go.className = "secondary"; go.textContent = "Visa";
+      go.addEventListener("click", () => { showTab(it.goto); window.scrollTo({ top: 0 }); });
+      el.append(b, sp, go); box.append(el);
+    }
+  }
   showTab(location.hash.slice(1));
   window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 
@@ -1768,10 +1844,11 @@
     // Igenkänningen
     const guardOn = S.display_mode === "auto";
     const guardBad = on && guardOn && /fungerar inte/.test(rep.guard_info || "");
+    setDots("guard", !on ? undefined : guardOn ? !guardBad : undefined);
     setStatus("guardstatus", !on ? undefined : guardOn ? !guardBad : undefined,
-      !on ? offline : guardOn ? (rep.guard_info || "Igenkänningen startar.") : "Av. Välj läget Igenkänning ovan för att slå på den.");
+      !on ? offline : guardOn ? (rep.guard_info || "Igenkänningen startar.") : "Av. Välj läget Igenkänning i Kontrollrum för att slå på den.");
     const warn = [];
-    if (S.lucka_open_angle === S.lucka_closed_angle) warn.push("Luckans lägen är inte sparade, så luckan rörs inte. Spara dem i fliken Luckan.");
+    if (S.lucka_open_angle === S.lucka_closed_angle) warn.push("Luckans lägen är inte sparade, så luckan rörs inte. Spara dem under Mekanik → Luckan.");
     $("guardwarn").hidden = !warn.length; $("guardwarn").textContent = warn.join(" ");
 
     // Servon (nötdoseringen, luckan och servokortet delar samma kort)
@@ -1806,6 +1883,7 @@
     // Wifi
     wifiAge = s.wifi ? s.wifi.age_s : null;
     renderWifi(s.wifi, rep, on);
+    renderProblems(s, rep, on);
   }
 
   load();

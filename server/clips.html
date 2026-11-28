@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lennart.cam – klipp</title>
+<title>Klipp · Kontrollrum · lennart.cam</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/static/logo.webp">
-<link rel="stylesheet" href="/static/site.css">
+<link rel="stylesheet" href="/static/admin.css">
 <style>
-  main { display:grid; gap:1.25rem; padding-top:1.5rem; }
-  h1 { font-size:clamp(1.9rem,5vw,2.6rem); font-weight:800; letter-spacing:-.02em; margin:0; }
+  main { display:grid; gap:1.25rem; padding-top:1.25rem; }
+  h1 { font-family:var(--mono); font-size:1.15rem; letter-spacing:.1em; text-transform:uppercase; color:var(--bright); margin:0; }
   .lead { color:var(--ink-2); margin:.3rem 0 0; max-width:44rem; }
   .toolbar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
   .chip { font:inherit; font-weight:600; font-size:.92rem; padding:.35rem .8rem; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; }
@@ -82,19 +82,22 @@
 </style>
 </head>
 <body>
+<header class="atop">
+  <a class="amark" href="/admin"><span class="org">LENNART SECURITY SYSTEMS</span><span class="name">Kontrollrum</span></a>
+  <div class="aright">
+    <a class="site" href="/">Webbplatsen</a>
+    <form method="post" action="/admin/logout" style="margin:0"><button type="submit">Logga ut</button></form>
+  </div>
+</header>
+<nav class="tabs" aria-label="Kontrollrummet">
+  <a href="/admin#kontrollrum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4"/></svg><span>Kontrollrum</span></a>
+  <a href="/admin#igenkanning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><circle cx="12" cy="12" r="3"/></svg><span>Igenkänning</span></a>
+  <a href="/admin/klipp" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 9l5 3-5 3z"/></svg><span>Klipp</span></a>
+  <a href="/admin#video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3z"/><path d="M15 10l6-3v10l-6-3"/></svg><span>Video</span></a>
+  <a href="/admin#mekanik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Mekanik</span></a>
+  <a href="/admin#system"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="18.5" r="1"/></svg><span>System</span></a>
+</nav>
 <div class="wrap">
-  <header class="site-head">
-    <a class="brand" href="/" aria-label="Lennart.cam, till startsidan"><img src="/static/logo.webp" alt="Lennart.cam" width="720" height="490"></a>
-    <div class="head-actions">
-      <nav class="nav" aria-label="Sidor">
-        <a href="/">Live</a>
-        <a href="/demo">Demo</a>
-        <a href="/admin">Admin</a>
-        <a href="/admin/klipp" aria-current="page">Klipp</a>
-      </nav>
-      <form method="post" action="/admin/logout"><button type="submit" class="secondary">Logga ut</button></form>
-    </div>
-  </header>
 
   <main>
     <div>

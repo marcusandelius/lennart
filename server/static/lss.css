@@ -312,3 +312,10 @@ button { font:inherit; color:inherit; }
 .testgrid b { display:block; font-family:var(--mono); }
 .testgrid span { display:block; color:var(--dim); font-size:.85rem; }
 .testgrid .granted b { color:var(--green); } .testgrid .denied b { color:var(--red); }
+
+/* Vägen till adminvyn: ett nedtonat lås i sidfoten, och en tydlig ADMIN-knapp för den som är inloggad. */
+.adminlink { color:var(--line-2); display:inline-flex; padding:.4rem; border-radius:6px; }
+.adminlink:hover, .adminlink:focus-visible { color:var(--dim); }
+.adminchip { font-family:var(--mono); font-weight:700; font-size:.76rem; letter-spacing:.08em; text-decoration:none; color:var(--bg);
+             background:var(--green); border-radius:8px; padding:.45rem .65rem; min-height:40px; display:inline-flex; align-items:center; }
+.adminchip:hover { color:var(--bg); background:#B8FFD0; }

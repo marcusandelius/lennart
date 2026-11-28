@@ -62,3 +62,20 @@ Sidorna är statiska mallar med korta JSON-svar, så att en rusning av besökare
 ## Trailern
 
 Dossiern har ett avsnitt för trailern som visas när länken finns. Lägg in den i `TRAILER_URL` i `server/webbplats.py` [länken saknas än].
+
+## Adminvyn (kontrollrummet)
+
+Omgjord 2026-11-28 i samma stil som webbplatsen (`server/static/admin.css`). Flikarna är sorterade efter vad man gör, inte efter stationens delar. På mobilen ligger de längst ner, på datorn under sidhuvudet.
+
+| Flik | Innehåll |
+|---|---|
+| **Kontrollrum** | Problemrad som bara syns när något behöver göras (ström, värme, kamera, video, runner, wifi, luckan, servern). Kameran med AI-rutor och vad igenkänningen ser. Ge nöt, Stäng luckan, ACCESS GRANTED och ACCESS DENIED. Läget (Igenkänning, demo, fast bild). Dagens siffror och senaste besöken från loggen. |
+| **Igenkänning** | Vaktens status och regler, modell och metod, lucka och spärrar, sudda människor, och länk till klipptestet. |
+| **Klipp** | Klippbiblioteket (`/admin/klipp`) med testet av igenkänning. |
+| **Video** | Videoström och kvalitet, livebild för besökarna (de enskilda bilderna hopfällda), kamerans rotation, inspelning vid rörelse. |
+| **Mekanik** | Nötdosering, luckan och servokortet med guider och testbänk. |
+| **System** | Stationens fakta och delar, wifi, skärmens kontrast, glitch och felsökning. |
+
+Gamla adresser som `/admin#luckan` och `/admin#wifi` leder till rätt flik. Panelerna heter `p-<flik>`, så att `#flik` i adressen inte får sidan att hoppa.
+
+**Vägen dit från webbplatsen:** ett nedtonat lås i sidfoten leder till `/admin`. Den som är inloggad ser dessutom en ADMIN-knapp i sidhuvudet.

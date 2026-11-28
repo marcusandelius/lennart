@@ -1,0 +1,74 @@
+/* Adminvyn och klippsidan: samma kontrollrumsstil som webbplatsen (lss.css), men lugnare,
+   med vanlig text i formulären så att de är lätta att läsa. Komponenterna i admin.html och
+   clips.html använder variablerna nedan (--paper, --surface, --ink …), som här får
+   webbplatsens mörkgröna färger. Typsnitten ligger på servern. */
+
+@font-face { font-family:"Lennart Mono"; font-weight:700; font-display:swap;
+  src:url(/static/fonts/liberation-mono-bold-latin.woff2) format("woff2"); }
+@font-face { font-family:"Lennart Mono"; font-weight:400; font-display:swap;
+  src:url(/static/fonts/liberation-mono-regular-latin.woff2) format("woff2"); }
+@font-face { font-family:"Bricolage Grotesque"; font-weight:400 800; font-display:swap;
+  src:url(/static/fonts/bricolage-grotesque-latin.woff2) format("woff2"); }
+
+:root {
+  /* webbplatsens färger (lss.css) */
+  --bg:#06120B; --panel:#0A1A10; --deep:#040C07; --line:#1B3A27; --line-2:#2A5A3B;
+  --text:#CFE9D7; --bright:#E9F7EE; --dim:#8CCBA3;
+  --green:#5CFF8F; --green-bg:#0D3A1F; --red:#FF6B5C; --red-bg:#3A0D0D; --blue:#8DB8FF;
+  --mono:"Lennart Mono", "Liberation Mono", "Courier New", monospace;
+  --sans:"Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* namnen som adminvyns delar använder */
+  --paper:#081710; --surface:var(--panel); --ink:var(--text); --ink-2:var(--dim);
+  --granted:var(--green); --denied:var(--red); --focus:var(--green); --brand:var(--green);
+  --tabbar:calc(62px + env(safe-area-inset-bottom));
+  color-scheme:dark;
+}
+*, *::before, *::after { box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.5;
+       -webkit-font-smoothing:antialiased; padding-bottom:var(--tabbar); }
+img { max-width:100%; display:block; }
+[hidden] { display:none !important; }
+a { color:var(--green); }
+:focus-visible { outline:3px solid var(--green); outline-offset:2px; border-radius:4px; }
+code { font-family:var(--mono); font-size:.88em; color:var(--bright); }
+
+/* ---------- ramen: sidhuvud och flikar ---------- */
+.atop { position:sticky; top:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:1rem;
+        padding:.6rem 1rem; background:rgba(6,18,11,.95); border-bottom:1px solid var(--line);
+        backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.amark { display:flex; flex-direction:column; text-decoration:none; color:var(--bright); line-height:1.15; min-height:44px; justify-content:center; }
+.amark .org { font-family:var(--mono); font-size:.66rem; letter-spacing:.18em; color:var(--dim); }
+.amark .name { font-family:var(--mono); font-weight:700; font-size:1.02rem; }
+.aright { display:flex; align-items:center; gap:.5rem; }
+.aright a, .aright button { font-family:var(--mono); font-weight:700; font-size:.76rem; letter-spacing:.06em; text-decoration:none;
+        color:var(--text); background:transparent; border:1px solid var(--line-2); border-radius:8px; padding:.5rem .7rem; cursor:pointer; min-height:40px; display:inline-flex; align-items:center; }
+.aright a:hover, .aright button:hover { border-color:var(--green); color:var(--green); }
+@media (max-width:520px) { .aright .site { display:none; } }
+
+/* Flikarna: längst ner på mobilen (vid tummen), under sidhuvudet på datorn. */
+.tabs { position:fixed; left:0; right:0; bottom:0; z-index:20; display:grid; grid-template-columns:repeat(6, 1fr);
+        background:rgba(6,18,11,.97); border-top:1px solid var(--line); padding:0 0 env(safe-area-inset-bottom); margin:0; }
+.tabs > button, .tabs > a { all:unset; box-sizing:border-box; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center;
+        gap:.2rem; min-height:58px; padding:.3rem .1rem; font-family:var(--mono); font-weight:700; font-size:.6rem; letter-spacing:.04em;
+        color:var(--dim); text-transform:uppercase; position:relative; text-align:center; }
+.tabs svg { width:20px; height:20px; }
+.tabs > [aria-selected="true"], .tabs > [aria-current="page"] { color:var(--green); }
+.tabs > :focus-visible { outline:3px solid var(--green); outline-offset:-3px; }
+.tabs .dot { position:absolute; top:8px; right:calc(50% - 16px); width:7px; height:7px; }
+@media (min-width:860px) {
+  body { padding-bottom:0; }
+  .tabs { position:sticky; top:61px; bottom:auto; display:flex; gap:.25rem; justify-content:center; border-top:0;
+          border-bottom:1px solid var(--line); padding:.35rem 1rem; }
+  .tabs > button, .tabs > a { flex-direction:row; gap:.45rem; min-height:40px; padding:0 .9rem; border-radius:8px; font-size:.74rem; }
+  .tabs > [aria-selected="true"], .tabs > [aria-current="page"] { background:var(--green-bg); }
+  .tabs .dot { position:static; }
+}
+
+/* ---------- innehållet ---------- */
+.wrap { max-width:60rem; margin:0 auto; padding:0 clamp(.85rem,3vw,1.5rem); }
+main { padding:1rem 0 2.5rem; }
+h1, .card > h2, .card h3, .sechead { font-family:var(--mono); letter-spacing:.02em; }
+.card > h2 { color:var(--bright); text-transform:uppercase; font-size:.92rem !important; letter-spacing:.08em !important; }
+.sechead { font-size:.74rem; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin:1.4rem 0 -.3rem; font-weight:700; }
+.toast-safe { padding-bottom:env(safe-area-inset-bottom); }

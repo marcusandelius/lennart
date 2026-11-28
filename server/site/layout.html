@@ -19,6 +19,7 @@
   <div class="topright">
     <span class="livedot" id="livedot" hidden>{{t:live_badge}}</span>
     <span class="viewers" id="viewers" hidden></span>
+    <a class="adminchip" id="adminchip" href="/admin" hidden>ADMIN</a>
     <a class="langlink" href="{{v:alt_path}}" hreflang="{{v:other}}" lang="{{v:other}}" title="{{t:lang_label}}" aria-label="{{t:lang_label}}">{{t:lang_short}}</a>
   </div>
 </header>
@@ -29,6 +30,7 @@
   <p>{{t:footer_contest}}</p>
   <p><a href="{{v:repo}}">{{t:footer_source}}</a></p>
   <p>{{t:footer_server}}: <span class="mono">{{v:server_version}}</span></p>
+  <p><a class="adminlink" href="/admin" title="{{t:admin_link}}" aria-label="{{t:admin_link}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></p>
 </footer>
 <nav class="tabbar" aria-label="{{t:nav_label}}">{{r:tabs}}</nav>
 <script id="L" type="application/json">{{r:i18n}}</script>
