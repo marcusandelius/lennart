@@ -78,3 +78,13 @@ Förslaget som vakten bygger på. Skillnad mot det byggda: bara fåglar och andr
 - **ACCESS GRANTED** bara om ekorre syns över tröskeln i minst 2 av 3 bilder **och** ingen människa syns.
 - Allt annat ger **ACCESS DENIED**: fåglar, andra djur, okända djur och osäkra fall. Utan säkert svar blir det ingen nöt.
 - En bild där en människa syns publiceras aldrig.
+
+## Rutor på lennart.cam och suddning av människor
+
+Byggt 2026-11-28. Vakten (`pi/guard.py`) tittar ungefär en gång i sekunden, även när skärmläget inte är Igenkänning, så länge videoströmmen eller livebilden går. Efter varje titt skickas fynden med tiden när bilden togs till servern (`pi/sightings.py` → `/api/device/sightings`). Modellen använder två av Pi:ns fyra kärnor, så att videokodningen hinner med.
+
+- **Startsidan** ritar rutor runt djur (ekorre, fåglar och andra djur) som modellen är minst 40 % säker på, med svenska namn. Rutan som visas hör till bilden som visas just nu: videon ligger några sekunder efter, och tiden tas från videon (hls.js eller videons starttid). Människor visas aldrig som rutor där. Besökaren kan slå av rutorna.
+- **Översikten i adminvyn** visar allt modellen hittar, även människor och osäkra fynd (streckade under 50 %), ovanpå kamerabilden och som en lista.
+- **Sudda människor** (inställning, på från början): delen av bilden där en människa syns blir grovt pixlig i videoströmmen och i de enskilda bilderna. Rutan görs lite större och ligger kvar i 3 sekunder efter att människan senast syntes. Igenkänningen och inspelningen får den osuddade bilden. Modellen kan missa, till exempel en arm i bildkanten.
+
+Mätt på Pi 5 2026-11-28 (`detect.py --limit 3`, utan videokodning): median 678 ms per bild. Med vakten igång och två trådar visar stationen 0,3–0,4 s per bild. En modell exporterad för 320 × 320 punkter bör vara snabbare [inte mätt].

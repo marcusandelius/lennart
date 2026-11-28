@@ -54,6 +54,7 @@ DEFAULTS = {
     # Videoströmmen (H.264 i HLS) som stationen skickar hela tiden, se pi/stream.py.
     "stream_enabled": True,
     "stream_quality": "auto",  # auto eller en fast nivå
+    "blur_people": True,       # sudda människor i videoströmmen och de enskilda bilderna (pi/sightings.py)
     "camera_rotation": 0,   # vrid kamerabilden, t.ex. om kameran sitter på sidan
     "display_mode": "camera",  # kamerabilden, VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED, ACCESS DENIED eller demoläget
     "lcd_spi_mhz": 32,         # skärmens SPI-hastighet
@@ -123,14 +124,14 @@ LIMITS = {
 }
 
 STREAM_QUALITIES = ("auto", "720p", "540p", "360p", "360p-5")
-BOOL_KEYS = ("stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
+BOOL_KEYS = ("blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
 DOSER_SERVOS = ("360", "vinkel")
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark"), "stream_quality": STREAM_QUALITIES}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
-DEVICE_KEYS = ("stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
+DEVICE_KEYS = ("blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
                "guard_cooldown_s", "guard_max_per_day", "camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
                "servo_min_us", "servo_max_us", "dispense_angle", "pick_angle", "dispense_move_ms",
                "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle",

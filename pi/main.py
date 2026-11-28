@@ -37,6 +37,7 @@ from heartbeat import Heartbeat
 from live import LiveSender
 from recorder import ClipUploader, Recorder
 from servo import ServoController
+from sightings import Sightings
 from stream import HlsStreamer
 
 CAMERA_RETRY_S = 30
@@ -216,7 +217,11 @@ def main() -> int:
             display_requests["flash"] = screen
 
     # Vakten: igenkänningen i skärmläget "Igenkänning" (auto). Se guard.py.
-    guard = Guard(servo, device, flash)
+    # Rutorna på lennart.cam och suddningen av människor bygger på vaktens tittar (sightings.py).
+    # Modellen tittar även utan skärmläget Igenkänning, så länge videoströmmen eller livebilden går.
+    sightings = Sightings()
+    guard = Guard(servo, device, flash, on_look=sightings.on_look,
+                  look_always=lambda: streamer.wants_frames or live.active)
 
     def status() -> dict:
         # Felmeddelandet skickas med, så att fel kan felsökas från lennart.cam utan att logga in på Pi:n.
@@ -258,6 +263,7 @@ def main() -> int:
     def on_config(config: dict) -> None:
         device.update(config)
         streamer.configure(config)
+        sightings.configure(config)
         servo.config.update({k: v for k, v in config.items() if k in servo.config})
         recorder.configure(config)
         print(f"Nya inställningar från lennart.cam: {config}", flush=True)
@@ -381,10 +387,11 @@ def main() -> int:
             continue
         rgb = np.ascontiguousarray(frame[..., ::-1])  # picamera2 levererar "RGB888" i ordningen blå, grön, röd
         rgb = rotate(rgb, device["camera_rotation"])
-        latest["rgb"] = rgb
+        # Videoströmmen och de enskilda bilderna får bilden med människor suddade (om det är påslaget).
+        # Igenkänningen och inspelningen får den osuddade.
+        latest["rgb"] = sightings.blur(rgb)
         recorder.feed(rgb)
-        if guard_on:
-            guard.feed(rgb)
+        guard.feed(rgb)
         if demo_on:
             demo.feed(rgb, now, device.get("motion_sensitivity", 10), device.get("min_brightness", 15))
 

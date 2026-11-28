@@ -57,6 +57,9 @@
   .live-frame p { color:#cfd8cf; text-align:center; padding:1rem; margin:0; max-width:28rem; }
   .live .note { color:var(--ink-2); font-size:.92rem; margin:.7rem 0 0; min-height:1.3em; }
   /* Märken ovanpå bilden: LIVE och hur många som tittar */
+  #boxes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .boxtoggle { display:inline-flex; align-items:center; gap:.4rem; font-size:.92rem; color:var(--ink-2); cursor:pointer; margin-top:.5rem; }
+  .boxtoggle input { width:1.05rem; height:1.05rem; accent-color:var(--ink); margin:0; }
   .badges { position:absolute; inset:.6rem .6rem auto .6rem; display:flex; justify-content:space-between; gap:.5rem; z-index:1; pointer-events:none; }
   .badge { display:inline-flex; align-items:center; gap:.4rem; font-weight:800; font-size:.82rem; letter-spacing:.04em;
            padding:.3rem .6rem; border-radius:999px; background:rgba(10,16,12,.72); color:#fff; backdrop-filter:blur(4px); }
@@ -115,8 +118,10 @@
         </div>
         <video id="livevideo" muted autoplay playsinline disablepictureinpicture aria-label="Livevideo från kameran vid matstationen" hidden></video>
         <img id="liveimg" alt="Livebild från kameran vid matstationen" hidden>
+        <canvas id="boxes" aria-hidden="true"></canvas>
         <p id="livemsg">Väcker kameran …</p>
       </div>
+      <label class="boxtoggle"><input type="checkbox" id="showboxes" checked> Visa vad igenkänningen ser</label>
       <p class="note" id="livenote" aria-live="polite"></p>
       <div class="stats" aria-label="Tittare">
         <div class="stat now"><b id="st-now">–</b><span>tittar nu</span></div>
@@ -289,17 +294,18 @@
     const url = `/hls/live.m3u8?s=${sid}`;
     video.onplaying = () => { video.hidden = false; playing(); };
     video.onerror = fallback;
-    if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = url;
-    } else {
-      try { await loadHls(); } catch (e) { fallback(); return; }
-      if (!watching || mode !== "hls") return;
-      if (!window.Hls || !Hls.isSupported()) { fallback(); return; }
+    // hls.js i första hand: den talar om exakt vilken tid i videon som visas, så att rutorna
+    // hamnar rätt. Webbläsarens egen HLS (äldre iPhone) används annars.
+    try { await loadHls(); } catch (e) { /* prova webbläsarens egen */ }
+    if (!watching || mode !== "hls") return;
+    if (window.Hls && Hls.isSupported()) {
       player = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5, maxBufferLength: 10, backBufferLength: 10 });
       player.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) fallback(); });
       player.loadSource(url);
       player.attachMedia(video);
-    }
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = url;
+    } else { fallback(); return; }
     video.play().catch(() => {});
   }
   function startLive() {
@@ -346,6 +352,80 @@
       note(); showStats();
     } catch (e) { /* försök igen vid nästa uppdatering */ }
   }
+  // ---------- rutorna: vad igenkänningen ser ----------
+  // Stationen skickar en titt ungefär varje sekund med tiden när bilden togs. Sidan ritar den
+  // titt som hör till bilden som visas just nu. Videon ligger några sekunder efter, så tiden
+  // tas från videon själv (hls.js eller videons starttid). Bara djur visas, inga människor.
+  let looks = [], lastLook = 0, clockOffset = 0, showBoxes = true;
+  try { showBoxes = localStorage.getItem("lennart-rutor") !== "av"; } catch (e) {}
+  $("showboxes").checked = showBoxes;
+  $("showboxes").addEventListener("change", e => {
+    showBoxes = e.target.checked;
+    try { localStorage.setItem("lennart-rutor", showBoxes ? "på" : "av"); } catch (err) {}
+  });
+  async function pollLooks() {
+    if (!watching || !showBoxes) return;
+    try {
+      const r = await (await fetch(`/api/live/sightings?since=${lastLook}`, { cache: "no-store" })).json();
+      clockOffset = r.now - Date.now() / 1000;
+      for (const lk of r.looks) { looks.push(lk); lastLook = Math.max(lastLook, lk.t); }
+      const cutoff = r.now - 30;
+      looks = looks.filter(lk => lk.t > cutoff);
+    } catch (e) { /* nästa gång */ }
+  }
+  setInterval(pollLooks, 1000);
+  function shownTime() {
+    // Tiden (stationens klocka) för bilden som visas just nu.
+    if (mode === "hls") {
+      if (player && player.playingDate) return player.playingDate.getTime() / 1000;
+      const start = video.getStartDate ? video.getStartDate().getTime() : NaN;
+      if (!isNaN(start)) return start / 1000 + video.currentTime;
+      return Date.now() / 1000 + clockOffset - 6;     // uppskattad fördröjning
+    }
+    return Date.now() / 1000 + clockOffset - 0.7;     // de enskilda bilderna ligger nästan i realtid
+  }
+  function mediaRect(canvas) {
+    // Var bilden hamnar i rutan: videon och bilden fyller rutan och beskärs (object-fit: cover).
+    const el = mode === "hls" ? video : img;
+    const vw = el.videoWidth || el.naturalWidth, vh = el.videoHeight || el.naturalHeight;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!vw || !vh) return null;
+    const scale = Math.max(cw / vw, ch / vh);
+    return { x: (cw - vw * scale) / 2, y: (ch - vh * scale) / 2, w: vw * scale, h: vh * scale };
+  }
+  let lastDraw = 0;
+  function drawBoxes(ts) {
+    requestAnimationFrame(drawBoxes);
+    if (ts - lastDraw < 100) return;          // tio gånger i sekunden räcker
+    lastDraw = ts;
+    const canvas = $("boxes"), dpr = window.devicePixelRatio || 1;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+      canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    if (!watching || !showBoxes || !mode || !msg.hidden) return;
+    const t = shownTime();
+    let look = null;
+    for (const lk of looks) if (lk.t <= t + 0.2 && t - lk.t < 1.6 && (!look || lk.t > look.t)) look = lk;
+    const rect = look && mediaRect(canvas);
+    if (!rect) return;
+    ctx.font = "700 14px system-ui, sans-serif"; ctx.textBaseline = "top"; ctx.lineWidth = 3;
+    for (const d of look.items) {
+      const x = rect.x + d.box[0] * rect.w, y = rect.y + d.box[1] * rect.h;
+      const w = (d.box[2] - d.box[0]) * rect.w, h = (d.box[3] - d.box[1]) * rect.h;
+      const color = d.label === "Ekorre" ? "#ff8a2a" : "#ffffff";
+      ctx.strokeStyle = color; ctx.strokeRect(x, y, w, h);
+      const text = `${d.label} ${Math.round(d.score * 100)} %`, tw = ctx.measureText(text).width + 12;
+      const ty = y >= 22 ? y - 22 : y + 2;
+      ctx.fillStyle = color; ctx.fillRect(x - 1.5, ty, tw, 20);
+      ctx.fillStyle = "#14201a"; ctx.fillText(text, x + 4.5, ty + 3);
+    }
+  }
+  requestAnimationFrame(drawBoxes);
+
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && watching) {
       stopLive("Pausad medan fliken inte syns.");   // stänger strömmen, startar igen när fliken visas

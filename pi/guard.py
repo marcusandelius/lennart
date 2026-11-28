@@ -25,11 +25,16 @@ CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRA
 
 
 class Guard:
-    def __init__(self, servo, device: dict, flash) -> None:
+    def __init__(self, servo, device: dict, flash, on_look=None, look_always=lambda: False) -> None:
         self.servo = servo
         self.device = device          # inställningarna från adminvyn
         self.flash = flash            # flash(skärmbild, sekunder): visa en ACCESS-bild en stund
         self.frame = None
+        self.frame_t = 0.0            # när bilden togs (klocktid), så att rutorna kan visas i takt med videon
+        # on_look(fynd, tid, bredd, höjd) anropas efter varje titt, för rutorna på lennart.cam och suddningen.
+        # look_always() säger om modellen ska titta även när skärmläget inte är Igenkänning.
+        self.on_look = on_look
+        self.look_always = look_always
         self.detector = None
         self.error = ""
         self.streak = {"ekorre": 0, "nekad": 0}
@@ -47,10 +52,12 @@ class Guard:
 
     def feed(self, rgb) -> None:
         """Senaste kamerabilden. Vakten tar den när den hinner."""
-        self.frame = rgb
+        self.frame, self.frame_t = rgb, time.time()
 
     def info(self) -> str:
         if not self.active:
+            if self.look_always() and self.seconds_per_look:
+                return f"Bara rutor på lennart.cam (skärmläget är inte Igenkänning) · {self.seconds_per_look:.1f} s per bild"
             return "Igenkänningen är av"
         if self.error:
             return f"Igenkänningen fungerar inte: {self.error}"
@@ -130,7 +137,9 @@ class Guard:
     def _run(self) -> None:
         while True:
             started = time.monotonic()
-            if not self.active or started < self.busy_until or self.frame is None:
+            frame, frame_t = self.frame, self.frame_t
+            deciding = self.active and started >= self.busy_until
+            if frame is None or not (deciding or self.look_always()):
                 self.streak = {"ekorre": 0, "nekad": 0}
                 time.sleep(0.3)
                 continue
@@ -138,13 +147,23 @@ class Guard:
                 time.sleep(30)    # försök igen om en stund
                 continue
             try:
-                found = self.detector.detect(self.frame)
+                found = self.detector.detect(frame)
             except Exception as e:
                 self.error = f"{type(e).__name__}: {e}"[:150]
                 time.sleep(5)
                 continue
             self.error = ""
             self.seconds_per_look = time.monotonic() - started
+            if self.on_look:
+                try:
+                    self.on_look(found, frame_t, frame.shape[1], frame.shape[0])
+                except Exception as e:
+                    print(f"Vakten: rutorna kunde inte skickas vidare: {type(e).__name__}: {e}", flush=True)
+            if not deciding:
+                # Bara rutor: under en pågående visning, eller när skärmläget inte är Igenkänning.
+                self.streak = {"ekorre": 0, "nekad": 0}
+                time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
+                continue
             best: dict[str, float] = {}
             for d in found:
                 if d["group"]:

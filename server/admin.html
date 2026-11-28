@@ -178,6 +178,16 @@
   .control { display:grid; gap:1rem; grid-template-columns:minmax(0, 3fr) minmax(12rem, 2fr); align-items:start; }
   @media (max-width:40rem) { .control { grid-template-columns:1fr; } }
   .control .preview img { margin-top:0; }
+  .camwrap { position:relative; }
+  .camwrap canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; border-radius:10px; }
+  .seen { margin:.6rem 0 0; padding:.6rem .75rem; border-radius:10px; background:var(--paper); border:1px solid var(--line); }
+  .seen b { display:block; font-size:.9rem; }
+  .seen ul { list-style:none; margin:.35rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.35rem; }
+  .seen li { font-size:.88rem; font-weight:700; padding:.15rem .55rem; border-radius:999px; background:var(--surface); border:1px solid var(--line); }
+  .seen li.ekorre { background:#ff8a2a; color:#14201a; border-color:#ff8a2a; }
+  .seen li.manniska { background:#5aa9ff; color:#0d1a2a; border-color:#5aa9ff; }
+  .seen li small { font-weight:500; opacity:.75; }
+  .seen .hint { margin:.35rem 0 0; }
   .camoff { display:grid; place-items:center; aspect-ratio:16/9; border-radius:10px; background:var(--paper); border:1px dashed var(--line); color:var(--ink-2); text-align:center; padding:1rem; }
   .actions { display:grid; gap:.5rem; }
   .actions button { width:100%; font-size:1.05rem; padding:.8rem 1rem; }
@@ -242,8 +252,12 @@
         <h2>Styr stationen</h2>
         <div class="control">
           <div class="preview">
-            <img id="ovcam" alt="Livebild från kameran vid matstationen" hidden>
-            <div class="camoff" id="ovcamoff">Kameran visas inte just nu.</div>
+            <div class="camwrap">
+              <img id="ovcam" alt="Livebild från kameran vid matstationen" hidden>
+              <canvas id="ovboxes" aria-hidden="true"></canvas>
+              <div class="camoff" id="ovcamoff">Kameran visas inte just nu.</div>
+            </div>
+            <div class="seen" aria-live="polite"><b>Igenkänningen ser</b><ul id="ovseen"><li>–</li></ul><p class="hint" id="ovseenhint"></p></div>
             <div class="buttons"><button type="button" class="secondary" id="ovcambtn">Visa kameran</button>
               <span class="hint" style="margin:0">Fungerar även när livebilden är av för besökarna.</span></div>
           </div>
@@ -313,6 +327,7 @@
         <p class="lead">Stationen skickar video hela tiden, i korta bitar på två sekunder. Besökarna ser den som video med några sekunders fördröjning. Kamerabilden här i adminvyn är fortfarande enskilda bilder, utan fördröjning.</p>
         <div class="status" id="streamstatus"><span class="dot"></span><p>–</p></div>
         <label class="switch"><div><b>Videoströmmen är på</b><span>När den är av ser besökarna enskilda bilder i stället.</span></div><input type="checkbox" data-key="stream_enabled"></label>
+        <label class="switch"><div><b>Sudda människor</b><span>När igenkänningen ser en människa blir den delen av bilden pixlig, i videon och i de enskilda bilderna. Modellen tittar ungefär en gång i sekunden och kan missa ibland.</span></div><input type="checkbox" data-key="blur_people"></label>
         <div class="field">
           <label for="stream_quality">Kvalitet</label>
           <div><select id="stream_quality" data-key="stream_quality" style="max-width:17rem">
@@ -1478,6 +1493,9 @@
   function ovCamStart() {
     const img = $("ovcam");
     if (!img.hidden) return;
+    // En ström som aldrig tar slut gör att sidan aldrig blir färdigladdad (fliken snurrar).
+    // Därför startar kameran först när resten av sidan har laddats.
+    if (document.readyState !== "complete") { window.addEventListener("load", ovCamStart, { once: true }); return; }
     img.src = "/live.mjpg?admin=1&t=" + Date.now(); img.hidden = false;
     $("ovcamoff").hidden = true; $("ovcambtn").textContent = "Stäng kameran";
   }
@@ -1495,6 +1513,66 @@
     if (document.hidden) { ovCamStop(); stopPreview(); }
     else if (currentTab === "oversikt" && ovCamWanted()) ovCamStart();
   });
+
+  // ---------- vad igenkänningen ser (översikten) ----------
+  // Adminvyn visar allt modellen hittar, även människor och osäkra fynd. Kamerabilden här är
+  // nästan i realtid, så den senaste titten ritas direkt ovanpå.
+  let ovLook = null, ovOffset = 0, ovLast = 0;
+  const groupClass = g => g === "ekorre" ? "ekorre" : g === "människa" ? "manniska" : "";
+  async function pollSeen() {
+    if (currentTab !== "oversikt" || document.hidden) return;
+    try {
+      const r = await fetch(`/api/admin/sightings?since=${ovLast}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const s = await r.json();
+      ovOffset = s.now - Date.now() / 1000;
+      for (const lk of s.looks) if (!ovLook || lk.t > ovLook.t) ovLook = lk;
+      if (ovLook) ovLast = ovLook.t;
+    } catch (e) { return; }
+    const age = ovLook ? Date.now() / 1000 + ovOffset - ovLook.t : null;
+    const list = $("ovseen"); list.replaceChildren();
+    if (!ovLook || age > 10) {
+      const li = document.createElement("li"); li.textContent = "Inga tittar från stationen just nu"; list.append(li);
+      $("ovseenhint").textContent = "Igenkänningen tittar när videoströmmen går eller skärmläget är Igenkänning.";
+      return;
+    }
+    if (!ovLook.items.length) { const li = document.createElement("li"); li.textContent = "Inget"; list.append(li); }
+    for (const d of ovLook.items) {
+      const li = document.createElement("li"); li.className = groupClass(d.group);
+      li.textContent = `${d.label} ${Math.round(d.score * 100)} % `;
+      const small = document.createElement("small"); small.textContent = d.class; li.append(small);
+      list.append(li);
+    }
+    $("ovseenhint").textContent = `Senaste titt för ${Math.max(0, Math.round(age))} s sedan. Orange: ekorre, blå: människa. Under 50 % är modellen osäker.`;
+  }
+  setInterval(pollSeen, 1000);
+  function drawOvBoxes() {
+    requestAnimationFrame(drawOvBoxes);
+    const canvas = $("ovboxes"), img = $("ovcam"), dpr = window.devicePixelRatio || 1;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+      canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+    if (img.hidden || !ovLook || !img.naturalWidth) return;
+    if (Date.now() / 1000 + ovOffset - ovLook.t > 2.5) return;      // för gammal titt
+    const vw = img.naturalWidth, vh = img.naturalHeight, scale = Math.max(cw / vw, ch / vh);
+    const ox = (cw - vw * scale) / 2, oy = (ch - vh * scale) / 2;
+    ctx.font = "700 13px system-ui, sans-serif"; ctx.textBaseline = "top"; ctx.lineWidth = 2.5;
+    for (const d of ovLook.items) {
+      const x = ox + d.box[0] * vw * scale, y = oy + d.box[1] * vh * scale;
+      const w = (d.box[2] - d.box[0]) * vw * scale, h = (d.box[3] - d.box[1]) * vh * scale;
+      const color = d.group === "ekorre" ? "#ff8a2a" : d.group === "människa" ? "#5aa9ff" : "#ffffff";
+      ctx.setLineDash(d.score < 0.5 ? [6, 4] : []);
+      ctx.strokeStyle = color; ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+      const text = `${d.label} ${Math.round(d.score * 100)} %`, tw = ctx.measureText(text).width + 10;
+      const ty = y >= 20 ? y - 20 : y + 2;
+      ctx.fillStyle = color; ctx.fillRect(x - 1, ty, tw, 18);
+      ctx.fillStyle = "#14201a"; ctx.fillText(text, x + 4, ty + 3);
+    }
+  }
+  requestAnimationFrame(drawOvBoxes);
 
   // ---------- wifi ----------
   let wifiSent = null;       // id för senaste wifikommandot, så att svaret kan visas

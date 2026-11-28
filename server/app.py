@@ -48,6 +48,7 @@ import re
 import admin
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
+from sightings import SightingStore
 from stats import ViewerStats
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
                   RESOLUTIONS, LiveRelay, Settings, clean_wifi, masked, validate_command)
@@ -122,6 +123,7 @@ relay = LiveRelay(settings)
 clips = ClipStore(DATA_DIR)
 stats = ViewerStats(DATA_DIR)
 hls = HlsRelay()
+sightings = SightingStore()
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
 CLIP_UPLOAD = re.compile(r"^/api/clips/([0-9a-f-]+)(/thumb)?$")
@@ -278,6 +280,17 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, status_payload(public=True))
         elif path == "/api/live/info":
             self._json(200, live_info())
+        elif path in ("/api/live/sightings", "/api/admin/sightings"):
+            # Vad igenkänningen ser. Startsidan får bara djur, adminvyn allt (se server/sightings.py).
+            public = path == "/api/live/sightings"
+            if not public and not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            try:
+                since = float(parse_qs(urlparse(self.path).query).get("since", ["0"])[0])
+            except ValueError:
+                since = 0.0
+            self._json(200, {"now": round(time.time(), 3), "looks": sightings.recent(since, public)})
         elif path == "/hls/live.m3u8":
             if not settings.values["live_enabled"]:
                 self._json(503, {"fel": "Livebilden är avstängd"})
@@ -488,6 +501,16 @@ class Handler(BaseHTTPRequestHandler):
                     _wifi.clear()
                     _wifi.update(clean_wifi(raw), received_at=time.time())
                 self._json(200, {"ok": True})
+        elif path == "/api/device/sightings":
+            if not self._device_ok():
+                return
+            raw = self._read_json(16 * 1024)
+            if raw is None:
+                return
+            if not sightings.add(raw):
+                self._json(400, {"fel": "Ogiltig titt"})
+                return
+            self._json(200, {"ok": True})
         elif path == "/api/hls/segment":
             if not self._device_ok():
                 return
