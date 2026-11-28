@@ -3,6 +3,8 @@
 Taket består av två halvor som bara hålls ihop av två små fjärilsformade
 nockkilar (model/patch5.py). Bjälken limmas på takets undersida över nocken:
 en bred vinkel med mittrygg som binder ihop halvorna längs nästan hela taket.
+Tre tvärbjälkar (hanbjälkar) i benens nederkant gör vinkeln till trianglar,
+som i en takstol, så att halvorna inte kan glida isär eller vika sig.
 De gamla kilarna sitter kvar. Bjälken har grunda urtag över dem, så att den
 ligger plant även om kilarna sticker ut lite.
 
@@ -36,6 +38,7 @@ Y0, Y1 = 28.0, 140.0  # bjälkens längd längs nocken, mellan kamerafästet och
 KEYS_Y = (40.0, 110.0)
 POCKET_DEPTH = 1.0    # urtag över de gamla kilarna
 POCKET_MARGIN = 1.0   # urtaget är så här mycket större än kilen runt om
+TIE_W, TIE_T = 8.0, 3.0   # tvärbjälkarnas bredd längs nocken och tjocklek
 
 
 def ccw(pts):
@@ -66,6 +69,11 @@ def beam() -> Manifold:
                (LEG_X, zu(LEG_X) - LEG_T), (RIB, zu(RIB) - LEG_T), (RIB, z_bed),
                (-RIB, z_bed), (-RIB, zu(RIB) - LEG_T), (-LEG_X, zu(LEG_X) - LEG_T)]
     b = xz_prism(profile, Y0, Y1)
+    # tvärbjälkar i benens nederkant: i båda ändar och i mitten
+    tie = [(-LEG_X, z_bed), (LEG_X, z_bed), (LEG_X, z_bed + TIE_T), (-LEG_X, z_bed + TIE_T)]
+    mid = (Y0 + Y1) / 2
+    for y0 in (Y0, mid - TIE_W / 2, Y1 - TIE_W):
+        b += xz_prism(tie, y0, y0 + TIE_W)
     for yc in KEYS_Y:
         # urtag i bjälkens ovansida, där de gamla kilarna sitter
         b -= key_solid(yc, shrink=-POCKET_MARGIN, depth=0.5, below=POCKET_DEPTH)
