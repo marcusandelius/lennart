@@ -62,7 +62,7 @@ Byggt i `pi/guard.py`. Slås på genom att välja skärmläget **Igenkänning** 
 |---|---|---|
 | Ekorre | 50 % som standard | ACCESS GRANTED, luckan öppnas, en nöt matas ut, luckan stängs efter 15 s (inställbart), sedan VÄNTAR PÅ BESÖKARE… |
 | Fågel eller annat djur | 45 % som standard | ACCESS DENIED i 15 s (inställbart), sedan VÄNTAR PÅ BESÖKARE… |
-| Människa | 45 % | Ingenting, inte ens om en ekorre syns samtidigt |
+| Människa | 45 % | Ingenting, och aldrig ACCESS DENIED. Syns en ekorre samtidigt räknas det som en ekorre (Marcus beslut 2026-11-28). |
 
 - **Två gånger i rad** gör att en enstaka felbedömning inte räcker.
 - **Spärrtid** (60 s som standard) och **högst 20 nötter per dygn** skyddar mot för mycket mat. Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut. Standardvärdena är gissningar [provas fram].

@@ -7,8 +7,8 @@ VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungef
   stängs efter en stund (guard_open_s, 15 s som standard). Sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Fågel eller annat djur**, två gånger i rad: ACCESS DENIED en stund (guard_denied_s, 15 s),
   sedan VÄNTAR PÅ BESÖKARE… igen.
-- **Människa:** ingenting händer, inte ens om modellen samtidigt ser en ekorre. Så kan
-  ingen locka fram nötter genom att hålla upp en bild, och ingen människa nekas.
+- **Människa:** ingenting händer. Syns en ekorre samtidigt räknas det ändå som en ekorre
+  (Marcus beslut 2026-11-28). En människa ger aldrig ACCESS DENIED.
 
 Två gånger i rad gör att en enstaka felbedömning inte räcker. Spärrtiden och dygnets
 maxantal skyddar mot för många nötter. Kommandona för luckan och utmatningen byggs av
@@ -20,7 +20,7 @@ import time
 
 INTERVAL_S = 1.0    # så ofta modellen tittar
 CONFIRM = 2         # så många gånger i rad som krävs
-PERSON_THRESHOLD = 0.45  # syns en människa så här säkert händer ingenting
+PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
 CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRANTED efter att den börjat stängas
 
 
@@ -152,7 +152,7 @@ class Guard:
             other_group = max(("fågel", "annat djur"), key=lambda g: best.get(g, 0.0))
             other = best.get(other_group, 0.0)
             person = best.get("människa", 0.0) >= PERSON_THRESHOLD
-            squirrel_ok = not person and squirrel >= self.device.get("guard_squirrel_pct", 50) / 100
+            squirrel_ok = squirrel >= self.device.get("guard_squirrel_pct", 50) / 100   # även med en människa i bild
             other_ok = not person and other >= self.device.get("guard_other_pct", 45) / 100
             self.streak["ekorre"] = self.streak["ekorre"] + 1 if squirrel_ok else 0
             self.streak["nekad"] = self.streak["nekad"] + 1 if other_ok and not squirrel_ok else 0
