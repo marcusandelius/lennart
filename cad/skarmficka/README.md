@@ -4,24 +4,23 @@ Ritad i en annan dialog 2026-11-25, skriptet ligger på grenen `claude/serene-ri
 (måtten på kortet och motiveringen i `docs/hardvara.md` avsnitt 3.6 och `docs/beslut/beslutslogg.md` på samma gren).
 Filerna här är skapade med det skriptet mot husmodellen i förhandsgranskningen.
 
-## Version 9.22 (2026-11-28), efter provmontering
-`skarmficka_v2.py` (kör: `python3 skarmficka_v2.py <parts_from_html.json> <utmapp>`, `lib.py` bredvid) ritar om fickan:
-* Kortet sitter **3 mm åt höger** (sett utifrån, +x) och **5 mm lägre** (mitten z 103 i stället för 108).
-  Flikarna och M3-hålen sitter kvar på klackarna.
-* Höger skena går bara bakom och ovanför höger klack. Vänster skena står kvar utanför kamerafästets klackar
-  (så att fickan kan sänkas ner) och en styrlist bakom dem håller hylsorna. Kortet styrs i sidled av hylsorna
-  mot listerna på båda sidor (0,9 mm spel).
-* Regelns tryckyta är **2,5 mm närmare skärmen**. Läppen nedtill är oförändrad.
-* Bakre underkanten är avfasad 45 grader så att fickan går fri från skivkåpan (0,6 mm).
-* Kontroller: inga krockar med huset eller doseringen, fickan och regeln går fritt ner ovanifrån.
+## Version 9.23 (2026-11-28), justerbar
+`skarmficka_v3.py` (kör: `python3 skarmficka_v3.py <parts_from_html.json> <utmapp>`, `lib.py` bredvid).
+Efter provmontering satt skärmen inte centrerad. Utgångsläget är kortet **3 mm åt höger** (sett utifrån) och
+**5 mm lägre** än från början, och det går att justera:
+* **Sidled ±2 mm:** flikarnas hål är avlånga. Lossa M3-skruvarna, skjut fickan, dra åt.
+* **Höjd 3–7 mm under det ursprungliga:** brickorna `19c_skarmficka_brickor.stl` (4 × 1 mm, 2 × 2 mm) läggs på
+  klackarna under flikarna. Utgångsläge 2 mm per sida; 0 mm sänker skärmen 2 mm till, 4 mm höjer den 2 mm.
+  Lika tjockt på båda sidor. Skruv M3 × 12 (räcker för 4 mm brickor).
+* **Inpressning:** `19b_skarmficka_regel.stl` trycker 2,5 mm mer än första versionen; `_plus1` och `_plus2`
+  trycker 1 respektive 2 mm till. Skumtejp på tryckytan går också.
+* Båda skenorna går bakom och ovanför klackarna, så fickan tar inte i dem i något läge. Kortet styrs i sidled av
+  hylsorna mot skenorna bakom klackarna (0,9 mm spel).
+* **Montering:** sänk ner fickan i mitt- eller vänsterläget (i högerläget tar vänster skena i kamerafästets
+  klackar på vägen ner), lägg brickorna under flikarna och skjut sedan fickan på plats.
+* Kontroller: inga krockar med huset eller doseringen i någon kombination av ytterlägena (±2 mm, 0–4 mm brickor).
   Kortmodellen är ungefärlig (tjockleken osäker), därför överlappar regeln den i modellen.
-* Utskrift som förut: fickan stående med stöd under de två flikarna, regeln som den ligger utan stöd.
-
-| Fil | Del |
-|---|---|
-| 19_skarmficka.stl | Fickan, stående som den sitter i huset (stöd bara under de två flikarna) |
-| 19b_skarmficka_regel.stl | Regeln, som den ligger i huset (utan stöd) |
-| asm/*.stl | Fickan, regeln och skärmkortet (ungefärligt, med Pico-hylsorna) i husets ram |
+* Utskrift: fickan stående med stöd under flikarna, regeln som den ligger, brickorna platt, utan stöd.
 
 ## Kontroll mot doseringen (`../plockskiva/sim/fickchk.py`)
 * Inget överlapp mellan fickan, regeln eller kortet och doseringsdelarna. Minsta avstånd: skivkåpan 2,7 mm, stativet

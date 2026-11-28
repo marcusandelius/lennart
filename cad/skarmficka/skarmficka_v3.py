@@ -11,6 +11,7 @@
 # Då behöver bara de två flikarna stöd underifrån. Regeln skrivs ut som den ligger
 # i huset, utan stöd.
 #
+# 9.23: justerbar (brickor 19c under flikarna, avlånga hål, regel +0/+1/+2).
 # Användning (läser modellen ur förhandsgranskningen, se tools/extract_from_html.py):
 #   python3 skarmficka.py parts_from_html.json [utmapp]
 import sys, os, json
@@ -27,6 +28,10 @@ Y_RAM = 3.2           # skärmramens baksida = kortets framsida
 ZC = 103.0            # 9.22: kortets mitt 5 mm lägre än fönstrets mitt (108), efter provmontering
 DX = 3.0              # 9.22: kortet 3 mm åt höger sett utifrån (+x), efter provmontering
 REGEL_IN = 2.5        # 9.22: regelns tryckyta 2,5 mm närmare skärmen
+# 9.23: justerbart. Höjd: distansbrickor (19c) under flikarna, 2 mm som utgångsläge (ZC 103), 0-4 mm ger ZC 101-105.
+# Sidled: avlånga hål i flikarna, +-SLIDE. Regeln i tre varianter (+0, +1, +2 mm).
+SHIM = 2.0            # brickor under flikarna i utgångsläget
+SLIDE = 2.0           # hur långt fickan kan skjutas åt vardera hållet
 PIL_X = 30.0          # klackarnas insida (klackarna går x ±30–38, y 3,3–18)
 PIL_TOP = 112.0       # klackarnas ovansida
 HOLE = (34.0, 10.6)   # hål för M3-insats i klackarna (Ø4)
@@ -60,41 +65,55 @@ GROOVE_Y = (Y_FREE + 0.2, Y_FREE + 2.8) # regelns spår i skenorna
 Y_GUIDE = 23.5
 
 def fickan():
-    """9.22: kortets styrning flyttad DX åt höger och 5 mm ned; flikarna sitter kvar på klackarna.
-    Höger skena går bara bakom och ovanför höger klack (x 30-38, y 3,3-18, z 90,5-112). Vänster skena står
-    kvar utanför kamerafästets klackar (x -26) så att fickan kan sänkas ner; en styrlist bakom dem (y > 17,9)
-    håller hylsorna. Kortet styrs i sidled av hylsorna mot listerna på båda sidor (0,9 mm spel)."""
+    """9.23: justerbar. Kortets styrning sitter DX åt höger och fickan står på SHIM mm brickor på klackarna.
+    Båda skenorna går bara bakom (y > 18,2) och ovanför klackarna (x +-30-38, y 3,3-18, z 90,5-112), så fickan
+    kan flyttas +-SLIDE i sidled och SHIM nedåt utan att ta i dem. Kortet styrs i sidled av hylsorna mot
+    skenorna bakom klackarna (0,9 mm spel). Flikarna har avlånga hål."""
     f = Manifold()
     gi_r, gi_l = DX + GX0, DX - GX0            # styrytor för hylsorna: 29,3 och -23,3
-    # höger skena (bakom och ovanför klacken)
-    rs = box(gi_r, gi_r + 3.4, Y_RAM + 0.1, Y_GUIDE, Z_BOT, Z_TOP) - box(gi_r - 1, 40, Y_RAM, 18.2, 0, PIL_TOP + 0.2)
-    f += rs
-    f += box(gi_r, 38.0, 3.6, 18.0, PIL_TOP, PIL_TOP + 3.0)                 # flik på höger klack
-    # vänster skena på gamla stället + styrlist bakom kamerafästet
-    f += box(-GX1, -GX0, Y_RAM + 0.1, Y_GUIDE, Z_BOT, Z_TOP)
-    f += box(-GX0 - 0.01, gi_l, Y_FREE + 0.2, Y_GUIDE, Z_BOT, Z_TOP)
-    f += box(-38.0, -GX0, 3.6, 18.0, PIL_TOP, PIL_TOP + 3.0)                # flik på vänster klack
-    for s in (1, -1):
-        f -= cylz(s * HOLE[0], HOLE[1], PIL_TOP - 1, PIL_TOP + 4, 1.7)     # M3, oförändrat läge
+    zf = PIL_TOP + SHIM                        # flikarnas undersida i utgångsläget
+    klack = lambda sgn: box(-60 if sgn < 0 else 26.0, -26.0 if sgn < 0 else 60, Y_RAM, 18.2, 0, zf)
+    # höger skena
+    f += box(gi_r, gi_r + 3.4, Y_RAM + 0.1, Y_GUIDE, Z_BOT, Z_TOP) - klack(1)
+    # vänster skena (bakom kamerafästet hela vägen in till hylsorna) och list
+    f += box(-GX1 - 0.1, gi_l, 18.2, Y_GUIDE, Z_BOT, Z_TOP)
+    f += box(-GX1 - 0.1, -GX0, Y_RAM + 0.1, Y_GUIDE, zf, Z_TOP)
+    # flikarna, med avlånga hål
+    for sgn, xa, xb in ((1, gi_r, 38.0 + SLIDE), (-1, -38.0 - SLIDE, -GX0)):
+        f += box(xa, xb, 3.6, 18.0, zf, zf + 3.0)
+        hx = sgn * HOLE[0]
+        f -= cylz(hx - SLIDE, HOLE[1], zf - 1, zf + 4, 1.7) + cylz(hx + SLIDE, HOLE[1], zf - 1, zf + 4, 1.7) + box(hx - SLIDE, hx + SLIDE, HOLE[1] - 1.7, HOLE[1] + 1.7, zf - 1, zf + 4)
     # spår för regeln
     f -= box(gi_r - 0.1, gi_r + 2.2, GROOVE_Y[0] - 0.2, GROOVE_Y[1] + 0.2, Z_HDR_HI + 0.4, Z_TOP + 1)
     f -= box(gi_l - 2.2, gi_l + 0.1, GROOVE_Y[0] - 0.2, GROOVE_Y[1] + 0.2, Z_HDR_HI + 0.4, Z_TOP + 1)
-    # tvärslåar bak och hylla, flyttade med kortet
-    f += box(DX + SHELF_X - 0.1, gi_r + 0.1, Y_FREE, Y_GUIDE, Z_BOT, Z_SHELF)
-    f += box(-GX0 - 0.01, DX - SHELF_X + 0.1, Y_FREE, Y_GUIDE, Z_BOT, Z_SHELF)
+    # tvärslåar bak och hylla
+    f += box(DX + SHELF_X - 0.1, gi_r + 0.1, 18.2, Y_GUIDE, Z_BOT, Z_SHELF)
+    f += box(-GX1 - 0.1, DX - SHELF_X + 0.1, 18.2, Y_GUIDE, Z_BOT, Z_SHELF)
     f += box(DX - SHELF_X, DX + SHELF_X, Y_COLLAR, Y_GUIDE, Z_BOT, Z_SHELF)
     lip = box(DX - LIP_X, DX + LIP_X, Y_LIP, Y_LIP + 4.0, Z_SHELF - 0.1, Z_HDR_LO - 0.6)
     zt = Z_HDR_LO - 0.6
     lip -= yz_prism([(Y_LIP - 0.1, zt - 1.5), (Y_LIP + 1.5, zt + 0.1), (Y_LIP - 0.1, zt + 0.1)], DX - LIP_X - 1, DX + LIP_X + 1)
     f = f + lip
-    # 9.22: bakre underkanten avfasad 45 grader, går fri från skivkåpan (som ligger snett där bakom) med 0,4 mm
-    f -= yz_prism([(20.6, 83.0), (Y_GUIDE + 1, 83.0), (Y_GUIDE + 1, Y_GUIDE + 1 + 62.4)], -40, 40)   # skivkåpans framsida: z = y + 61,8
+    # bakre underkanten avfasad 45 grader: fri från skivkåpan (z = y + 61,8) även i lägsta läget (SHIM mm lägre)
+    f -= yz_prism([(13.6, 78.0), (Y_GUIDE + 1, 78.0), (Y_GUIDE + 1, Y_GUIDE + 1 + 62.4 + SHIM)], -45, 45)   # linjen z = y + 64,4
     return f
 
-def regeln():
+
+def brickor():
+    """19c: distansbrickor under flikarna, på klacken (7,6 x 14,4, hål Ø3,4). 4 st 1 mm och 2 st 2 mm."""
+    out = []
+    for k, t in enumerate((1, 1, 2, 1, 1, 2)):
+        b = box(0, 7.6, 0, 14.4, 0, t) - cylz(3.8, 7.3, -1, t + 1, 1.7)
+        out.append(b.translate([k * 10.0, 0, 0]))
+    m = Manifold()
+    for b in out: m += b
+    return m
+
+
+def regeln(extra=0.0):
     zb = Z_HDR_HI + 0.6
     r = box(DX - (GX0 + 2.0), DX + GX0 + 2.0, GROOVE_Y[0], GROOVE_Y[1], zb, zb + 3.5)   # bom i spåren
-    r += box(DX - LIP_X, DX + LIP_X, Y_LIP - REGEL_IN, GROOVE_Y[1], zb, zb + 3.5)      # tryckyta mitt på (9.22: 2,5 mm djupare)
+    r += box(DX - LIP_X, DX + LIP_X, Y_LIP - REGEL_IN - extra, GROOVE_Y[1], zb, zb + 3.5)      # tryckyta mitt på (9.22: 2,5 mm djupare)
     r += box(DX - 4, DX + 4, GROOVE_Y[0], GROOVE_Y[1], zb + 3.4, Z_TOP + 4)            # grepp
     return r
 
@@ -135,6 +154,19 @@ print('fritt djup bakom hylsorna till magasinet:', round(bb(mag)[0][1] - (Y_BACK
 
 toT(F).export(os.path.join(out, '19_skarmficka.stl'))
 toT(R).export(os.path.join(out, '19b_skarmficka_regel.stl'))
+toT(regeln(1.0)).export(os.path.join(out, '19b_skarmficka_regel_plus1.stl'))
+toT(regeln(2.0)).export(os.path.join(out, '19b_skarmficka_regel_plus2.stl'))
+toT(brickor()).export(os.path.join(out, '19c_skarmficka_brickor.stl'))
+# justeringsområdet: fickan i ytterlägena (sidled +-SLIDE, höjd -SHIM..+SHIM) mot huset och doseringen
+for ddx in (-SLIDE, 0, SLIDE):
+    for ddz in (-SHIM, 0, SHIM):
+        Fm = F.translate([ddx, 0, ddz]); Rm = R.translate([ddx, 0, ddz])
+        for p in parts:
+            if p['name'] in skip: continue
+            for n, part in (('fickan', Fm), ('regeln', Rm)):
+                v = (M(P, p['name']) ^ part).volume()
+                if v > 0.01: print(f'läge dx {ddx:+} dz {ddz:+}: krock {n}/{p["name"]}: {v:.2f} mm3')
+print('ytterlägen kontrollerade')
 toT(K).export(os.path.join(out, 'skarmkort_ungefar.stl'))
 json.dump(dict(KW=KW, KH=KH, Y_BACK=Y_BACK, GX0=GX0, Z_SHELF=Z_SHELF, Y_LIP=Y_LIP), open(os.path.join(out, 'skarmficka.json'), 'w'))
 # fickan sänks ner ovanifrån när taket är av: inget får ta emot på vägen
@@ -142,7 +174,7 @@ for n, part in (('fickan', F), ('regeln', R)):
     path = Manifold()
     for dz in range(1, 101, 1): path += part.translate([0, 0, dz])
     for p in parts:
-        if p['name'] in skip | {'tak_v', 'tak_h', 'takpackning', 'kamerafaste', 'notmagasin'}: continue
+        if p['name'] in skip | {'tak_v', 'tak_h', 'takpackning', 'kamerafaste', 'notmagasin'}: continue   # sänks ner i mittläget
         v = (M(P, p['name']) ^ path).volume()
         if v > 0.01: print(f'i vägen när {n} sänks ner: {p["name"]} {v:.2f} mm3')
 print('klart')
