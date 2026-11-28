@@ -61,6 +61,18 @@ Görs en gång, se steg 9 i [SETUP-PI.md](SETUP-PI.md).
 2. Under fliken **Servokort** ska det stå "Servokortet är anslutet", med en grön prick, när kortet hittats.
 3. Öppna fliken **Nötdosering** och välj vilket servo som driver plockskivan: **360°-servo** (just nu) eller **Vinkelservo**. Fliken visar då knapparna och inställningarna som passar. Allt sparas direkt när det ändras.
 
+### Guiden för nötdoseringen (sedan 2026-11-28)
+
+Med 360°-servo visar fliken **Nötdosering** en guide i fem steg, ett steg i taget, med **Tillbaka** och **Nästa** och en stegrad överst:
+
+1. **Servot:** Lär känna servot (stilla-punkt och riktning) och farten.
+2. **Plockläget:** knuffa hålet längst ner i nöthögen och spara.
+3. **Varv framåt:** första gången en gissning med knuffar, sedan **Prova nästa varv** och rätta tills det stämmer.
+4. **Varv bakåt:** samma sak bakåt. **Bakåt: börja från framåt-tiden** ger en första gissning.
+5. **Testa:** stopp vid utfallet, växling framåt och bakåt, och **Testa utmatning**. Det som rör utfallet (steg 3 i den gamla listan, och A och B) syns bara om du väljer stopp.
+
+**Inställningarna försvinner inte.** Allt sparas på servern i `/data/settings.json`. Stationen sparar också en kopia i `~/.local/state/lennart/settings.json` på Pi:n, utanför appens mapp, så att deployen inte skriver över den. Startar servern utan sparade inställningar, ber den stationen om kopian och tar över den. Stationen använder kopian direkt när den själv startar om. Servern läser dessutom inställningarna värde för värde: ett värde som inte längre godkänns får standardvärdet, men resten behålls.
+
 ### Plockskivan med 360°-servo (just nu)
 
 Ett 360°-servo har ingen vinkel. Pulsen styr fart och riktning: vid servots stilla-punkt (ofta runt 1500 µs) står det still, längre puls snurrar åt ena hållet och kortare åt det andra. Servot stannar när signalen släpps. Därför kan servot inte veta var skivan står, och **lägena sparas som tid från plockläget**.
@@ -76,6 +88,12 @@ Fliken **Nötdosering** guidar i fem steg. Gör det utan nötter först:
 5. **Finjustera och testa:** steg 5 är en guide i två delar. **A** kör tiden till utfallet, och du svarar med ett reglage hur långt hålet kom, till exempel "ungefär 70 % av vägen". Sidan räknar om tiden. **B** kör vidare runt till plockläget, med den tid som återstår av ett helt varv efter A. A och B blir alltså tillsammans alltid ett helt varv, så hålet kommer tillbaka nära plockläget även om A var fel, och inget behöver göras om. Du svarar var hålet stannade jämfört med plockläget, och sidan rättar tiden **från utfallet till plockläget**. Svaren ges i steg om 1 % (A) och en halv procent av ett varv (B), och − och + bredvid reglagen flyttar ett steg i taget. Kör A och B igen tills båda stämmer, och tryck sedan **Testa utmatning**.
 
 Under **Tiderna i siffror** står de två delarna var för sig: **Till utfallet** och **Från utfallet till plockläget**. Skriv in en tid eller använd − och + (10 ms per tryck). Ändras den ena delen behåller den andra sin tid. Exempel: 670 ms till utfallet och 1 560 ms därifrån till plockläget ger ett helt varv på 2 230 ms.
+
+**Stopp vid utfallet (sedan 2026-11-28):** standard är **Inget stopp**. Skivan går då ett enda jämnt varv, och nöten ramlar ner när hålet passerar utfallet, om farten inte är för hög. Då är det tiden för ett helt varv som avgör, framåt och bakåt.
+
+**Kalibrera varven (steg 5):** tryck **Prova nästa varv**. Skivan går ett helt varv, och knappen växlar själv mellan framåt och bakåt, precis som utmatningen. Svara var hålet stannade jämfört med plockläget och tryck **Rätta tiden**, eller **Stämmer** om det hamnade rätt. Bara den riktningens tid rättas, och tiden till utfallet skalas i samma takt. Båda tiderna står sida vid sida och kan justeras med − och + (10 ms). Har bakåt aldrig provats finns **Bakåt: börja från framåt-tiden** som första gissning. A och B, för utmatning med stopp, ligger under **Med stopp vid utfallet**. Blir nötter kvar i hålet: välj **Kort (0,3 s)** eller **Längre (1 s)**, eller sänk farten.
+
+**Varannan utmatning bakåt (sedan 2026-11-28):** med **Varannan utmatning bakåt** påslagen går varannan utmatning ett helt varv framåt och varannan ett helt varv bakåt. Bakåt har egna tider, eftersom servot sällan går lika fort åt båda hållen. Bakåt når hålet utfallet efter den långa vägen runt, och sedan plockläget efter den korta. Välj **Bakåt** under Riktning i steg 5 och prova fram tiderna med samma A och B. **Börja från framåt-tiderna** ger en första gissning. Pi:n håller reda på vilket håll nästa utmatning går, och adminvyn visar det. Efter en omstart av Pi:n börjar den framåt. **Bara framåt** och **Bara bakåt** kör en utmatning åt ett bestämt håll. Bakåt kräver att servot kan backa, alltså att guiden **Lär känna servot** i steg 1 har hittat stilla-punkten.
 
 **Gå till plockläget** (vid räknaren i steg 2 och i steg 5) kör framåt resten av varvet, enligt sidans räkning av hur långt skivan snurrat sedan plockläget sparades. Den går framåt i stället för att backa, eftersom servot går olika fort åt olika håll. Den blir lika exakt som tiden för ett helt varv, och den tiden rättas i B. Står hålet lite fel efteråt: knuffa sista biten. Räkningen finns i webbläsaren och nollställs om fliken stängs.
 
@@ -93,6 +111,18 @@ Har servot en justerskruv för stilla-punkten [verifiera på servot] och guiden 
 2. **Testa utmatning** går till plocklägets vinkel (standard 0°), gör ett vick på 12° två gånger och vrids sedan lugnt upp till utmatningsvinkeln (standard 119°). Vridet tar den tid som står i **Tid för vridet** (standard 1 500 ms), med mjuk start och inbromsning. Efter ett stopp på 0,3 s vrids skivan lika lugnt tillbaka.
 
 Titta när skivan står still uppe: hålet ska ligga mitt över utfallet. Vinklarna och tiden ändras i fliken **Nötdosering**, utan ny deploy.
+
+### Luckan
+
+Servots vinklar säger inget om vilket håll som är öppet, eftersom det beror på hur servot sitter i luckan. Därför sparas luckans två lägen i fliken **Luckan**:
+
+1. Flytta luckan försiktigt med **−5°**, **−1°**, **+1°** och **+5°**. Reglaget börjar där stationen senast rapporterade luckan, så att första steget inte blir ett stort hopp.
+2. Flytta till stängt läge och tryck **Spara som stängd**. Flytta till öppet läge och tryck **Spara som öppen**.
+3. Använd sedan **Öppna** och **Stäng**. Luckan rör sig långsamt. Innan lägena är sparade gör knapparna ingenting.
+
+### Testbänk och "Vilken sorts servo är det?"
+
+I fliken **Servokort** finns en testbänk för valfri kanal 0–15. Guiden skickar två signaler, två sekunder var, en åt varje håll. Du svarar om servot vred sig och stannade (vinkelservo), snurrade hela tiden (360°-servo) eller inte reagerade. Gäller det nötdoseringens kanal kan inställningen för skivan ändras med en knapp. Under **Skicka en egen signal** går det att prova valfri signal i en sekund.
 
 ## Testa från statussidan
 

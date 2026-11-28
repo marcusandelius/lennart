@@ -51,12 +51,17 @@ DEFAULTS = {
     "display_mode": "camera",  # kamerabilden, VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED, ACCESS DENIED eller demoläget
     "lcd_spi_mhz": 32,         # skärmens SPI-hastighet
     "lcd_gamma": "normal",     # skärmens kontrastkurva: mjuk, normal eller stark
+    "lcd_glitch": True,        # kort glitch-effekt när skärmen byter läge
     # Servona sitter på PCA9685-kortet. Pulsbredden styr vinkeln: min_us = 0°, max_us = 180°.
     "servo_doser_channel": 0,
     "servo_lucka_channel": 1,
     "servo_min_us": 500,
     "servo_max_us": 2500,
     "dispense_angle": 119,  # så långt plockskivan vrids för att släppa en nöt (hål Ø 28, se docs/beslut/beslutslogg.md)
+    # Luckans lägen sparas i adminvyn. Lika värden betyder "inte sparade än", och då rör
+    # Öppna och Stäng inte luckan.
+    "lucka_closed_angle": 0,
+    "lucka_open_angle": 0,
     "pick_angle": 0,        # plockläget: hålet längst ner i nöthögen
     "dispense_move_ms": 1500,  # så lång tid vridet tar, från plockläget till utfallet och lika lång tid tillbaka
     # Plockskivan kan drivas av ett 360°-servo. Det har ingen vinkel: pulsen styr fart och riktning,
@@ -67,6 +72,12 @@ DEFAULTS = {
     "doser_speed_us": 120,     # så mycket pulsen skiljer sig från stilla-läget: större = fortare
     "doser_up_ms": 1000,       # snurrtid från plockläget fram till utfallet [provas fram]
     "doser_rev_ms": 4000,      # snurrtid för ett helt varv, från plockläget runt till plockläget [provas fram]
+    # Samma två tider motsols. Servot går sällan lika fort åt båda hållen, så de provas fram för sig.
+    # Motsols når hålet utfallet efter den långa vägen runt, och plockläget efter den korta.
+    "doser_up_back_ms": 3000,  # motsols från plockläget till utfallet [provas fram]
+    "doser_rev_back_ms": 4000, # ett helt varv motsols [provas fram]
+    "doser_alternate": True,   # varannan utmatning medsols och varannan motsols
+    "doser_pause_ms": 0,       # stopp vid utfallet. 0 = ett jämnt varv utan stopp
     "doser_reverse": False,    # vänd riktningen om skivan snurrar åt fel håll
     # Inspelning av klipp vid rörelse, för att samla material till igenkänningen.
     "recording_enabled": False,  # av tills admin slår på det
@@ -85,23 +96,25 @@ LIMITS = {
     "servo_doser_channel": (0, 15), "servo_lucka_channel": (0, 15),
     "servo_min_us": (400, 1500), "servo_max_us": (1500, 2600),
     "dispense_angle": (30, 180), "pick_angle": (0, 90), "dispense_move_ms": (300, 5000),
+    "lucka_closed_angle": (0, 180), "lucka_open_angle": (0, 180),
     "doser_neutral_us": (1000, 2000), "doser_speed_us": (30, 500),
     "doser_up_ms": (50, 20000), "doser_rev_ms": (300, 20000),
+    "doser_up_back_ms": (50, 20000), "doser_rev_back_ms": (300, 20000), "doser_pause_ms": (0, 2000),
     "rec_fps": (5, 15), "motion_sensitivity": (2, 200), "pre_roll_s": (0, 5),
     "post_roll_s": (2, 30), "max_clip_s": (10, 90), "min_brightness": (0, 100),
     "clips_max_gb": (1, 500),
 }
 
-BOOL_KEYS = ("live_enabled", "recording_enabled", "doser_reverse")
+BOOL_KEYS = ("live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
 DOSER_SERVOS = ("360", "vinkel")
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark")}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
-DEVICE_KEYS = ("camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "servo_doser_channel", "servo_lucka_channel",
+DEVICE_KEYS = ("camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
                "servo_min_us", "servo_max_us", "dispense_angle", "pick_angle", "dispense_move_ms",
-               "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_reverse",
+               "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle",
                "recording_enabled", "rec_resolution", "rec_fps", "motion_sensitivity",
                "pre_roll_s", "post_roll_s", "max_clip_s", "min_brightness")
 
@@ -114,32 +127,68 @@ MAX_VIEWERS = 25            # skyddar Pi:ns uppkoppling och servern
 NO_FRAME_GIVE_UP_S = 20     # ingen bild från Pi:n på så här länge = avsluta strömmen
 
 
+def check_value(key: str, value) -> None:
+    """Kontrollera ett enskilt värde. Fel ger ValueError."""
+    if key in BOOL_KEYS:
+        if not isinstance(value, bool):
+            raise ValueError(f"{key} ska vara sant eller falskt")
+    elif key in CHOICES:
+        if isinstance(value, bool) or value not in CHOICES[key]:
+            raise ValueError(f"{key} ska vara en av {', '.join(map(str, CHOICES[key]))}")
+    elif key in LIMITS:
+        low, high = LIMITS[key]
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise ValueError(f"{key} ska vara ett heltal mellan {low} och {high}")
+    else:
+        raise ValueError(f"Okänd inställning: {key}")
+
+
+# Regler som gäller flera värden tillsammans: (värdena, godkänt?, felmeddelande)
+COMBINATIONS = (
+    (("servo_doser_channel", "servo_lucka_channel"), lambda r: r["servo_doser_channel"] != r["servo_lucka_channel"],
+     "Doseraren och luckan kan inte sitta på samma kanal"),
+    (("servo_min_us", "servo_max_us"), lambda r: r["servo_min_us"] < r["servo_max_us"],
+     "servo_min_us måste vara mindre än servo_max_us"),
+    (("doser_up_ms", "doser_rev_ms"), lambda r: r["doser_up_ms"] < r["doser_rev_ms"],
+     "Tiden till utfallet måste vara kortare än tiden för ett helt varv"),
+    (("doser_up_back_ms", "doser_rev_back_ms"), lambda r: r["doser_up_back_ms"] < r["doser_rev_back_ms"],
+     "Tiden till utfallet bakåt måste vara kortare än tiden för ett helt varv bakåt"),
+    (("pick_angle", "dispense_angle"), lambda r: r["dispense_angle"] - r["pick_angle"] >= 20,
+     "Utmatningsvinkeln måste vara minst 20° större än plocklägets vinkel"),
+)
+
+
 def validate(changes: dict, current: dict) -> dict:
     """Kontrollera ändringar från adminvyn. Okända fält och fel värden ger ValueError."""
     result = dict(current)
     for key, value in changes.items():
-        if key in BOOL_KEYS:
-            if not isinstance(value, bool):
-                raise ValueError(f"{key} ska vara sant eller falskt")
-        elif key in CHOICES:
-            if isinstance(value, bool) or value not in CHOICES[key]:
-                raise ValueError(f"{key} ska vara en av {', '.join(map(str, CHOICES[key]))}")
-        elif key in LIMITS:
-            low, high = LIMITS[key]
-            if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
-                raise ValueError(f"{key} ska vara ett heltal mellan {low} och {high}")
-        else:
-            raise ValueError(f"Okänd inställning: {key}")
+        check_value(key, value)
         result[key] = value
-    if result["servo_doser_channel"] == result["servo_lucka_channel"]:
-        raise ValueError("Doseraren och luckan kan inte sitta på samma kanal")
-    if result["servo_min_us"] >= result["servo_max_us"]:
-        raise ValueError("servo_min_us måste vara mindre än servo_max_us")
-    if result["doser_up_ms"] >= result["doser_rev_ms"]:
-        raise ValueError("Tiden till utfallet måste vara kortare än tiden för ett helt varv")
-    if result["dispense_angle"] - result["pick_angle"] < 20:
-        raise ValueError("Utmatningsvinkeln måste vara minst 20° större än plocklägets vinkel")
+    for _keys, ok, message in COMBINATIONS:
+        if not ok(result):
+            raise ValueError(message)
     return result
+
+
+def tolerant(saved: dict) -> tuple[dict, list[str]]:
+    """Läs in sparade inställningar värde för värde. Ett värde som inte godkänns (till exempel
+    efter att en regel har ändrats) ersätts med standardvärdet, men resten behålls.
+    Returnerar inställningarna och namnen på det som fick standardvärden."""
+    result, reset = dict(DEFAULTS), []
+    for key, value in saved.items():
+        if key not in DEFAULTS:
+            continue
+        try:
+            check_value(key, value)
+            result[key] = value
+        except ValueError:
+            reset.append(key)
+    for keys, ok, _message in COMBINATIONS:
+        if not ok(result):
+            for key in keys:
+                result[key] = DEFAULTS[key]
+            reset.extend(keys)
+    return result, reset
 
 
 def validate_command(cmd: dict, values: dict) -> dict:
@@ -165,10 +214,27 @@ def validate_command(cmd: dict, values: dict) -> dict:
         return {"action": "release", "servo": cmd["servo"]}
     if action == "test_dispense":
         if values["doser_servo"] == "360":
+            # direction: "up" = medsols, "down" = motsols. Utan riktning väljer Pi:n själv,
+            # och växlar varannan gång om doser_alternate är på.
+            direction = cmd.get("direction")
+            if direction not in (None, "up", "down"):
+                raise ValueError("Riktningen ska vara up eller down")
             return {"action": "test_dispense", "kind": "varv", "up_ms": values["doser_up_ms"],
-                    "rev_ms": values["doser_rev_ms"], **spin}
+                    "rev_ms": values["doser_rev_ms"], "up_back_ms": values["doser_up_back_ms"],
+                    "rev_back_ms": values["doser_rev_back_ms"], "alternate": values["doser_alternate"],
+                    "pause_ms": values["doser_pause_ms"],
+                    "direction": direction, **spin}
         return {"action": "test_dispense", "angle": values["dispense_angle"],
                 "pick": values["pick_angle"], "move_ms": values["dispense_move_ms"]}
+    if action == "raw_pulse":
+        # Testbänken i adminvyn: en valfri signal till en valfri kanal en kort stund, sedan släpps den.
+        channel, us, ms = cmd.get("channel"), cmd.get("us"), cmd.get("ms")
+        for value, low, high, text in ((channel, 0, 15, "Kanalen ska vara ett heltal mellan 0 och 15"),
+                                       (us, 500, 2500, "Signalen ska vara ett heltal mellan 500 och 2500"),
+                                       (ms, 200, 3000, "Tiden ska vara ett heltal mellan 200 och 3000 ms")):
+            if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+                raise ValueError(text)
+        return {"action": "raw_pulse", "channel": channel, "us": us, "ms": ms}
     if action == "pulse":
         # En exakt puls till 360°-servot en kort stund. Används av guiden som hittar servots stilla-punkt:
         # admin ser åt vilket håll skivan snurrar vid olika pulser och svarar.
@@ -219,9 +285,16 @@ class Settings:
         # Räknas upp vid varje ändring, så att Pi:n ser när något ändrats. Startar på
         # klockslaget, så att en omstart av servern också räknas som en ändring.
         self.version = int(time.time())
+        # fresh = servern har inga sparade inställningar. Då tar den gärna över stationens kopia,
+        # se adopt() och pi/settings_backup.py.
+        self.fresh = True
         try:
             saved = json.loads(self.path.read_text())
-            self.values = validate({k: v for k, v in saved.items() if k in DEFAULTS}, DEFAULTS)
+            if isinstance(saved, dict):
+                self.values, reset = tolerant(saved)
+                self.fresh = False
+                if reset:
+                    print(f"Inställningar som fick standardvärden vid start: {', '.join(reset)}", flush=True)
         except (OSError, ValueError):
             pass
         self.persisted = self._durable()
@@ -240,9 +313,27 @@ class Settings:
         except OSError:
             return False
 
+    def adopt(self, saved: dict) -> bool:
+        """Ta över stationens kopia av inställningarna, men bara om servern själv saknar sparade
+        inställningar (till exempel efter en deploy utan volym). Annars gäller serverns."""
+        if not self.fresh or not isinstance(saved, dict):
+            return False
+        self.values, reset = tolerant(saved)
+        self.fresh = False
+        self.version += 1
+        self._write()
+        if reset:
+            print(f"Stationens kopia: fick standardvärden för {', '.join(reset)}", flush=True)
+        return True
+
     def update(self, changes: dict) -> dict:
         self.values = validate(changes, self.values)
+        self.fresh = False
         self.version += 1
+        self._write()
+        return self.values
+
+    def _write(self) -> None:
         if self._writable():
             # Skriv till en tillfällig fil och byt namn, så att filen aldrig blir halvskriven.
             fd, tmp = tempfile.mkstemp(dir=self.path.parent)
@@ -250,7 +341,6 @@ class Settings:
                 json.dump(self.values, f)
             os.replace(tmp, self.path)
         self.persisted = self._durable()
-        return self.values
 
     def for_device(self) -> dict:
         return {key: self.values[key] for key in DEVICE_KEYS}
@@ -326,6 +416,10 @@ class LiveRelay:
             **(self.settings.for_pi() if self.wanted else {}),
             "config": self.settings.for_device(),
             "config_version": self.settings.version,
+            # Stationen sparar en kopia av alla inställningar. Saknar servern sparade inställningar
+            # ber den om kopian (needs_backup), se pi/settings_backup.py.
+            "backup": self.settings.values,
+            "needs_backup": self.settings.fresh,
             "commands": self.take_commands(),
         }
 
