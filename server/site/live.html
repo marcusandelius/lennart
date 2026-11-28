@@ -71,6 +71,7 @@
       <h2 id="testRubrik">{{t:test_title}}</h2>
       <p>{{t:test_note}}</p>
       <div class="testgrid">
+        <button type="button" class="granted wide" data-cmd='{"action":"simulate_visit"}' data-wait="22000"><b>{{t:test_visit}}</b><span>{{t:test_visit_d}}</span></button>
         <button type="button" data-cmd='{"action":"test_dispense"}' data-wait="8000"><b>{{t:test_dispense}}</b><span>{{t:test_dispense_d}}</span></button>
         <button type="button" data-cmd='{"action":"sweep","servo":"lucka"}'><b>{{t:test_sweep}}</b><span>{{t:test_sweep_d}}</span></button>
         <button type="button" class="granted" data-cmd='{"action":"display_flash","screen":"granted"}'><b>ACCESS GRANTED</b><span>{{t:test_granted_d}}</span></button>

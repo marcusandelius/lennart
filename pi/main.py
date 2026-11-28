@@ -286,6 +286,17 @@ def main() -> int:
                 flash("granted", cmd.get("seconds", FLASH_S))
                 servo.submit(cmd["lucka"])
                 servo.submit(cmd["dispense"])
+            elif action == "simulate_visit":
+                # Testpanelen på lennart.cam: ett besök av Lennart som vakten gör det (guard.py), men utan
+                # kameran. ACCESS GRANTED, luckan upp, en nöt, och luckan stängs efter en stund.
+                flash("granted", cmd.get("seconds", FLASH_S))
+                for key in ("open", "dispense"):
+                    if cmd.get(key):
+                        servo.submit(cmd[key])
+                if cmd.get("close"):
+                    timer = threading.Timer(cmd.get("close_after_s", 15), servo.submit, args=(cmd["close"],))
+                    timer.daemon = True
+                    timer.start()
             elif action.startswith("wifi_"):
                 wifi_manager.handle(cmd)
             elif action == "clips_clear_queue":

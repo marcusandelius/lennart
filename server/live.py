@@ -314,6 +314,15 @@ def validate_command(cmd: dict, values: dict) -> dict:
                 "lucka": validate_command({"action": "move", "servo": "lucka",
                                            "angle": values["lucka_open_angle"], "slow": True}, values),
                 "dispense": validate_command({"action": "test_dispense"}, values)}
+    if action == "simulate_visit":
+        # "Simulera besök av Lennart" (testpanelen på startsidan): som när vakten släpper in en ekorre.
+        # ACCESS GRANTED, luckan öppnas, en nöt matas ut och luckan stängs efter guard_open_s sekunder.
+        if values["lucka_open_angle"] == values["lucka_closed_angle"]:
+            raise ValueError("Spara luckans stängda och öppna läge först (fliken Luckan).")
+        cmds = guard_commands(values)
+        open_s = values["guard_open_s"]
+        return {"action": "simulate_visit", "seconds": open_s + 4, "open": cmds["open"], "dispense": cmds["dispense"],
+                "close": cmds["close"], "close_after_s": open_s}
     if action == "clips_clear_queue":
         # Radera alla klipp: stationen raderar även klipp som väntar på att laddas upp.
         return {"action": "clips_clear_queue"}
