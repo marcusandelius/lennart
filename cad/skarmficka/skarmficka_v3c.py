@@ -28,7 +28,7 @@ Y_RAM = 3.2           # skärmramens baksida = kortets framsida
 ZC = 103.0            # 9.22: kortets mitt 5 mm lägre än fönstrets mitt (108), efter provmontering
 DX = 3.0              # 9.22: kortet 3 mm åt höger sett utifrån (+x), efter provmontering
 REGEL_IN = 2.5        # 9.22: regelns tryckyta 2,5 mm närmare skärmen
-# 9.23b: förstärkt höger skena och plats för skruvskallarna. 9.23: justerbart. Höjd: distansbrickor (19c) under flikarna, 2 mm som utgångsläge (ZC 103), 0-4 mm ger ZC 101-105.
+# 9.23c: skrivs ut liggande på baksidan (flikarna ut till baksidan). 9.23b: förstärkt höger skena och plats för skruvskallarna. 9.23: justerbart. Höjd: distansbrickor (19c) under flikarna, 2 mm som utgångsläge (ZC 103), 0-4 mm ger ZC 101-105.
 # Sidled: avlånga hål i flikarna, +-SLIDE. Regeln i tre varianter (+0, +1, +2 mm).
 SHIM = 2.0            # brickor under flikarna i utgångsläget
 SLIDE = 2.0           # hur långt fickan kan skjutas åt vardera hållet
@@ -80,7 +80,7 @@ def fickan():
     f += box(-GX1 - 0.1, -GX0, Y_RAM + 0.1, Y_GUIDE, zf, Z_TOP)
     # flikarna, med avlånga hål
     for sgn, xa, xb in ((1, gi_r, 38.0 + SLIDE), (-1, -38.0 - SLIDE, -GX0)):
-        f += box(xa, xb, 3.6, 18.0, zf, zf + 3.0)
+        f += box(xa, xb, 3.6, Y_GUIDE, zf, zf + 3.0)          # 9.23c: ut till baksidan, så att fickan kan skrivas ut liggande utan stöd
         hx = sgn * HOLE[0]
         f -= cylz(hx - SLIDE, HOLE[1], zf - 1, zf + 4, 1.7) + cylz(hx + SLIDE, HOLE[1], zf - 1, zf + 4, 1.7) + box(hx - SLIDE, hx + SLIDE, HOLE[1] - 1.7, HOLE[1] + 1.7, zf - 1, zf + 4)
     # 9.23b: höger skena hängde bara ihop med 1,2 mm (regelns spår åt upp skenan där fram- och bakdel möts);
