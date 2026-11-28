@@ -301,6 +301,7 @@ class EventStore:
                 "granted": len(granted), "denied": len(denied), "threat": daily_threat(len(denied)),
                 "last": last, "recent": recent, "first_lennart": granted[0]["t"] if granted else None,
                 "briefing": {lang: briefing(night, granted, now, lang) for lang in ("sv", "en")},
+                "sun": sun_info(now),
                 "totals": totals}
 
     def wanted(self) -> list[dict]:
@@ -324,11 +325,65 @@ class EventStore:
         return sorted(out, key=lambda w: (-w["count"], -w["last"]))
 
 
+# Ungefärlig plats för solens tider: en ort, aldrig stationens exakta position. [verifiera ort]
+SUN_PLACE = {"lat": 59.33, "lon": 18.07}       # Stockholm
+
+
+def sun_times(t: float, lat: float = SUN_PLACE["lat"], lon: float = SUN_PLACE["lon"]) -> tuple:
+    """Soluppgång och solnedgång (unixtid) för det svenska dygn som t ligger i.
+
+    Solekvationen (som i NOAA:s förenklade beräkning), noggrann på ett par minuter. Solen räknas
+    som uppe när dess övre kant syns över horisonten (−0,833°). Ger (None, None) vid midnattssol
+    eller polarnatt, vilket aldrig händer i Mellansverige.
+    """
+    import math
+    noon = midnight(t) + 12 * 3600
+    n = math.ceil(noon / 86400 + 2440587.5 - 2451545.0 + 0.0008)
+    j_star = n - lon / 360
+    m = math.radians((357.5291 + 0.98560028 * j_star) % 360)
+    c = 1.9148 * math.sin(m) + 0.02 * math.sin(2 * m) + 0.0003 * math.sin(3 * m)
+    lam = math.radians((math.degrees(m) + c + 180 + 102.9372) % 360)
+    transit = 2451545.0 + j_star + 0.0053 * math.sin(m) - 0.0069 * math.sin(2 * lam)
+    dec = math.asin(math.sin(lam) * math.sin(math.radians(23.4397)))
+    phi = math.radians(lat)
+    cos_w = (math.sin(math.radians(-0.833)) - math.sin(phi) * math.sin(dec)) / (math.cos(phi) * math.cos(dec))
+    if not -1 <= cos_w <= 1:
+        return None, None
+    w = math.degrees(math.acos(cos_w)) / 360
+    to_unix = lambda jd: (jd - 2440587.5) * 86400
+    return to_unix(transit - w), to_unix(transit + w)
+
+
+def sun_info(now: float) -> dict:
+    rise, sset = sun_times(now)
+    tomorrow, _ = sun_times(now + 86400)
+    up = rise is not None and rise <= now < sset
+    return {"up": up, "rise": rise and round(rise), "set": sset and round(sset), "next_rise": tomorrow and round(tomorrow),
+            "place": "Stockholm"}
+
+
 def briefing(night: list[dict], granted_today: list[dict], now: float, lang: str) -> str:
-    """Morgonens rad överst på startsidan: natten, och om Lennart har ätit frukost."""
-    parts = []
+    """Raden överst på startsidan: solen, natten och Lennart.
+
+    Ekorrar är dagdjur och ser dåligt i mörker, så när solen är nere sover Lennart.
+    """
+    sun = sun_info(now)
+    rise, sset, nxt = sun["rise"], sun["set"], sun["next_rise"]
+    before_sunrise = rise is not None and now < rise
+    after_sunset = sset is not None and now >= sset
     night_denied = [e for e in night if e["kind"] == "denied"]
+    n = len(granted_today)
+    parts = []
     if lang == "sv":
+        if after_sunset:
+            parts.append(f"Solen gick ner kl. {clock(sset, 'sv')}. Ekorrar ser dåligt i mörker, så Lennart har gått och lagt sig.")
+            if n:
+                parts.append(f"I dag kom han {'en gång' if n == 1 else f'{n} gånger'}.")
+            else:
+                parts.append("Han syntes inte i dag.")
+            if nxt:
+                parts.append(f"Solen går upp igen kl. {clock(nxt, 'sv')}.")
+            return " ".join(parts)
         if not night_denied:
             parts.append("Natten var lugn. Inga incidenter.")
         elif len(night_denied) == 1:
@@ -336,17 +391,25 @@ def briefing(night: list[dict], granted_today: list[dict], now: float, lang: str
             parts.append(f"I natt avvisades {a_name(e, 'sv')} kl. {clock(e['t'], 'sv')}.")
         else:
             parts.append(f"I natt avvisades {len(night_denied)} obehöriga. Senast kl. {clock(night_denied[-1]['t'], 'sv')}.")
-        if granted_today and local(granted_today[0]["t"]).hour < 11:
-            parts.append(f"Lennart åt frukost kl. {clock(granted_today[0]['t'], 'sv')}.")
-        elif granted_today:
-            n = len(granted_today)
-            times = "en gång" if n == 1 else f"{n} gånger"
-            parts.append(f"Lennart har varit här {times} i dag, senast kl. {clock(granted_today[-1]['t'], 'sv')}.")
-        elif local(now).hour < 12:
-            parts.append("Lennart har inte ätit frukost än.")
+        if before_sunrise:
+            parts.append(f"Det är fortfarande mörkt, och ekorrar ser dåligt i mörker. Lennart sover nog i boet. "
+                         f"Solen går upp kl. {clock(rise, 'sv')}.")
+        elif n and local(granted_today[0]["t"]).hour < 11:
+            parts.append(f"Lennart åt frukost kl. {clock(granted_today[0]['t'], 'sv')}. Solen är uppe till kl. {clock(sset, 'sv')}.")
+        elif n:
+            parts.append(f"Lennart har varit här {'en gång' if n == 1 else f'{n} gånger'} i dag, senast kl. "
+                         f"{clock(granted_today[-1]['t'], 'sv')}. Solen är uppe till kl. {clock(sset, 'sv')}.")
+        elif rise is not None:
+            parts.append(f"Solen gick upp kl. {clock(rise, 'sv')} och Lennart har inte synts än. Det är ljust till kl. {clock(sset, 'sv')}.")
         else:
             parts.append("Lennart har inte synts i dag.")
     else:
+        if after_sunset:
+            parts.append(f"The sun set at {clock(sset, 'en')}. Squirrels see poorly in the dark, so Lennart has gone to bed.")
+            parts.append(f"He came {'once' if n == 1 else f'{n} times'} today." if n else "He was not seen today.")
+            if nxt:
+                parts.append(f"The sun rises again at {clock(nxt, 'en')}.")
+            return " ".join(parts)
         if not night_denied:
             parts.append("The night was quiet. No incidents.")
         elif len(night_denied) == 1:
@@ -354,14 +417,16 @@ def briefing(night: list[dict], granted_today: list[dict], now: float, lang: str
             parts.append(f"Overnight, {a_name(e, 'en')} was turned away at {clock(e['t'], 'en')}.")
         else:
             parts.append(f"Overnight, {len(night_denied)} intruders were turned away. Latest at {clock(night_denied[-1]['t'], 'en')}.")
-        if granted_today and local(granted_today[0]["t"]).hour < 11:
-            parts.append(f"Lennart had breakfast at {clock(granted_today[0]['t'], 'en')}.")
-        elif granted_today:
-            n = len(granted_today)
-            times = "once" if n == 1 else f"{n} times"
-            parts.append(f"Lennart has been here {times} today, latest at {clock(granted_today[-1]['t'], 'en')}.")
-        elif local(now).hour < 12:
-            parts.append("Lennart has not had breakfast yet.")
+        if before_sunrise:
+            parts.append(f"It is still dark, and squirrels see poorly in the dark. Lennart is probably asleep in his nest. "
+                         f"The sun rises at {clock(rise, 'en')}.")
+        elif n and local(granted_today[0]["t"]).hour < 11:
+            parts.append(f"Lennart had breakfast at {clock(granted_today[0]['t'], 'en')}. The sun is up until {clock(sset, 'en')}.")
+        elif n:
+            parts.append(f"Lennart has been here {'once' if n == 1 else f'{n} times'} today, latest at "
+                         f"{clock(granted_today[-1]['t'], 'en')}. The sun is up until {clock(sset, 'en')}.")
+        elif rise is not None:
+            parts.append(f"The sun rose at {clock(rise, 'en')} and Lennart has not shown up yet. It is light until {clock(sset, 'en')}.")
         else:
             parts.append("Lennart has not been seen today.")
     return " ".join(parts)
