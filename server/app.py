@@ -79,13 +79,14 @@ ALLOWED_FIELDS = {
     "demo_info": str,
     "servo_ok": bool,
     "servo_info": str,
+    "guard_info": str,
     "recording_ok": bool,
     "recording_info": str,
     "wifi": str,
     "runner": str,
     "runner_info": str,
 }
-LONG_FIELDS = ("message", "servo_info", "recording_info", "display_info", "demo_info", "runner_info")
+LONG_FIELDS = ("message", "servo_info", "guard_info", "recording_info", "display_info", "demo_info", "runner_info")
 # Visas bara i adminvyn. Wifinätets namn kan avslöja var stationen står.
 PRIVATE_FIELDS = ("wifi", "runner", "runner_info")
 

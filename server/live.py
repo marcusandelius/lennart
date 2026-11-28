@@ -35,7 +35,7 @@ CAMERA_ROTATIONS = (0, 90, 180, 270)  # grader medsols
 # Vad 2"-skärmen på stationen visar. Igenkänningen ska sköta det själv senare,
 # men tills dess kan admin växla för hand, t.ex. för att testa skärmen. "demo" lottar
 # fram ACCESS GRANTED eller ACCESS DENIED när något rör sig framför kameran.
-DISPLAY_MODES = ("camera", "waiting", "granted", "denied", "demo")
+DISPLAY_MODES = ("camera", "waiting", "granted", "denied", "demo", "auto")
 # SPI-hastigheter för skärmen i MHz. Långa eller lösa kopplingskablar kan kräva en lägre.
 LCD_SPI_MHZ = (1, 4, 8, 16, 24, 32)
 
@@ -82,6 +82,14 @@ DEFAULTS = {
     "doser_rev_back_ms": 4000, # ett helt varv motsols [provas fram]
     "doser_alternate": True,   # varannan utmatning medsols och varannan motsols
     "doser_pause_ms": 0,       # stopp vid utfallet. 0 = ett jämnt varv utan stopp
+    # Igenkänningen (skärmläget "auto"): ekorre ger ACCESS GRANTED, luckan och en nöt.
+    # Fågel och andra djur ger ACCESS DENIED. Människor ignoreras. Se pi/guard.py.
+    "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, två gånger i rad
+    "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, två gånger i rad
+    "guard_open_s": 15,        # så länge luckan står öppen efter en nöt
+    "guard_denied_s": 15,      # så länge ACCESS DENIED visas
+    "guard_cooldown_s": 60,    # spärrtid mellan två nötter [provas fram]
+    "guard_max_per_day": 20,   # högst så många nötter per dygn [provas fram]
     "doser_reverse": False,    # vänd riktningen om skivan snurrar åt fel håll
     # Inspelning av klipp vid rörelse, för att samla material till igenkänningen.
     "recording_enabled": False,  # av tills admin slår på det
@@ -104,6 +112,8 @@ LIMITS = {
     "doser_neutral_us": (1000, 2000), "doser_speed_us": (30, 500),
     "doser_up_ms": (50, 20000), "doser_rev_ms": (300, 20000),
     "doser_up_back_ms": (50, 20000), "doser_rev_back_ms": (300, 20000), "doser_pause_ms": (0, 2000),
+    "guard_squirrel_pct": (30, 95), "guard_other_pct": (30, 95), "guard_open_s": (5, 120),
+    "guard_denied_s": (5, 120), "guard_cooldown_s": (0, 3600), "guard_max_per_day": (0, 500),
     "rec_fps": (5, 15), "motion_sensitivity": (2, 200), "pre_roll_s": (0, 5),
     "post_roll_s": (2, 30), "max_clip_s": (10, 90), "min_brightness": (0, 100),
     "clips_max_gb": (1, 500),
@@ -116,7 +126,8 @@ CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS
            "lcd_gamma": ("mjuk", "normal", "stark")}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
-DEVICE_KEYS = ("camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
+DEVICE_KEYS = ("guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
+               "guard_cooldown_s", "guard_max_per_day", "camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
                "servo_min_us", "servo_max_us", "dispense_angle", "pick_angle", "dispense_move_ms",
                "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle",
                "recording_enabled", "rec_resolution", "rec_fps", "motion_sensitivity",
@@ -311,6 +322,21 @@ def validate_command(cmd: dict, values: dict) -> dict:
     raise ValueError("Okänt kommando")
 
 
+def guard_commands(values: dict) -> dict:
+    """Färdiga kommandon för igenkänningen på stationen: öppna och stäng luckan och mata ut en nöt.
+    Byggs med samma kod som knapparna i adminvyn, så att de alltid följer inställningarna.
+    Luckan saknas (None) tills dess lägen har sparats."""
+    cmds = {"open": None, "close": None, "dispense": None}
+    if values["lucka_open_angle"] != values["lucka_closed_angle"]:
+        cmds["open"] = validate_command({"action": "move", "servo": "lucka", "angle": values["lucka_open_angle"], "slow": True}, values)
+        cmds["close"] = validate_command({"action": "move", "servo": "lucka", "angle": values["lucka_closed_angle"], "slow": True}, values)
+    try:
+        cmds["dispense"] = validate_command({"action": "test_dispense"}, values)
+    except ValueError:
+        pass
+    return cmds
+
+
 def valid_wifi_password(password: str) -> bool:
     """WPA2: 8–63 vanliga tecken, eller 64 hexadecimala. Tomt = öppet nät."""
     if password == "":
@@ -422,7 +448,9 @@ class Settings:
         self.persisted = self._durable()
 
     def for_device(self) -> dict:
-        return {key: self.values[key] for key in DEVICE_KEYS}
+        config = {key: self.values[key] for key in DEVICE_KEYS}
+        config["guard_cmds"] = guard_commands(self.values)
+        return config
 
     def for_pi(self) -> dict:
         width, height = RESOLUTIONS[self.values["resolution"]]
