@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="{{v:lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{v:title}}</title>
+<meta name="description" content="{{v:description}}">
+<meta name="theme-color" content="#06120B">
+<link rel="icon" href="/static/logo.webp">
+<link rel="preload" href="/static/fonts/liberation-mono-bold-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/lss.css?v={{v:server_version}}">
+{{r:head}}
+</head>
+<body data-page="{{v:page}}">
+<a class="skip" href="#main">{{t:skip}}</a>
+<header class="top">
+  <a class="brandmark" href="{{v:home}}"><span class="org">{{t:org}}</span><span class="name">lennart.cam</span></a>
+  <nav class="topnav" aria-label="{{t:nav_label}}">{{r:tabs}}</nav>
+  <div class="topright">
+    <span class="livedot" id="livedot" hidden>{{t:live_badge}}</span>
+    <span class="viewers" id="viewers" hidden></span>
+    <a class="langlink" href="{{v:alt_path}}" hreflang="{{v:other}}" lang="{{v:other}}" title="{{t:lang_label}}" aria-label="{{t:lang_label}}">{{t:lang_short}}</a>
+  </div>
+</header>
+<main id="main">
+{{r:content}}
+</main>
+<footer class="foot">
+  <p>{{t:footer_contest}}</p>
+  <p><a href="{{v:repo}}">{{t:footer_source}}</a></p>
+  <p>{{t:footer_server}}: <span class="mono">{{v:server_version}}</span></p>
+</footer>
+<nav class="tabbar" aria-label="{{t:nav_label}}">{{r:tabs}}</nav>
+<script id="L" type="application/json">{{r:i18n}}</script>
+<script src="/static/lss.js?v={{v:server_version}}"></script>
+</body>
+</html>

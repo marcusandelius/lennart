@@ -14,6 +14,8 @@ import threading
 import time
 from collections import deque
 
+import species
+
 KEEP_S = 30
 PUBLIC_MIN = 0.40         # så säker måste modellen vara för att en ruta ska synas för besökarna
 PUBLIC_GROUPS = ("ekorre", "fågel", "annat djur")
@@ -91,7 +93,8 @@ class SightingStore:
             looks = [lk for lk in self.looks if lk["t"] > since]
         if not public:
             return looks
-        return [{"t": lk["t"], "items": [{"label": d["label"], "score": d["score"], "box": d["box"]}
+        return [{"t": lk["t"], "items": [{"label": d["label"], "en": species.names(d["class"], d["group"])["en"],
+                                          "group": d["group"], "score": d["score"], "box": d["box"]}
                                          for d in lk["items"]
                                          if d["group"] in PUBLIC_GROUPS and d["score"] >= PUBLIC_MIN]}
                 for lk in looks]

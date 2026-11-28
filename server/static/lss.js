@@ -1,0 +1,463 @@
+/* Lennart Security Systems: skripten för den publika webbplatsen lennart.cam.
+   Texterna kommer från servern (webbplats.py) som JSON i sidan, på sidans språk.
+   Varje sida har data-page på <body>: live, log, case, wanted eller dossier. */
+(function () {
+  "use strict";
+  const L = JSON.parse(document.getElementById("L").textContent);
+  const lang = L.lang, page = document.body.dataset.page;
+  const $ = id => document.getElementById(id);
+  const fmt = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
+  const num = n => n == null ? "–" : Number(n).toLocaleString(lang === "sv" ? "sv-SE" : "en-GB");
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const no4 = n => String(n).padStart(4, "0");
+  const TZ = "Europe/Stockholm";
+  const loc = lang === "sv" ? "sv-SE" : "en-GB";
+  const fClock = new Intl.DateTimeFormat(loc, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+  const fClockS = new Intl.DateTimeFormat(loc, { timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  const fDay = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+  const fDate = new Intl.DateTimeFormat(loc, { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
+  const fDateY = new Intl.DateTimeFormat(loc, { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
+  const clock = t => { const s = fClock.format(new Date(t * 1000)); return lang === "sv" ? s.replace(":", ".") : s; };
+  const clockS = t => fClockS.format(new Date(t * 1000));
+  const dayKey = t => fDay.format(new Date(t * 1000));
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  async function getJSON(url) {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }
+  const caseUrl = id => L.caseurl + id;
+  const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+  // En rad i loggen: tid, vad som hände, ärende- eller besöksnummer.
+  function rowHtml(e, withThumb) {
+    const denied = e.kind === "denied";
+    const what = denied ? `${L.denied} · ${e.who[lang].toUpperCase()}` : `${L.granted} · LENNART`;
+    const ref = denied ? `${L.case} ${no4(e.no)}` : (e.nut ? L.nut : L.nonut);
+    const thumb = !withThumb ? "" : e.img ? `<img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">`
+      : `<span class="thumb none">${e.blocked ? "■■■" : "—"}</span>`;
+    return `<li><a class="evrow ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
+      + `<span class="time">${esc(clock(e.t))}</span>`
+      + `<span class="what"><b>${esc(what)}</b><small>${esc(ref)}</small></span>${chevron}</a></li>`;
+  }
+  function eventText(e) {
+    if (e.kind === "denied") return fmt(L.ev_denied, { who: e.who[lang], no: no4(e.no) });
+    return e.nut ? L.ev_nut : L.ev_nonut;
+  }
+
+  // ---------- sidhuvudet: LIVE och antal tittare ----------
+  function header(info, online) {
+    const on = !!(info && info.enabled && online);
+    $("livedot").hidden = !on;
+    const v = $("viewers");
+    if (on && info.viewers > 0) {
+      v.hidden = false;
+      v.textContent = info.viewers === 1 ? L.viewers_one : fmt(L.viewers, { n: num(info.viewers) });
+    } else v.hidden = true;
+  }
+  async function headerOnly() {
+    try {
+      const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
+      header(info, st.online);
+    } catch (e) { /* nästa gång */ }
+  }
+
+  // ---------- admin: syns bara för den som är inloggad ----------
+  let adminCheck = null;
+  function isAdmin() {
+    return adminCheck ||= fetch("/api/admin/session", { cache: "no-store" }).then(r => r.json()).then(s => !!s.admin).catch(() => false);
+  }
+
+  // =====================================================================
+  // Live
+  // =====================================================================
+  function livePage() {
+    const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
+    let live = { enabled: false }, stationOnline = false, watching = false, startedAt = 0;
+    let mode = null, player = null;
+    const img = $("liveimg"), video = $("livevideo"), msg = $("livemsg"), monitor = $("monitor");
+
+    function playing() { msg.hidden = true; $("osdrec").hidden = false; }
+    function stopMedia() {
+      if (player) { player.destroy(); player = null; }
+      video.onplaying = video.onerror = null;
+      video.removeAttribute("src"); video.load(); video.hidden = true;
+      img.onload = img.onerror = null; img.removeAttribute("src"); img.hidden = true;
+      mode = null;
+    }
+    function showMsg(title, text) {
+      stopMedia(); msg.hidden = false; $("osdrec").hidden = true;
+      $("livemsgtitle").textContent = title; $("livemsgtext").textContent = text || "";
+    }
+    function stopLive(title, text) { watching = false; showMsg(title, text); }
+    let hlsLoading = null;
+    function loadHls() {
+      if (window.Hls) return Promise.resolve();
+      return hlsLoading ||= new Promise((ok, fail) => {
+        const el = document.createElement("script"); el.src = "/static/hls.light.min.js";
+        el.onload = ok; el.onerror = fail; document.head.append(el);
+      });
+    }
+    function startMjpeg() {
+      mode = "mjpeg";
+      img.onload = () => { img.hidden = false; playing(); };
+      img.onerror = () => { if (watching) stopLive(L.nosignal, L.error); };
+      img.src = `/live.mjpg?s=${sid}&t=${Date.now()}`;
+    }
+    function fallback() { if (!watching) return; stopMedia(); startMjpeg(); }
+    async function startHls() {
+      mode = "hls";
+      const url = `/hls/live.m3u8?s=${sid}`;
+      video.onplaying = () => { video.hidden = false; playing(); };
+      video.onerror = fallback;
+      // hls.js i första hand: den vet vilken tid i videon som visas, så att rutorna hamnar rätt.
+      try { await loadHls(); } catch (e) { /* prova webbläsarens egen */ }
+      if (!watching || mode !== "hls") return;
+      if (window.Hls && Hls.isSupported()) {
+        player = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5, maxBufferLength: 10, backBufferLength: 10 });
+        player.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) fallback(); });
+        player.loadSource(url);
+        player.attachMedia(video);
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = url;
+      } else { fallback(); return; }
+      video.play().catch(() => {});
+    }
+    function startLive() {
+      if (watching || document.hidden || !live.enabled || !stationOnline) return;
+      watching = true; startedAt = Date.now();
+      showMsg(L.waking, "");
+      if (live.hls && live.hls.available) startHls(); else startMjpeg();
+    }
+    function note() {
+      $("livenote").textContent = !live.enabled || !stationOnline ? ""
+        : mode === "hls" && live.hls ? fmt(L.note_hls, { level: live.hls.level ? ` · ${live.hls.level}` : "" })
+        : mode === "mjpeg" ? L.note_mjpeg : "";
+    }
+    function showStats() {
+      const st = live.stats || {};
+      $("st-now").textContent = num(live.viewers);
+      $("st-total").textContent = num(st.sessions);
+      $("st-peak").textContent = num(st.peak);
+      $("st-note").textContent = st.since ? fmt(L.st_note, { since: fDateY.format(new Date(st.since)) }) : "";
+      header(live, stationOnline);
+    }
+    async function refreshLive() {
+      try {
+        const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
+        live = info; stationOnline = st.online;
+        if (watching && !live.enabled) stopLive(L.nosignal, L.off);
+        else if (watching && !stationOnline) stopLive(L.nosignal, L.offline);
+        else if (watching && mode === "mjpeg" && live.hls && live.hls.available) { watching = false; stopMedia(); startLive(); }
+        else if (watching && mode === "hls" && live.hls && !live.hls.available) { watching = false; stopMedia(); startLive(); }
+        else if (watching && mode === "mjpeg" && Date.now() - startedAt > 30000 && live.last_frame_age_s != null
+                 && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { watching = false; stopMedia(); startLive(); }
+        if (!watching && !document.hidden) {
+          if (!live.enabled) showMsg(L.nosignal, L.off);
+          else if (!stationOnline) showMsg(L.nosignal, L.offline);
+          else startLive();
+        }
+        note(); showStats();
+      } catch (e) { /* försök igen */ }
+    }
+
+    // ---------- rutorna ----------
+    let looks = [], lastLook = 0, clockOffset = 0, showBoxes = true;
+    try { showBoxes = localStorage.getItem("lennart-rutor") !== "av"; } catch (e) {}
+    const boxbtn = $("boxbtn");
+    boxbtn.setAttribute("aria-pressed", String(showBoxes));
+    boxbtn.addEventListener("click", () => {
+      showBoxes = !showBoxes;
+      boxbtn.setAttribute("aria-pressed", String(showBoxes));
+      try { localStorage.setItem("lennart-rutor", showBoxes ? "på" : "av"); } catch (e) {}
+    });
+    async function pollLooks() {
+      if (!watching || !showBoxes || document.hidden) return;
+      try {
+        const r = await getJSON(`/api/live/sightings?since=${lastLook}`);
+        clockOffset = r.now - Date.now() / 1000;
+        for (const lk of r.looks) { looks.push(lk); lastLook = Math.max(lastLook, lk.t); }
+        looks = looks.filter(lk => lk.t > r.now - 30);
+      } catch (e) { /* nästa gång */ }
+    }
+    setInterval(pollLooks, 1000);
+    function shownTime() {
+      // Stationens klocka för bilden som visas just nu. Videon ligger några sekunder efter.
+      if (mode === "hls") {
+        if (player && player.playingDate) return player.playingDate.getTime() / 1000;
+        const start = video.getStartDate ? video.getStartDate().getTime() : NaN;
+        if (!isNaN(start) && start > 0) return start / 1000 + video.currentTime;
+        return Date.now() / 1000 + clockOffset - 6;
+      }
+      return Date.now() / 1000 + clockOffset - 0.7;
+    }
+    const words = { squirrel: L.squirrel, unknown: L.unknown, person: L.person, lang };
+    let lastDraw = 0;
+    function drawBoxes(ts) {
+      requestAnimationFrame(drawBoxes);
+      if (ts - lastDraw < 100) return;
+      lastDraw = ts;
+      const { ctx, cw, ch } = Detbox.prepare($("boxes"));
+      const t = watching && mode && msg.hidden ? shownTime() : Date.now() / 1000 + clockOffset;
+      $("osdclock").textContent = clockS(t);
+      if (!watching || !showBoxes || !mode || !msg.hidden) return;
+      let look = null;
+      for (const lk of looks) if (lk.t <= t + 0.2 && t - lk.t < 1.6 && (!look || lk.t > look.t)) look = lk;
+      if (!look) return;
+      const el = mode === "hls" ? video : img;
+      const contain = document.fullscreenElement === monitor;
+      const rect = Detbox.fit(cw, ch, el.videoWidth || el.naturalWidth, el.videoHeight || el.naturalHeight, contain);
+      if (rect) Detbox.draw(ctx, rect, look.items, words);
+    }
+    requestAnimationFrame(drawBoxes);
+
+    // ---------- helskärm ----------
+    $("fsbtn").addEventListener("click", () => {
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      if (monitor.requestFullscreen) monitor.requestFullscreen().catch(() => {});
+      else if (video.webkitEnterFullscreen && !video.hidden) video.webkitEnterFullscreen();
+    });
+    if (!monitor.requestFullscreen && !video.webkitEnterFullscreen) $("fsbtn").hidden = true;
+
+    // ---------- första besöket ----------
+    try { if (!localStorage.getItem("lennart-intro")) $("intro").hidden = false; } catch (e) { $("intro").hidden = false; }
+    $("introclose").addEventListener("click", () => {
+      $("intro").hidden = true;
+      try { localStorage.setItem("lennart-intro", "sett"); } catch (e) {}
+    });
+
+    // ---------- stämpeln, briefingen och dagens läge ----------
+    let today = null, stampKey = null;
+    const SHOW_S = { granted: 20, denied: 15 };   // som skärmen på stationen
+    function tick() {
+      if (!today) return;
+      const now = Date.now() / 1000 + clockOffset;
+      // Med video väntar stämpeln tills händelsen syns i bilden.
+      const seen = watching && mode === "hls" && msg.hidden ? shownTime() + 0.5 : now;
+      const e = today.last;
+      let key, cls, big, sub;
+      if (e && e.t <= seen && seen - e.t < SHOW_S[e.kind]) {
+        key = `${e.kind}:${e.id}`; cls = e.kind;
+        big = `<span>ACCESS</span><span>${e.kind === "granted" ? "GRANTED" : "DENIED"}</span>`;
+        sub = `${clock(e.t)} · ${eventText(e)}`;
+      } else {
+        key = "waiting"; cls = "waiting";
+        big = `<span>${esc(L.waiting1)}</span><span>${esc(L.waiting2)}</span>`;
+        sub = e ? `${L.latest} ${clock(e.t)} · ${eventText(e)}` : L.none_yet;
+      }
+      const stamp = $("stamp");
+      if (key !== stampKey) {
+        const glitch = stampKey !== null;
+        stampKey = key;
+        stamp.className = `stamp ${cls}`;
+        $("stampbig").innerHTML = big;
+        if (glitch) { stamp.classList.remove("glitch"); void stamp.offsetWidth; stamp.classList.add("glitch"); }
+      }
+      if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;
+    }
+    setInterval(tick, 500);
+    async function refreshToday() {
+      try {
+        today = await getJSON("/api/today");
+        $("briefing").textContent = today.briefing[lang];
+        $("s-nuts").innerHTML = `${num(today.nuts)}<small> / ${num(today.max)}</small>`;
+        $("s-denied").textContent = num(today.denied);
+        $("s-threat").textContent = L["threat_" + today.threat];
+        $("s-threatbox").classList.toggle("calm", today.threat === "lag");
+        const list = $("todaylog");
+        list.innerHTML = today.recent.length ? today.recent.map(e => rowHtml(e, true)).join("")
+          : `<li><p class="empty">${esc(L.empty_today)}</p></li>`;
+        tick();
+      } catch (e) { /* nästa gång */ }
+    }
+    refreshToday();
+    setInterval(() => { if (!document.hidden) refreshToday(); }, 5000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && watching) stopLive(L.nosignal, L.paused);
+      else if (!document.hidden) { refreshLive(); refreshToday(); }
+    });
+    refreshLive();
+    setInterval(refreshLive, 10000);
+    setupTest();
+  }
+
+  async function setupTest() {
+    if (!(await isAdmin())) return;
+    $("test").hidden = false;
+    const buttons = document.querySelectorAll("#test button");
+    buttons.forEach(b => b.addEventListener("click", async () => {
+      const name = b.querySelector("b").textContent;
+      buttons.forEach(x => x.disabled = true);
+      $("testresult").textContent = fmt(L.test_sending, { name });
+      try {
+        const r = await fetch("/api/admin/servo", { method: "POST", headers: { "Content-Type": "application/json" }, body: b.dataset.cmd });
+        const reply = await r.json();
+        $("testresult").textContent = !r.ok ? fmt(L.test_failed, { why: reply.fel || r.status })
+          : reply.varning ? fmt(L.test_warn, { why: reply.varning }) : fmt(L.test_sent, { name });
+        if (r.status === 401) $("test").hidden = true;
+      } catch (e) { $("testresult").textContent = L.test_noserver; }
+      setTimeout(() => buttons.forEach(x => x.disabled = false), parseInt(b.dataset.wait || "3500", 10));
+    }));
+  }
+
+  // =====================================================================
+  // Loggen
+  // =====================================================================
+  function logPage() {
+    let kind = "", oldest = null, loading = false;
+    const list = $("loglist"), more = $("logmore");
+    const groups = new Map();    // dag -> <ul>
+    function dayTitle(t) {
+      const k = dayKey(t), now = Date.now() / 1000;
+      if (k === dayKey(now)) return L.today;
+      if (k === dayKey(now - 86400)) return L.yesterday;
+      return cap(fDate.format(new Date(t * 1000)));
+    }
+    async function load(reset) {
+      if (loading) return;
+      loading = true;
+      if (reset) { list.innerHTML = `<p class="empty">${esc(L.loading)}</p>`; groups.clear(); oldest = null; }
+      try {
+        const r = await getJSON(`/api/events?limit=40${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
+        if (reset) list.innerHTML = "";
+        if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(L.empty)}</p>`;
+        for (const e of r.events) {
+          const k = dayKey(e.t);
+          let ul = groups.get(k);
+          if (!ul) {
+            const sec = document.createElement("section");
+            sec.className = "daygroup";
+            sec.innerHTML = `<h2 class="label">${esc(dayTitle(e.t))}</h2><ul class="rows"></ul>`;
+            list.append(sec);
+            ul = sec.querySelector("ul"); groups.set(k, ul);
+          }
+          ul.insertAdjacentHTML("beforeend", rowHtml(e, true));
+          oldest = e.t;
+        }
+        more.hidden = !r.more;
+      } catch (e) {
+        if (reset) list.innerHTML = `<p class="empty">${esc(L.test_noserver)}</p>`;
+      }
+      loading = false;
+    }
+    document.querySelectorAll(".filters button").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".filters button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      kind = b.dataset.kind; load(true);
+    }));
+    more.addEventListener("click", () => load(false));
+    load(true);
+    headerOnly();
+  }
+
+  // =====================================================================
+  // Rapporten
+  // =====================================================================
+  function casePage() {
+    const btn = $("share"), box = document.querySelector(".case");
+    btn.addEventListener("click", async () => {
+      const data = { title: btn.dataset.title, text: btn.dataset.text, url: location.href };
+      if (navigator.share) {
+        try { await navigator.share(data); } catch (e) { /* avbrutet */ }
+        return;
+      }
+      try { await navigator.clipboard.writeText(location.href); $("sharemsg").textContent = L.copied; }
+      catch (e) { prompt("", location.href); }
+    });
+    isAdmin().then(ok => {
+      if (!ok || !box.dataset.id) return;
+      const del = $("delete");
+      del.hidden = false;
+      del.addEventListener("click", async () => {
+        if (!confirm(L.confirm_delete)) return;
+        const r = await fetch(`/api/admin/events/${box.dataset.id}/delete`, { method: "POST" });
+        if (r.ok) { $("sharemsg").textContent = L.deleted; setTimeout(() => location.href = L.routes.log, 800); }
+      });
+    });
+    headerOnly();
+  }
+
+  // =====================================================================
+  // Efterlysta
+  // =====================================================================
+  async function wantedPage() {
+    headerOnly();
+    try {
+      const [w, today] = await Promise.all([getJSON("/api/wanted"), getJSON("/api/today")]);
+      $("vip-visits").textContent = num(today.totals.visits);
+      $("vip-nuts").textContent = num(today.totals.nuts);
+      $("vip-first").textContent = today.totals.since ? fDateY.format(new Date(today.totals.since * 1000)) : "–";
+      $("posters").innerHTML = !w.wanted.length ? `<p class="empty">${esc(L.wanted_empty)}</p>`
+        : w.wanted.map(p => `<a class="poster" href="${esc(caseUrl(p.id))}">
+            <span class="head">${esc(L.poster)}</span>
+            <span class="pic">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : "?"}</span>
+            <h2>${esc(p.species[lang])}</h2>
+            <dl>
+              <dt>${esc(L.attempts)}</dt><dd>${num(p.count)}</dd>
+              <dt>${esc(L.first_seen)}</dt><dd>${esc(fDateY.format(new Date(p.first * 1000)))}</dd>
+              <dt>${esc(L.last_seen)}</dt><dd>${esc(fDateY.format(new Date(p.last * 1000)))}, ${esc(clock(p.last))}</dd>
+              <dt>${esc(L.threat_word || "")}</dt><dd>${esc(L["threat_" + p.threat])}</dd>
+            </dl></a>`).join("");
+    } catch (e) {
+      $("posters").innerHTML = `<p class="empty">${esc(L.test_noserver)}</p>`;
+    }
+  }
+
+  // =====================================================================
+  // Dossiern
+  // =====================================================================
+  async function dossierPage() {
+    const yesNo = v => v === true ? L.works : v === false ? L.broken : "–";
+    const ago = s => s == null ? L.never : s < 60 ? fmt(L.ago_s, { n: s }) : s < 3600 ? fmt(L.ago_m, { n: Math.round(s / 60) }) : fmt(L.ago_h, { n: Math.round(s / 3600) });
+    const duration = s => {
+      if (s == null) return "–";
+      const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+      return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
+    };
+    const THR = lang === "sv"
+      ? ["för låg spänning nu", "strypt nu", "nära temperaturgränsen nu", "spänningen har varit för låg", "har strypts sedan start", "har nått temperaturgränsen sedan start", "kod"]
+      : ["undervoltage now", "throttled now", "near the temperature limit now", "undervoltage has occurred", "throttled since boot", "hit the temperature limit since boot", "code"];
+    function throttle(hex) {
+      if (hex == null) return "–";
+      const v = parseInt(hex, 16);
+      if (Number.isNaN(v)) return "–";
+      if (v === 0) return L.no;
+      const p = [];
+      if (v & 0x1) p.push(THR[0]);
+      if (v & 0x4) p.push(THR[1]); else if (v & 0x8) p.push(THR[2]);
+      if (!(v & 0xF)) {
+        if (v & 0x10000) p.push(THR[3]);
+        if (v & 0x40000) p.push(THR[4]); else if (v & 0x80000) p.push(THR[5]);
+      }
+      return p.length ? p.join(", ") : `${THR[6]} ${hex}`;
+    }
+    async function status() {
+      try {
+        const s = await getJSON("/api/status"), rep = s.report || {};
+        $("statusline").className = "statusline " + (s.online ? "online" : "offline");
+        $("state").textContent = s.online ? L.online : s.report ? L.offline_state : L.no_contact;
+        $("seen").textContent = ago(s.seen_ago_s);
+        $("camera").textContent = yesNo(rep.camera_ok);
+        $("display").textContent = yesNo(rep.display_ok);
+        $("fps").textContent = rep.fps != null ? rep.fps.toFixed(1) : "–";
+        $("temp").textContent = rep.cpu_temp_c != null ? `${rep.cpu_temp_c.toFixed(1)} °C` : "–";
+        $("net").textContent = rep.network || "–";
+        $("uptime").textContent = duration(rep.uptime_s);
+        $("version").textContent = rep.version || "–";
+        $("throttle").textContent = throttle(rep.throttled);
+        $("msg").textContent = rep.message || "";
+        $("msg").hidden = $("msg-label").hidden = !rep.message;
+      } catch (e) { $("state").textContent = L.test_noserver; }
+    }
+    status(); setInterval(status, 15000);
+    headerOnly();
+    try {
+      const today = await getJSON("/api/today");
+      $("d-visits").textContent = num(today.totals.visits);
+      $("d-nuts").textContent = num(today.totals.nuts);
+      $("d-since").textContent = today.totals.since ? fDateY.format(new Date(today.totals.since * 1000)) : "–";
+    } catch (e) { /* lämna strecken */ }
+  }
+
+  ({ live: livePage, log: logPage, case: casePage, wanted: wantedPage, dossier: dossierPage, missing: headerOnly }[page] || headerOnly)();
+})();

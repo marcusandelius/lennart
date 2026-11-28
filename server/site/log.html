@@ -1,0 +1,13 @@
+<div class="wrap">
+  <div class="pagehead">
+    <h1>{{t:log_title}}</h1>
+    <p>{{t:log_lead}}</p>
+  </div>
+  <div class="filters" role="group" aria-label="{{t:filter_label}}">
+    <button type="button" data-kind="" aria-pressed="true">{{t:filter_all}}</button>
+    <button type="button" data-kind="granted" aria-pressed="false">{{t:filter_granted}}</button>
+    <button type="button" data-kind="denied" aria-pressed="false">{{t:filter_denied}}</button>
+  </div>
+  <div id="loglist" aria-live="polite"></div>
+  <div class="more"><button type="button" class="btn" id="logmore" hidden>{{t:log_more}}</button></div>
+</div>

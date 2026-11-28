@@ -1,9 +1,16 @@
 """Webbdelen för Lennarts matstation.
 
 Adresser:
-  GET  /                 Statussidan med en valruta: Status eller Demo.
-  GET  /status           Statussidan utan valruta, med livebild och status från Pi:n.
+  GET  /  /logg  /logg/<id>  /efterlysta  /dossier
+                         Den publika webbplatsen på svenska (se webbplats.py). Engelska under /en.
+  GET  /status           Flyttad till /dossier#station (den tekniska statusen).
   GET  /demo             Demo av besöksliggaren med AI-genererade bilder.
+  GET  /api/events       Loggen som JSON (?kind=granted|denied, ?before=tid, ?limit=).
+  GET  /api/today        Dagens läge: senaste händelsen, nötter, nekade, hotnivå, briefing.
+  GET  /api/wanted       Nekade djur, grupperade per art.
+  GET  /media/e/<id>.jpg Bilden till en händelse (och -card.jpg, delningskortet).
+  POST /api/device/event Stationen skickar en händelse med bild (kräver enhetsnyckel).
+  POST /api/admin/events/<id>/delete  Ta bort en händelse och dess bilder (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
   GET  /api/live/info    Om livebilden är på, antal tittare med mera.
@@ -46,8 +53,10 @@ from urllib.parse import parse_qs, urlparse
 import re
 
 import admin
+import webbplats
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
+from events import EventStore
 from sightings import SightingStore
 from clipdetect import MODELS as CLIP_MODELS, ClipDetector
 from stats import ViewerStats
@@ -96,7 +105,7 @@ LONG_FIELDS = ("message", "servo_info", "guard_info", "recording_info", "display
 PRIVATE_FIELDS = ("wifi", "runner", "runner_info")
 
 HERE = Path(__file__).parent
-PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("index", "demo", "admin", "login", "clips")}
+PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("demo", "admin", "login", "clips")}
 
 # Statiska filer läses in en gång vid start. Bara filer som finns här kan hämtas,
 # så en adress som /static/../app.py ger 404 i stället för att läsa utanför mappen.
@@ -126,6 +135,12 @@ stats = ViewerStats(DATA_DIR)
 hls = HlsRelay()
 sightings = SightingStore()
 clipdetect = ClipDetector(DATA_DIR, clips.path)
+events = EventStore(DATA_DIR)
+_today_cache: dict = {"at": 0.0, "data": None}
+MAX_EVENT = 2_200_000         # händelse med bild och delningskort, base64
+MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card)?\.jpg$")
+EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
+HOST_OK = re.compile(r"^[a-z0-9.-]+(:[0-9]+)?$")
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
 CLIP_DETECT = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/detect$")
@@ -209,6 +224,43 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, html.encode(), "text/html; charset=utf-8", "no-cache",
                    [("X-Frame-Options", "DENY"), ("Referrer-Policy", "same-origin")])
 
+    # ---------- den publika webbplatsen (webbplats.py) ----------
+
+    def _host(self) -> str:
+        host = self.headers.get("Host", "").lower()
+        return host if HOST_OK.match(host) else "lennart.cam"
+
+    def _page(self, page: str, lang: str, status: int = 200, **kw) -> None:
+        body = webbplats.render(page, lang, host=self._host(), server_version=SERVER_VERSION, **kw)
+        self._send(status, body.encode(), "text/html; charset=utf-8", "no-cache",
+                   [("X-Frame-Options", "DENY"), ("Referrer-Policy", "same-origin"), ("Content-Language", lang)])
+
+    def _site(self, page: str, lang: str) -> None:
+        S = webbplats.STRINGS[lang]
+        routes = {k: v[lang] for k, v in webbplats.ROUTES.items()}
+        alt = webbplats.ROUTES[page][webbplats.other(lang)]
+        title = {"live": S["live_title"], "log": f"{S['log_title']} · Lennart.cam",
+                 "wanted": f"{S['wanted_title']} · Lennart.cam", "dossier": f"{S['dossier_title']} · Lennart.cam"}[page]
+        desc = {"live": S["live_desc"], "log": S["log_desc"], "wanted": S["wanted_desc"], "dossier": S["dossier_desc"]}[page]
+        values = dict(routes)
+        if page == "dossier":
+            values["hw"] = webbplats.hw_list(lang)
+            values["trailer"] = webbplats.trailer_section(lang)
+        self._page(page, lang, title=title, description=desc, alt_path=alt, canonical=routes[page], body_values=values)
+
+    def _case(self, eid: str, lang: str) -> None:
+        other = webbplats.other(lang)
+        e = events.get(eid)
+        if e is None:
+            S = webbplats.STRINGS[lang]
+            self._page("missing", lang, 404, title=f"{S['missing_title']} · Lennart.cam", description=S["missing_text"],
+                       alt_path=webbplats.CASE_PREFIX[other] + eid, canonical=webbplats.CASE_PREFIX[lang] + eid,
+                       body_values={"log": webbplats.ROUTES["log"][lang]})
+            return
+        title, desc, values = webbplats.case_values(e, lang)
+        self._page("case", lang, title=title, description=desc, alt_path=webbplats.CASE_PREFIX[other] + eid,
+                   canonical=webbplats.CASE_PREFIX[lang] + eid, body_values=values, og_image=e["card"] or e["img"] or "")
+
     def _redirect(self, location: str, cookie: str | None = None) -> None:
         headers = [("Location", location)]
         if cookie:
@@ -271,8 +323,44 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0]
-        if path in ("/", "/status"):
-            self._html("index")
+        if path in webbplats.PATHS:
+            self._site(*webbplats.PATHS[path])
+        elif webbplats.CASE_PATH.match(path):
+            m = webbplats.CASE_PATH.match(path)
+            self._case(m.group(2), m.group(1) or "sv")
+        elif path == "/status":
+            self._send(301, b"", "text/plain; charset=utf-8", "public, max-age=3600", [("Location", "/dossier#station")])
+        elif path == "/api/events":
+            query = parse_qs(urlparse(self.path).query)
+            try:
+                before = float(query["before"][0]) if "before" in query else None
+                limit = max(1, min(100, int(query.get("limit", ["40"])[0])))
+            except ValueError:
+                self._json(400, {"fel": "Ogiltig fråga"})
+                return
+            kind = query.get("kind", [""])[0]
+            found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None)
+            self._send(200, json.dumps({"events": found[:limit], "more": len(found) > limit}, ensure_ascii=False).encode(),
+                       "application/json; charset=utf-8", "public, max-age=10")
+        elif path == "/api/today":
+            now = time.time()
+            if _today_cache["data"] is None or now - _today_cache["at"] > 2:
+                _today_cache["data"] = json.dumps(events.today(settings.values.get("guard_max_per_day", 20)),
+                                                  ensure_ascii=False).encode()
+                _today_cache["at"] = now
+            self._send(200, _today_cache["data"], "application/json; charset=utf-8", "public, max-age=3")
+        elif path == "/api/wanted":
+            self._send(200, json.dumps({"wanted": events.wanted()}, ensure_ascii=False).encode(),
+                       "application/json; charset=utf-8", "public, max-age=30")
+        elif MEDIA.match(path):
+            m = MEDIA.match(path)
+            data = events.image(m.group(1), bool(m.group(2)))
+            if data is None:
+                self._json(404, {"fel": "Bilden finns inte"})
+            else:
+                # En händelses bild ändras aldrig. Tas den bort försvinner den ur loggen direkt,
+                # men kan ligga kvar en stund i webbläsarnas cache.
+                self._send(200, data, "image/jpeg", "public, max-age=86400")
         elif path == "/demo":
             self._html("demo")
         elif path in STATIC_FILES:
@@ -526,6 +614,30 @@ class Handler(BaseHTTPRequestHandler):
                     _wifi.clear()
                     _wifi.update(clean_wifi(raw), received_at=time.time())
                 self._json(200, {"ok": True})
+        elif path == "/api/device/event":
+            if not self._device_ok():
+                return
+            raw = self._read_json(MAX_EVENT)
+            if raw is None:
+                return
+            ok, why = events.add(raw)
+            if not ok:
+                self._json(400, {"fel": why})
+                return
+            _today_cache["data"] = None
+            self._json(200, {"ok": True})
+        elif EVENT_DELETE.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            if not events.delete(EVENT_DELETE.match(path).group(1)):
+                self._json(404, {"fel": "Händelsen finns inte"})
+                return
+            _today_cache["data"] = None
+            self._json(200, {"ok": True})
         elif path == "/api/device/sightings":
             if not self._device_ok():
                 return
@@ -645,7 +757,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(403, {"fel": "Fel ursprung"})
                 return
             admin.end_session(admin.token_from_cookie(self.headers.get("Cookie")))
-            self._redirect("/status", admin.cookie_header("", max_age=0))
+            self._redirect("/", admin.cookie_header("", max_age=0))
         elif path == "/api/admin/settings":
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})

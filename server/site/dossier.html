@@ -1,0 +1,82 @@
+<div class="wrap">
+  <div class="pagehead">
+    <h1>{{t:dossier_title}}</h1>
+    <p>{{t:dossier_lead}}</p>
+  </div>
+  <div class="dossier">
+    <section class="panel wide" aria-labelledby="dSubject">
+      <h2 id="dSubject">{{t:d_subject}}: LENNART</h2>
+      <div class="subject">
+        <img src="/static/logo.webp" alt="Lennart.cam" width="720" height="490">
+        <dl class="kv">
+          <dt>{{t:d_species}}</dt><dd>{{t:d_species_v}}</dd>
+          <dt>{{t:d_status}}</dt><dd>{{t:d_status_v}}</dd>
+          <dt>{{t:d_visits}}</dt><dd id="d-visits">–</dd>
+          <dt>{{t:d_nuts}}</dt><dd id="d-nuts">–</dd>
+          <dt>{{t:d_since}}</dt><dd id="d-since">–</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="dHow">
+      <h2 id="dHow">{{t:d_how}}</h2>
+      <ol class="steps">
+        <li><b>{{t:d_how1_t}}</b>{{t:d_how1}}</li>
+        <li><b>{{t:d_how2_t}}</b>{{t:d_how2}}</li>
+        <li><b>{{t:d_how3_t}}</b>{{t:d_how3}}</li>
+        <li><b>{{t:d_how4_t}}</b>{{t:d_how4}}</li>
+      </ol>
+    </section>
+
+    {{r:trailer}}
+
+    <section class="panel" aria-labelledby="dHw">
+      <h2 id="dHw">{{t:d_hw}}</h2>
+      <ul class="ticks">{{r:hw}}</ul>
+    </section>
+
+    <section class="panel" aria-labelledby="dSw">
+      <h2 id="dSw">{{t:d_sw}}</h2>
+      <p>{{t:d_sw_text}}</p>
+    </section>
+
+    <section class="panel wide" aria-labelledby="dAi">
+      <h2 id="dAi">{{t:d_ai}}</h2>
+      <p>{{t:d_ai_text}}</p>
+      <div class="linkrow">
+        <a class="btn" href="{{v:repo}}">{{t:d_repo}}</a>
+        <a class="btn" href="{{v:repo}}/blob/main/TOKENS.md">{{t:d_tokens}}</a>
+        <a class="btn" href="{{v:repo}}/blob/main/KALLOR.md">{{t:d_sources}}</a>
+      </div>
+    </section>
+
+    <section class="panel" id="station" aria-labelledby="dStatus">
+      <h2 id="dStatus">{{t:d_status_h}}</h2>
+      <div class="statusline" id="statusline"><span class="dot"></span><span id="state">…</span></div>
+      <dl class="kv">
+        <dt>{{t:s_seen}}</dt><dd id="seen">–</dd>
+        <dt>{{t:s_camera}}</dt><dd id="camera">–</dd>
+        <dt>{{t:s_display}}</dt><dd id="display">–</dd>
+        <dt>{{t:s_fps}}</dt><dd id="fps">–</dd>
+        <dt>{{t:s_temp}}</dt><dd id="temp">–</dd>
+        <dt>{{t:s_net}}</dt><dd id="net">–</dd>
+        <dt>{{t:s_uptime}}</dt><dd id="uptime">–</dd>
+        <dt>{{t:s_throttle}}</dt><dd id="throttle">–</dd>
+        <dt>{{t:s_version}}</dt><dd id="version">–</dd>
+        <dt id="msg-label" hidden>{{t:s_message}}</dt><dd id="msg" hidden></dd>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="dPrivacy">
+      <h2 id="dPrivacy">{{t:d_privacy}}</h2>
+      <p>{{t:d_privacy_text}}</p>
+      <div class="linkrow"><a class="btn" href="{{v:repo}}/issues">GitHub</a></div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="dDemo">
+      <h2 id="dDemo">{{t:d_demo}}</h2>
+      <p>{{t:d_demo_text}}</p>
+      <div class="linkrow"><a class="btn" href="/demo">{{t:d_demo_link}}</a></div>
+    </section>
+  </div>
+</div>

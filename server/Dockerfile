@@ -4,7 +4,7 @@ FROM python:3.12-slim
 # curl behövs för Coolifys hälsokontroll, som anropar /healthz med curl eller wget.
 # ffmpeg plockar ut bilder ur klippen när igenkänningen testas på servern (clipdetect.py).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl ffmpeg \
+ && apt-get install -y --no-install-recommends curl ffmpeg tzdata \
  && rm -rf /var/lib/apt/lists/*
 
 # Igenkänningen på servern: samma modell och kod som på stationen (detect.py), körd med onnxruntime.
@@ -14,7 +14,8 @@ RUN pip install --no-cache-dir numpy==2.5.5 pillow==13.0.0 onnxruntime==1.32.0
 RUN useradd --create-home --uid 10001 lennart \
  && mkdir /data && chown lennart /data
 WORKDIR /app
-COPY app.py admin.py live.py clips.py stats.py hls.py sightings.py detect.py clipdetect.py index.html demo.html admin.html login.html clips.html ./
+COPY app.py admin.py live.py clips.py stats.py hls.py sightings.py detect.py clipdetect.py events.py species.py webbplats.py demo.html admin.html login.html clips.html ./
+COPY site ./site
 COPY static ./static
 USER lennart
 

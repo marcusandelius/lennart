@@ -1,0 +1,426 @@
+"""Den publika webbplatsen lennart.cam på svenska och engelska.
+
+Svenska är huvudspråket (bidraget i tävlingen är på svenska). Den engelska versionen ligger
+under /en och har samma innehåll.
+
+  Svenska          Engelska          Sida
+  /                /en               Live: kameran, senaste beslutet, dagens läge
+  /logg            /en/log           Loggen: alla besök, insläppta och nekade
+  /logg/<id>       /en/log/<id>      Incident- eller besöksrapport för ett besök
+  /efterlysta      /en/wanted        Återkommande obehöriga
+  /dossier         /en/dossier       Om Lennart, stationen, bygget och integriteten
+
+Sidorna byggs av mallar i server/site/. En mall är vanlig HTML med tre sorters platshållare:
+
+  {{t:nyckel}}   text ur STRINGS för sidans språk (HTML-säkrad)
+  {{v:nyckel}}   ett värde från servern (HTML-säkrad)
+  {{r:nyckel}}   färdig HTML (bara sådant som servern själv har byggt)
+
+Texter som skripten behöver skickas med som JSON i sidan (bara nycklar som börjar med "js_").
+"""
+
+import html
+import json
+import re
+from pathlib import Path
+
+HERE = Path(__file__).parent / "site"
+LANGS = ("sv", "en")
+REPO_URL = "https://github.com/marcusandelius/lennart"
+# Länken till trailern. Tom = avsnittet visas inte. Fylls i när trailern är publicerad.
+TRAILER_URL = ""
+
+ROUTES = {
+    "live": {"sv": "/", "en": "/en"},
+    "log": {"sv": "/logg", "en": "/en/log"},
+    "wanted": {"sv": "/efterlysta", "en": "/en/wanted"},
+    "dossier": {"sv": "/dossier", "en": "/en/dossier"},
+}
+CASE_PREFIX = {"sv": "/logg/", "en": "/en/log/"}
+PATHS = {path: (page, lang) for page, by_lang in ROUTES.items() for lang, path in by_lang.items()}
+PATHS["/en/"] = ("live", "en")
+CASE_PATH = re.compile(r"^/(?:(en)/log|logg)/([0-9a-f]{8,32})$")
+
+STRINGS = {
+    "sv": {
+        "org": "LENNART SECURITY SYSTEMS",
+        "skip": "Hoppa till innehållet",
+        "tab_live": "Live", "tab_log": "Logg", "tab_wanted": "Efterlysta", "tab_dossier": "Dossier",
+        "nav_label": "Huvudmeny",
+        "lang_label": "In English", "lang_short": "EN",
+        "live_badge": "LIVE",
+        "footer_contest": "Bidrag till SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.”",
+        "footer_source": "Källkoden på GitHub",
+        "footer_server": "Version på servern",
+        # Live
+        "live_title": "Lennart.cam – live från matstationen",
+        "live_desc": "Ekorren Lennart har en egen säkerhetsstation. Kameran känner igen honom och släpper ut en hasselnöt. Alla andra nekas.",
+        "cam_label": "CAM 01 · UTEPLATSEN",
+        "monitor_label": "Livebild från kameran vid matstationen",
+        "fullscreen": "Visa livebilden i helskärm",
+        "boxes": "AI-rutor", "on": "PÅ", "off": "AV",
+        "boxes_help": "Rutorna visar vad igenkänningen ser. Människor visas aldrig som rutor.",
+        "intro_title": "Vad är det här?",
+        "intro_text": "Ekorren Lennart har en egen säkerhetsstation på en uteplats. En kamera och en AI-modell känner igen honom, öppnar luckan och släpper ut en hasselnöt. Alla andra får ACCESS DENIED. Allt du ser är på riktigt.",
+        "intro_more": "Läs dossiern",
+        "intro_close": "Uppfattat",
+        "briefing": "BRIEFING",
+        "stat_nuts": "NÖTTER I DAG", "stat_denied": "NEKADE I DAG", "stat_threat": "HOTNIVÅ",
+        "log_today": "INCIDENTLOGG · I DAG", "log_all": "Hela loggen",
+        "viewers_title": "TITTARE",
+        "st_now": "tittar nu", "st_total": "tittningar totalt", "st_peak": "flest samtidigt",
+        "test_title": "Testa stationen",
+        "test_note": "Syns bara för dig som är inloggad. Kommandot skickas till Pi:n och utförs inom några sekunder.",
+        "test_dispense": "Plockskivan", "test_dispense_d": "Testar utmatningen, samma rörelse som i adminvyn",
+        "test_sweep": "Lilla servot", "test_sweep_d": "MG90S sveper fram och tillbaka i 3 sekunder",
+        "test_granted_d": "Visas på skärmen i 4 sekunder", "test_denied_d": "Visas på skärmen i 4 sekunder",
+        # Loggen
+        "log_title": "Loggen",
+        "log_lead": "Varje besök vid stationen, insläppta och nekade, med bilden som beslutet togs på.",
+        "log_desc": "Loggen från Lennarts matstation: varje besök, insläppt eller nekat, med bild.",
+        "filter_label": "Visa",
+        "filter_all": "Alla", "filter_granted": "Insläppta", "filter_denied": "Nekade",
+        "log_more": "Visa äldre",
+        # Rapporten
+        "report_denied": "INCIDENTRAPPORT", "report_granted": "BESÖKSRAPPORT",
+        "confidential": "KONFIDENTIELLT*", "confidential_note": "*Inte konfidentiellt alls. Dela gärna.",
+        "f_date": "Datum", "f_time": "Tid", "f_who": "Individ", "f_conf": "Säkerhet", "f_action": "Åtgärd",
+        "f_threat": "Hotnivå", "f_history": "Historik",
+        "action_denied": "Tillträde nekat, luckan stängd",
+        "action_nut": "Luckan öppnad, 1 hasselnöt utdelad",
+        "action_nonut": "Insläppt, ingen nöt",
+        "img_blocked": "BILDEN SPÄRRAD",
+        "img_blocked_note": "En människa syntes i bilden. Sådana bilder publiceras aldrig.",
+        "img_none": "INGEN BILD",
+        "case_no": "Ärende nr {no}", "visit_no": "Besök nr {no}",
+        "who_unknown": "{name}, oidentifierad",
+        "history_denied": "{ord} försöket hittills", "history_granted": "Lennarts {ord} besök",
+        "threat_none": "Ingen (behörig)",
+        "photo_alt": "Bilden som beslutet togs på: {who} kl. {time}",
+        "share": "Dela rapporten", "save_image": "Spara bilden", "back_log": "Till loggen",
+        "admin_delete": "Ta bort händelsen",
+        "missing_title": "Ärendet finns inte",
+        "missing_text": "Det kan ha tagits bort, eller så är länken fel.",
+        # Efterlysta
+        "wanted_title": "Efterlysta",
+        "wanted_lead": "Återkommande obehöriga vid matstationen, sorterade efter antal försök.",
+        "wanted_desc": "Efterlysta vid Lennarts matstation: de som försökt ta sig in utan behörighet.",
+        "vip_head": "BEHÖRIG", "vip_text": "Det enda namnet på gästlistan.",
+        "vip_visits": "Besök", "vip_nuts": "Nötter", "vip_first": "Först registrerad",
+        # Dossier
+        "dossier_title": "Dossier",
+        "dossier_desc": "Om ekorren Lennart, säkerhetsstationen, hur den är byggd och hur vi hanterar bilder.",
+        "dossier_lead": "Allt om huvudpersonen, stationen och hur den byggdes.",
+        "d_subject": "Huvudperson",
+        "d_species": "Art", "d_species_v": "Ekorre (Sciurus vulgaris)",
+        "d_status": "Status", "d_status_v": "Behörig",
+        "d_visits": "Besök hittills", "d_nuts": "Nötter hittills", "d_since": "Först registrerad",
+        "d_how": "Så fungerar stationen",
+        "d_how1_t": "Kameran", "d_how1": "En kamera i det faluröda huset filmar plattformen hela tiden.",
+        "d_how2_t": "Igenkänningen", "d_how2": "En AI-modell körs direkt på en Raspberry Pi 5 i huset och tittar ungefär en gång i sekunden. Ingen molntjänst behövs.",
+        "d_how3_t": "Beslutet", "d_how3": "Ekorre två gånger i rad: ACCESS GRANTED. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras.",
+        "d_how4_t": "Leveransen", "d_how4": "Ett servo öppnar luckan, en plockskiva matar ut en hasselnöt och skärmen visar beslutet.",
+        "d_hw": "Hårdvara",
+        "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ skärm (ST7789, 320 × 240)|PCA9685 servokort|MG90S-servo för luckan|360°-servo för plockskivan|3D-utskrivet falurött hus",
+        "d_sw": "Programvara",
+        "d_sw_text": "Python på både stationen och servern. Igenkänningen är YOLOv8n tränad på Open Images V7 (Ultralytics, AGPL-3.0), körd med ONNX Runtime. Videon strömmas som HLS. Alla bibliotek, modeller och licenser finns i KALLOR.md.",
+        "d_ai": "Byggt med AI",
+        "d_ai_text": "Stationen och webbplatsen har byggts tillsammans med AI (Claude från Anthropic) sedan 16 oktober 2026, för SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.” Hela historiken finns i repot: varje commit, varje beslut och tokenförbrukningen.",
+        "d_repo": "Repot", "d_tokens": "Tokenlogg", "d_sources": "Källor och licenser",
+        "d_trailer": "Trailern", "d_trailer_text": "Se filmen där allt började.", "d_trailer_link": "Se trailern",
+        "d_status_h": "Teknisk status",
+        "s_seen": "Senast hörd av", "s_camera": "Kamera", "s_display": "Skärm", "s_fps": "Bilder per sekund",
+        "s_temp": "Temperatur", "s_net": "Uppkoppling", "s_uptime": "Igång sedan", "s_throttle": "Strypning",
+        "s_version": "Version på stationen", "s_message": "Meddelande",
+        "d_privacy": "Integritet",
+        "d_privacy_text": "Människor suddas ut i livevideon. En bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Tittarsiffrorna använder ingen cookie och sparar ingen IP-adress. Vill du att en bild tas bort? Skapa ett ärende på GitHub.",
+        "d_demo": "Demon",
+        "d_demo_text": "Innan stationen fanns på riktigt fanns en demo av loggen med AI-genererade bilder.",
+        "d_demo_link": "Öppna demon",
+        # Skripten
+        "js_waking": "VÄCKER KAMERAN …",
+        "js_nosignal": "SIGNAL SAKNAS",
+        "js_offline": "Stationen hörs inte av just nu. Bilden startar av sig själv när den är tillbaka.",
+        "js_off": "Livebilden är avstängd just nu.",
+        "js_paused": "Pausad medan fliken inte syns.",
+        "js_error": "Livebilden kunde inte visas just nu. Den försöker igen strax.",
+        "js_note_hls": "Video{level}, några sekunder efter verkligheten.",
+        "js_note_mjpeg": "Enskilda bilder. Full takt när något rör sig.",
+        "js_viewers_one": "1 tittar", "js_viewers": "{n} tittar",
+        "js_waiting1": "VÄNTAR PÅ", "js_waiting2": "BESÖKARE…",
+        "js_latest": "Senast", "js_none_yet": "Inga besök registrerade än.",
+        "js_ev_nut": "Lennart identifierad. 1 hasselnöt utdelad.",
+        "js_ev_nonut": "Lennart identifierad. Ingen nöt den här gången.",
+        "js_ev_denied": "{who} nekad. Ärende nr {no}.",
+        "js_granted": "INSLÄPPT", "js_denied": "NEKAD", "js_case": "ÄRENDE", "js_visit": "BESÖK",
+        "js_nut": "1 NÖT", "js_nonut": "INGEN NÖT",
+        "js_empty_today": "Inga händelser i dag än. Stationen vaktar.",
+        "js_empty": "Inga händelser än. Stationen vaktar.",
+        "js_loading": "Hämtar …",
+        "js_today": "I dag", "js_yesterday": "I går",
+        "js_st_note": "Räknat sedan {since}. En tittning är ett besök där livebilden startade. Ingen cookie och ingen IP-adress sparas.",
+        "js_threat_lag": "LÅG", "js_threat_mattlig": "MÅTTLIG", "js_threat_forhojd": "FÖRHÖJD", "js_threat_hog": "HÖG", "js_threat_kritisk": "KRITISK",
+        "js_squirrel": "EKORRE", "js_unknown": "OKÄND", "js_person": "MÄNNISKA",
+        "js_threat_word": "Hotnivå", "js_poster": "EFTERLYST", "js_attempts": "Försök", "js_last_seen": "Senast sedd", "js_first_seen": "Först sedd",
+        "js_latest_case": "Senaste ärendet",
+        "js_wanted_empty": "Inga efterlysta än. Stationen har inte behövt neka någon.",
+        "js_copied": "Länken är kopierad.",
+        "js_confirm_delete": "Ta bort händelsen och bilden för gott?",
+        "js_deleted": "Borttagen.",
+        "js_works": "fungerar", "js_broken": "fel",
+        "js_online": "Stationen är igång", "js_offline_state": "Stationen hörs inte av", "js_no_contact": "Ingen kontakt än",
+        "js_never": "aldrig", "js_ago_s": "{n} s sedan", "js_ago_m": "{n} min sedan", "js_ago_h": "{n} h sedan",
+        "js_no": "nej", "js_test_sending": "Skickar: {name} …", "js_test_sent": "Skickat: {name}.",
+        "js_test_failed": "Gick inte: {why}", "js_test_warn": "Skickat, men: {why}", "js_test_noserver": "Kunde inte nå servern.",
+    },
+    "en": {
+        "org": "LENNART SECURITY SYSTEMS",
+        "skip": "Skip to content",
+        "tab_live": "Live", "tab_log": "Log", "tab_wanted": "Wanted", "tab_dossier": "Dossier",
+        "nav_label": "Main menu",
+        "lang_label": "På svenska", "lang_short": "SV",
+        "live_badge": "LIVE",
+        "footer_contest": "Entry in the SweClockers/ASUS contest “Gick inte. Nu går det.” (It didn't work. Now it does.)",
+        "footer_source": "Source code on GitHub",
+        "footer_server": "Server version",
+        "live_title": "Lennart.cam – live from the feeding station",
+        "live_desc": "Lennart the squirrel has his own security station. The camera recognises him and releases a hazelnut. Everyone else is denied.",
+        "cam_label": "CAM 01 · PATIO",
+        "monitor_label": "Live picture from the camera at the feeding station",
+        "fullscreen": "Show the live picture full screen",
+        "boxes": "AI boxes", "on": "ON", "off": "OFF",
+        "boxes_help": "The boxes show what the recognition sees. People are never shown as boxes.",
+        "intro_title": "What is this?",
+        "intro_text": "Lennart the squirrel has his own security station on a Swedish patio. A camera and an AI model recognise him, open the hatch and release a hazelnut. Everyone else gets ACCESS DENIED. Everything you see is real.",
+        "intro_more": "Read the dossier",
+        "intro_close": "Got it",
+        "briefing": "BRIEFING",
+        "stat_nuts": "NUTS TODAY", "stat_denied": "DENIED TODAY", "stat_threat": "THREAT LEVEL",
+        "log_today": "INCIDENT LOG · TODAY", "log_all": "Full log",
+        "viewers_title": "VIEWERS",
+        "st_now": "watching now", "st_total": "views in total", "st_peak": "peak at once",
+        "test_title": "Test the station",
+        "test_note": "Only visible to you because you are logged in. The command is sent to the Pi and runs within seconds.",
+        "test_dispense": "Pick disc", "test_dispense_d": "Tests the dispenser, same movement as in the admin view",
+        "test_sweep": "Small servo", "test_sweep_d": "The MG90S sweeps back and forth for 3 seconds",
+        "test_granted_d": "Shown on the screen for 4 seconds", "test_denied_d": "Shown on the screen for 4 seconds",
+        "log_title": "The log",
+        "log_lead": "Every visit to the station, admitted and denied, with the picture the decision was based on.",
+        "log_desc": "The log from Lennart's feeding station: every visit, admitted or denied, with a photo.",
+        "filter_label": "Show",
+        "filter_all": "All", "filter_granted": "Admitted", "filter_denied": "Denied",
+        "log_more": "Show older",
+        "report_denied": "INCIDENT REPORT", "report_granted": "VISIT REPORT",
+        "confidential": "CONFIDENTIAL*", "confidential_note": "*Not confidential at all. Feel free to share.",
+        "f_date": "Date", "f_time": "Time", "f_who": "Individual", "f_conf": "Confidence", "f_action": "Action",
+        "f_threat": "Threat level", "f_history": "History",
+        "action_denied": "Access denied, hatch closed",
+        "action_nut": "Hatch opened, 1 hazelnut dispensed",
+        "action_nonut": "Admitted, no nut",
+        "img_blocked": "IMAGE WITHHELD",
+        "img_blocked_note": "A person was in the picture. Such pictures are never published.",
+        "img_none": "NO IMAGE",
+        "case_no": "Case no. {no}", "visit_no": "Visit no. {no}",
+        "who_unknown": "Unidentified {name_lower}",
+        "history_denied": "{ord} attempt so far", "history_granted": "Lennart's {ord} visit",
+        "threat_none": "None (authorised)",
+        "photo_alt": "The picture the decision was based on: {who} at {time}",
+        "share": "Share the report", "save_image": "Save the image", "back_log": "Back to the log",
+        "admin_delete": "Delete this event",
+        "missing_title": "Case not found",
+        "missing_text": "It may have been removed, or the link is wrong.",
+        "wanted_title": "Wanted",
+        "wanted_lead": "Repeat intruders at the feeding station, sorted by number of attempts.",
+        "wanted_desc": "Wanted at Lennart's feeding station: everyone who tried to get in without clearance.",
+        "vip_head": "AUTHORISED", "vip_text": "The only name on the guest list.",
+        "vip_visits": "Visits", "vip_nuts": "Nuts", "vip_first": "First recorded",
+        "dossier_title": "Dossier",
+        "dossier_desc": "About Lennart the squirrel, the security station, how it was built and how pictures are handled.",
+        "dossier_lead": "Everything about the subject, the station and how it was built.",
+        "d_subject": "Subject",
+        "d_species": "Species", "d_species_v": "Red squirrel (Sciurus vulgaris)",
+        "d_status": "Status", "d_status_v": "Authorised",
+        "d_visits": "Visits so far", "d_nuts": "Nuts so far", "d_since": "First recorded",
+        "d_how": "How the station works",
+        "d_how1_t": "The camera", "d_how1": "A camera in the red wooden house films the platform all the time.",
+        "d_how2_t": "Recognition", "d_how2": "An AI model runs directly on a Raspberry Pi 5 inside the house and looks about once a second. No cloud service needed.",
+        "d_how3_t": "The decision", "d_how3": "A squirrel twice in a row: ACCESS GRANTED. A bird or another animal: ACCESS DENIED. People are ignored.",
+        "d_how4_t": "Delivery", "d_how4": "A servo opens the hatch, a pick disc releases one hazelnut and the screen shows the decision.",
+        "d_hw": "Hardware",
+        "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ screen (ST7789, 320 × 240)|PCA9685 servo board|MG90S servo for the hatch|360° servo for the pick disc|3D-printed house in Falu red",
+        "d_sw": "Software",
+        "d_sw_text": "Python on both the station and the server. Recognition uses YOLOv8n trained on Open Images V7 (Ultralytics, AGPL-3.0), run with ONNX Runtime. The video is streamed as HLS. Every library, model and licence is listed in KALLOR.md.",
+        "d_ai": "Built with AI",
+        "d_ai_text": "The station and this website have been built together with AI (Claude by Anthropic) since 16 October 2026, for the SweClockers/ASUS contest “Gick inte. Nu går det.” The full history is in the repository: every commit, every decision and the token usage.",
+        "d_repo": "Repository", "d_tokens": "Token log", "d_sources": "Sources and licences",
+        "d_trailer": "The trailer", "d_trailer_text": "Watch the film where it all started.", "d_trailer_link": "Watch the trailer",
+        "d_status_h": "Technical status",
+        "s_seen": "Last heard from", "s_camera": "Camera", "s_display": "Screen", "s_fps": "Frames per second",
+        "s_temp": "Temperature", "s_net": "Connection", "s_uptime": "Running for", "s_throttle": "Throttling",
+        "s_version": "Station version", "s_message": "Message",
+        "d_privacy": "Privacy",
+        "d_privacy_text": "People are blurred in the live video. A picture showing a person is never published in the log: the event is kept, but the picture is withheld. The viewer counts use no cookie and store no IP address. Want a picture removed? Open an issue on GitHub.",
+        "d_demo": "The demo",
+        "d_demo_text": "Before the station existed for real, there was a demo of the log with AI-generated pictures (in Swedish).",
+        "d_demo_link": "Open the demo",
+        "js_waking": "WAKING THE CAMERA …",
+        "js_nosignal": "NO SIGNAL",
+        "js_offline": "The station can't be reached right now. The picture starts by itself when it's back.",
+        "js_off": "The live picture is switched off right now.",
+        "js_paused": "Paused while the tab is hidden.",
+        "js_error": "The live picture couldn't be shown right now. It will try again shortly.",
+        "js_note_hls": "Video{level}, a few seconds behind reality.",
+        "js_note_mjpeg": "Single frames. Full speed when something moves.",
+        "js_viewers_one": "1 watching", "js_viewers": "{n} watching",
+        "js_waiting1": "AWAITING", "js_waiting2": "VISITORS…",
+        "js_latest": "Latest", "js_none_yet": "No visits recorded yet.",
+        "js_ev_nut": "Lennart identified. 1 hazelnut dispensed.",
+        "js_ev_nonut": "Lennart identified. No nut this time.",
+        "js_ev_denied": "{who} denied. Case no. {no}.",
+        "js_granted": "ADMITTED", "js_denied": "DENIED", "js_case": "CASE", "js_visit": "VISIT",
+        "js_nut": "1 NUT", "js_nonut": "NO NUT",
+        "js_empty_today": "No events today yet. The station is on guard.",
+        "js_empty": "No events yet. The station is on guard.",
+        "js_loading": "Loading …",
+        "js_today": "Today", "js_yesterday": "Yesterday",
+        "js_st_note": "Counted since {since}. A view is a visit where the live picture started. No cookie and no IP address is stored.",
+        "js_threat_lag": "LOW", "js_threat_mattlig": "MODERATE", "js_threat_forhojd": "ELEVATED", "js_threat_hog": "HIGH", "js_threat_kritisk": "CRITICAL",
+        "js_squirrel": "SQUIRREL", "js_unknown": "UNKNOWN", "js_person": "PERSON",
+        "js_threat_word": "Threat level", "js_poster": "WANTED", "js_attempts": "Attempts", "js_last_seen": "Last seen", "js_first_seen": "First seen",
+        "js_latest_case": "Latest case",
+        "js_wanted_empty": "Nobody wanted yet. The station hasn't had to deny anyone.",
+        "js_copied": "Link copied.",
+        "js_confirm_delete": "Delete this event and its picture for good?",
+        "js_deleted": "Deleted.",
+        "js_works": "working", "js_broken": "fault",
+        "js_online": "The station is running", "js_offline_state": "The station can't be reached", "js_no_contact": "No contact yet",
+        "js_never": "never", "js_ago_s": "{n} s ago", "js_ago_m": "{n} min ago", "js_ago_h": "{n} h ago",
+        "js_no": "no", "js_test_sending": "Sending: {name} …", "js_test_sent": "Sent: {name}.",
+        "js_test_failed": "Failed: {why}", "js_test_warn": "Sent, but: {why}", "js_test_noserver": "Couldn't reach the server.",
+    },
+}
+
+assert set(STRINGS["sv"]) == set(STRINGS["en"]), set(STRINGS["sv"]) ^ set(STRINGS["en"])
+
+TEMPLATES = {p.stem: p.read_text(encoding="utf-8") for p in HERE.glob("*.html")}
+TOKEN = re.compile(r"\{\{([tvr]):([a-z0-9_]+)\}\}")
+
+
+def fill(template: str, lang: str, values: dict) -> str:
+    strings = STRINGS[lang]
+
+    def sub(m: re.Match) -> str:
+        kind, key = m.group(1), m.group(2)
+        if kind == "t":
+            return html.escape(strings[key])
+        value = values[key]
+        return str(value) if kind == "r" else html.escape(str(value))
+    return TOKEN.sub(sub, template)
+
+
+def other(lang: str) -> str:
+    return "en" if lang == "sv" else "sv"
+
+
+def render(page: str, lang: str, *, title: str, description: str, alt_path: str, body_values: dict | None = None,
+           og_image: str = "", canonical: str = "", host: str = "lennart.cam", server_version: str = "") -> str:
+    values = dict(body_values or {})
+    values.update({"lang": lang, "repo": REPO_URL, "server_version": server_version})
+    content = fill(TEMPLATES[page], lang, values)
+    base = f"https://{host}"
+    path_sv = alt_path if lang == "en" else canonical
+    path_en = canonical if lang == "en" else alt_path
+    head = [f'<link rel="canonical" href="{html.escape(base + canonical)}">',
+            f'<link rel="alternate" hreflang="sv" href="{html.escape(base + path_sv)}">',
+            f'<link rel="alternate" hreflang="en" href="{html.escape(base + path_en)}">',
+            f'<meta property="og:title" content="{html.escape(title)}">',
+            f'<meta property="og:description" content="{html.escape(description)}">',
+            f'<meta property="og:url" content="{html.escape(base + canonical)}">',
+            '<meta property="og:type" content="website">',
+            f'<meta property="og:locale" content="{"sv_SE" if lang == "sv" else "en_GB"}">',
+            f'<meta property="og:image" content="{html.escape(base + (og_image or "/static/logo.webp"))}">',
+            f'<meta name="twitter:card" content="{"summary_large_image" if og_image else "summary"}">']
+    js = {k[3:]: v for k, v in STRINGS[lang].items() if k.startswith("js_")}
+    js.update({"lang": lang, "routes": {p: r[lang] for p, r in ROUTES.items()}, "caseurl": CASE_PREFIX[lang]})
+    current = "log" if page == "case" else page
+    tabs = "".join(
+        f'<a href="{ROUTES[p][lang]}"{CURRENT if p == current else ""}>'
+        f'{ICONS[p]}<span>{html.escape(STRINGS[lang]["tab_" + p])}</span></a>'
+        for p in ("live", "log", "wanted", "dossier"))
+    layout = {"lang": lang, "title": title, "description": description, "head": "\n".join(head),
+              "content": content, "tabs": tabs, "alt_path": alt_path,
+              "i18n": json.dumps(js, ensure_ascii=False).replace("</", "<\\/"),
+              "page": page, "repo": REPO_URL, "server_version": server_version,
+              "home": ROUTES["live"][lang], "other": other(lang)}
+    return fill(TEMPLATES["layout"], lang, layout)
+
+
+CURRENT = ' aria-current="page"'
+_svg = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>'
+ICONS = {
+    "live": _svg.format('<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/>'),
+    "log": _svg.format('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+    "wanted": _svg.format('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'),
+    "dossier": _svg.format('<path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5"/>'),
+}
+
+
+def hw_list(lang: str) -> str:
+    return "".join(f"<li>{html.escape(item)}</li>" for item in STRINGS[lang]["d_hw_list"].split("|"))
+
+
+def trailer_section(lang: str) -> str:
+    if not TRAILER_URL:
+        return ""
+    s = STRINGS[lang]
+    return (f'<section class="panel wide" aria-labelledby="dTrailer"><h2 id="dTrailer">{html.escape(s["d_trailer"])}</h2>'
+            f'<p>{html.escape(s["d_trailer_text"])}</p><div class="linkrow"><a class="btn primary" '
+            f'href="{html.escape(TRAILER_URL)}">{html.escape(s["d_trailer_link"])}</a></div></section>')
+
+
+def _pct(score: float, lang: str) -> str:
+    return f"{round(score * 100)} %" if lang == "sv" else f"{round(score * 100)}%"
+
+
+def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
+    """Titel, beskrivning och värden till rapportsidan för en händelse (events.EventStore.get)."""
+    import events                                  # här, så att webbplats.py går att läsa in ensam
+    s = STRINGS[lang]
+    denied = e["kind"] == "denied"
+    no = f"{e['no']:04d}"
+    name = e["species"][lang]
+    heading = (s["case_no"] if denied else s["visit_no"]).format(no=no)
+    who = s["who_unknown"].format(name=name, name_lower=name.lower()) if denied else "Lennart"
+    stamp = "ACCESS DENIED" if denied else "ACCESS GRANTED"
+    ordinal = events.ordinal(e["attempt"], lang)
+    history = (s["history_denied"] if denied else s["history_granted"]).format(ord=ordinal)
+    history = history[:1].upper() + history[1:]
+    action = s["action_denied"] if denied else s["action_nut"] if e["nut"] else s["action_nonut"]
+    threat = events.THREAT[lang][e["threat"]] if denied else s["threat_none"]
+    if e["img"]:
+        x1, y1, x2, y2 = (v * 100 for v in e["box"])
+        label = (f"LENNART · {s['js_squirrel']} {_pct(e['score'], lang)}" if not denied
+                 else f"{s['js_unknown']} · {name.upper()} {_pct(e['score'], lang)}")
+        alt = s["photo_alt"].format(who=who, time=events.clock(e["t"], lang))
+        photo = (f'<img src="{html.escape(e["img"])}" alt="{html.escape(alt)}" width="960" height="540">'
+                 f'<div class="detbox{" denied" if denied else ""}{" low" if y1 < 9 else ""}" '
+                 f'style="left:{x1:.2f}%;top:{y1:.2f}%;width:{x2 - x1:.2f}%;height:{y2 - y1:.2f}%" aria-hidden="true">'
+                 f'<span>{html.escape(label)}</span></div>'
+                 f'<span class="stampmark {e["kind"]}" aria-hidden="true">{stamp}</span>')
+    elif e["blocked"]:
+        photo = (f'<div class="blocked"><b>{html.escape(s["img_blocked"])}</b>'
+                 f'<span>{html.escape(s["img_blocked_note"])}</span></div>')
+    else:
+        photo = f'<div class="blocked"><b>{html.escape(s["img_none"])}</b></div>'
+    save = (f'<a class="btn" href="{html.escape(e["card"])}" download="lennart-{e["kind"]}-{no}.jpg">'
+            f'{html.escape(s["save_image"])}</a>') if e["card"] else ""
+    report = e["report"][lang]
+    title = f"{stamp} · {heading} · {who} · Lennart.cam"
+    values = {"id": e["id"], "log": ROUTES["log"][lang], "report_kind": s["report_denied" if denied else "report_granted"],
+              "heading": heading, "photo": photo, "date": events.date_text(e["t"], lang),
+              "time": events.clock(e["t"], lang), "who": who,
+              "confidence": f"{_pct(e['score'], lang)} {e['species'][lang].lower()}", "action": action,
+              "threat": threat, "threat_class": "hot" if denied and e["threat"] in ("forhojd", "hog") else "",
+              "history": history, "report": report, "save": save,
+              "share_title": f"{stamp} · {who}", "share_text": report}
+    return title, report, values
