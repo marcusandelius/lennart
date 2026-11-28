@@ -4,8 +4,14 @@ Ritad i en annan dialog 2026-11-25, skriptet ligger på grenen `claude/serene-ri
 (måtten på kortet och motiveringen i `docs/hardvara.md` avsnitt 3.6 och `docs/beslut/beslutslogg.md` på samma gren).
 Filerna här är skapade med det skriptet mot husmodellen i förhandsgranskningen.
 
+## Version 9.24 (2026-11-28), kraftigare
+Första utskriften av 9.23 gick sönder: flikarna satt bara på smala skenor (3,4 × 5,3 mm) bakom klackarna.
+Nu sitter varje flik i ett stort block bakom klacken (y 18,4–28,6, ut till x ±40, hela höjden) som också styr
+hylsorna och bär regelns spår, och en tvärbalk (cirka 9 × 7 mm) under nedre hylsraden binder ihop sidorna.
+Blocken går fria från klackarna, kamerafästets klackar och magasinet. Justeringen nedan gäller oförändrat.
+
 ## Version 9.23 (2026-11-28), justerbar
-`skarmficka_v3.py` (kör: `python3 skarmficka_v3.py <parts_from_html.json> <utmapp>`, `lib.py` bredvid).
+`skarmficka_v4.py` (kör: `python3 skarmficka_v4.py <parts_from_html.json> <utmapp>`, `lib.py` bredvid).
 Efter provmontering satt skärmen inte centrerad. Utgångsläget är kortet **3 mm åt höger** (sett utifrån) och
 **5 mm lägre** än från början, och det går att justera:
 * **Sidled ±2 mm:** flikarnas hål är avlånga. Lossa M3-skruvarna, skjut fickan, dra åt.
