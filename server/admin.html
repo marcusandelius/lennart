@@ -48,6 +48,7 @@
   input[type=number] { font-variant-numeric:tabular-nums; }
   .unit { color:var(--ink-2); }
   .inline { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+  .inline > input[type=number] { width:7.5rem; }
   .check { display:inline-flex; align-items:center; gap:.45rem; font-weight:600; cursor:pointer; }
   .check input { width:1.15rem; height:1.15rem; accent-color:var(--ink); margin:0; }
   .stepper { display:inline-flex; align-items:stretch; }
@@ -85,6 +86,8 @@
   .choice b { display:block; } .choice span { display:block; color:var(--ink-2); font-size:.9rem; line-height:1.4; margin-top:.15rem; }
   .choice:hover { border-color:var(--ink-2); }
   .choice:has(input:checked) { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
+  .guard-rules { margin:0 0 1rem; padding-left:1.2rem; color:var(--ink-2); }
+  .guard-rules li { margin:.2rem 0; }
   .choice.granted b, .text-granted { color:var(--granted); } .choice.waiting b { color:#3f8f5f; } .choice.denied b, .text-denied { color:var(--denied); }
   .choice.granted:has(input:checked) { border-color:var(--granted); box-shadow:inset 0 0 0 1px var(--granted); }
   .choice.denied:has(input:checked) { border-color:var(--denied); box-shadow:inset 0 0 0 1px var(--denied); }
@@ -281,7 +284,7 @@
     <section role="tabpanel" id="livebild" aria-labelledby="tab-livebild" hidden>
       <div class="card">
         <h2>Livebild på statussidan</h2>
-        <p class="lead">Besökare på lennart.cam ser kameran live direkt när de öppnar sidan, utan att klicka. Bilden pausas när besökarens flik inte syns. Stationen skickar bara bilder medan någon tittar, och bara en ström hur många som än tittar. Ändringar sparas direkt.</p>
+        <p class="lead">Besökare på lennart.cam ser kameran live direkt när de öppnar sidan, utan att klicka, och bilden pausas när deras flik inte syns. Besökarna ser videoströmmen nedan. Inställningarna i den här rutan gäller de enskilda bilderna: kamerabilden i adminvyn och reservbilden när videon inte går. Ändringar sparas direkt.</p>
         <label class="switch"><div><b>Livebilden är på</b><span>När den är av ser besökarna "Livebilden är avstängd just nu".</span></div><input type="checkbox" data-key="live_enabled"></label>
         <div class="field">
           <label for="resolution">Upplösning</label>
@@ -312,7 +315,7 @@
         <label class="switch"><div><b>Videoströmmen är på</b><span>När den är av ser besökarna enskilda bilder i stället.</span></div><input type="checkbox" data-key="stream_enabled"></label>
         <div class="field">
           <label for="stream_quality">Kvalitet</label>
-          <div><select id="stream_quality" data-key="stream_quality">
+          <div><select id="stream_quality" data-key="stream_quality" style="max-width:17rem">
             <option value="auto">Automatisk</option>
             <option value="720p">1280 × 720, 10 bilder/s</option>
             <option value="540p">960 × 540, 10 bilder/s</option>
@@ -408,9 +411,48 @@
           <label class="choice waiting"><input type="radio" name="display_mode" value="waiting" data-key="display_mode"><b>Väntar på besökare</b><span>"VÄNTAR PÅ BESÖKARE…", som i trailern.</span></label>
           <label class="choice granted"><input type="radio" name="display_mode" value="granted" data-key="display_mode"><b>ACCESS GRANTED</b><span>Grön skärm hela tiden.</span></label>
           <label class="choice denied"><input type="radio" name="display_mode" value="denied" data-key="display_mode"><b>ACCESS DENIED</b><span>Röd skärm hela tiden.</span></label>
+          <label class="choice auto"><input type="radio" name="display_mode" value="auto" data-key="display_mode"><b>Igenkänning</b><span>Stationen på riktigt: ekorre ger ACCESS GRANTED, öppen lucka och en nöt. Fågel och andra djur ger ACCESS DENIED.</span></label>
           <label class="choice"><input type="radio" name="display_mode" value="demo" data-key="display_mode"><b>Demo</b><span>Kamerabilden. När något rör sig lottas GRANTED eller DENIED fram i 4 sekunder.</span></label>
         </div>
         <p class="hint" id="demoinfo" hidden></p>
+      </div>
+      <div class="card" id="guardcard">
+        <h2>Igenkänning</h2>
+        <p class="lead">Med läget <b>Igenkänning</b> visar skärmen VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden. Ett djur måste kännas igen två gånger i rad, så att en enstaka felbedömning inte räcker.</p>
+        <div class="status" id="guardstatus"><span class="dot"></span><p>–</p></div>
+        <ul class="guard-rules">
+          <li><b class="text-granted">Ekorre:</b> ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan stängs efter tiden nedan. Sedan VÄNTAR PÅ BESÖKARE… igen.</li>
+          <li><b class="text-denied">Fågel eller annat djur:</b> ACCESS DENIED i tiden nedan, sedan VÄNTAR PÅ BESÖKARE… igen.</li>
+          <li><b>Människa:</b> ingenting händer. Syns en ekorre samtidigt räknas det som en ekorre.</li>
+        </ul>
+        <p class="warn" id="guardwarn" hidden></p>
+        <div class="field">
+          <label for="guard_open_s">Luckan öppen</label>
+          <div><span class="inline"><input type="number" id="guard_open_s" data-key="guard_open_s" data-label="Tiden luckan är öppen"><span class="unit">sekunder</span></span><p class="hint">Så länge luckan står öppen efter nöten. Sedan stängs den långsamt.</p></div>
+        </div>
+        <div class="field">
+          <label for="guard_denied_s">ACCESS DENIED</label>
+          <div><span class="inline"><input type="number" id="guard_denied_s" data-key="guard_denied_s" data-label="Tiden för ACCESS DENIED"><span class="unit">sekunder</span></span></div>
+        </div>
+        <details class="more">
+          <summary>Spärrar och säkerhet</summary>
+          <div class="field">
+            <label for="guard_cooldown_s">Spärrtid mellan nötter</label>
+            <div><span class="inline"><input type="number" id="guard_cooldown_s" data-key="guard_cooldown_s" data-label="Spärrtiden" step="10"><span class="unit">sekunder</span></span><p class="hint">Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut.</p></div>
+          </div>
+          <div class="field">
+            <label for="guard_max_per_day">Högst per dygn</label>
+            <div><span class="inline"><input type="number" id="guard_max_per_day" data-key="guard_max_per_day" data-label="Högsta antal nötter per dygn"><span class="unit">nötter</span></span><p class="hint">Skydd mot för mycket mat. Räkningen börjar om vid midnatt och när stationen startar om.</p></div>
+          </div>
+          <div class="field">
+            <label for="guard_squirrel_pct">Säkerhet för ekorre</label>
+            <div><span class="inline"><input type="number" id="guard_squirrel_pct" data-key="guard_squirrel_pct" data-label="Säkerheten för ekorre" step="5"><span class="unit">%</span></span><p class="hint">Hur säker modellen måste vara. Högre = färre misstag, men en ekorre i dåligt ljus kan missas.</p></div>
+          </div>
+          <div class="field">
+            <label for="guard_other_pct">Säkerhet för fågel och djur</label>
+            <div><span class="inline"><input type="number" id="guard_other_pct" data-key="guard_other_pct" data-label="Säkerheten för fågel och djur" step="5"><span class="unit">%</span></span></div>
+          </div>
+        </details>
       </div>
       <div class="card">
         <h2>Visa en kort stund</h2>
@@ -1556,7 +1598,7 @@
   window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 
   // ---------- status ----------
-  const displayNames = { camera: "kamerabilden", waiting: "VÄNTAR PÅ BESÖKARE…", granted: "ACCESS GRANTED", denied: "ACCESS DENIED", demo: "demoläget" };
+  const displayNames = { camera: "kamerabilden", waiting: "VÄNTAR PÅ BESÖKARE…", granted: "ACCESS GRANTED", denied: "ACCESS DENIED", demo: "demoläget", auto: "igenkänningen" };
   const stateClass = state => state === true ? "is-ok" : state === false ? "is-bad" : "";
   function setStatus(id, state, text, detail = "") {
     const el = $(id), p = el.querySelector("p");
@@ -1637,6 +1679,14 @@
     $("displayinfo").textContent = on && rep.display_info ? `Tekniskt: ${rep.display_info}` : "";
     $("demoinfo").hidden = !(on && rep.demo_info);
     $("demoinfo").textContent = rep.demo_info ? `Demoläget just nu: ${rep.demo_info}` : "";
+    // Igenkänningen
+    const guardOn = S.display_mode === "auto";
+    const guardBad = on && guardOn && /fungerar inte/.test(rep.guard_info || "");
+    setStatus("guardstatus", !on ? undefined : guardOn ? !guardBad : undefined,
+      !on ? offline : guardOn ? (rep.guard_info || "Igenkänningen startar.") : "Av. Välj läget Igenkänning ovan för att slå på den.");
+    const warn = [];
+    if (S.lucka_open_angle === S.lucka_closed_angle) warn.push("Luckans lägen är inte sparade, så luckan rörs inte. Spara dem i fliken Luckan.");
+    $("guardwarn").hidden = !warn.length; $("guardwarn").textContent = warn.join(" ");
 
     // Servon (nötdoseringen, luckan och servokortet delar samma kort)
     setDots("servo", known(rep.servo_ok));

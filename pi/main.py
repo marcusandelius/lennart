@@ -27,6 +27,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import glitch
+from guard import Guard
 import runner
 import settings_backup
 import wifi
@@ -207,6 +208,16 @@ def main() -> int:
     streamer = HlsStreamer(lambda: latest["rgb"])
     uploader = ClipUploader()
 
+    def flash(screen: str, seconds: float) -> None:
+        """Visa en ACCESS-bild en stund. Används av adminvyn, statussidan och vakten."""
+        if screen in ACCESS_SCREENS:
+            # Sluttiden sätts först, så att huvudslingan aldrig ser bilden med en gammal sluttid.
+            display_requests["flash_until"] = time.monotonic() + seconds
+            display_requests["flash"] = screen
+
+    # Vakten: igenkänningen i skärmläget "Igenkänning" (auto). Se guard.py.
+    guard = Guard(servo, device, flash)
+
     def status() -> dict:
         # Felmeddelandet skickas med, så att fel kan felsökas från lennart.cam utan att logga in på Pi:n.
         problems = []
@@ -220,7 +231,8 @@ def main() -> int:
                   "demo_info": demo.info(time.monotonic(), device.get("motion_sensitivity", 10),
                                          device.get("min_brightness", 15))[:200]
                   if device["display_mode"] == "demo" else None,
-                  "servo_ok": servo.ok, "servo_info": servo.info()[:200]}
+                  "servo_ok": servo.ok, "servo_info": servo.info()[:200],
+                  "guard_info": guard.info()[:200]}
         rec_info = recorder.info(len(uploader.waiting()))
         if uploader.last_error:
             rec_info += f" · {uploader.last_error}"
@@ -251,12 +263,6 @@ def main() -> int:
         print(f"Nya inställningar från lennart.cam: {config}", flush=True)
 
     def on_commands(commands: list) -> None:
-        def flash(screen: str, seconds: float) -> None:
-            if screen in ACCESS_SCREENS:
-                # Sluttiden sätts först, så att huvudslingan aldrig ser bilden med en gammal sluttid.
-                display_requests["flash_until"] = time.monotonic() + seconds
-                display_requests["flash"] = screen
-
         for cmd in commands:
             action = cmd.get("action", "")
             print(f"Kommando från lennart.cam: {wifi.masked(cmd)}", flush=True)  # aldrig wifilösenord i loggen
@@ -309,6 +315,9 @@ def main() -> int:
             mode = demo.screen(now)  # kamerabilden, eller ACCESS-bilden som lottades fram
         elif demo.background is not None:
             demo.reset()             # lär in bakgrunden på nytt nästa gång demoläget slås på
+        guard_on = mode == "auto"
+        if guard_on:
+            mode = "waiting"         # igenkänningen visar VÄNTAR PÅ BESÖKARE… tills vakten visar något annat
         if display_requests["flash"] and now < display_requests["flash_until"]:
             mode = display_requests["flash"]  # en ACCESS-bild från statussidan går före allt annat en stund
         else:
@@ -352,8 +361,9 @@ def main() -> int:
                 print(f"Kameran gick inte att starta: {camera_error}", flush=True)
 
         # Kameran behövs bara när skärmen ska visa kamerabilden, demoläget letar rörelse,
-        # någon tittar på livebilden eller inspelningen vid rörelse är påslagen.
-        if camera is None or not (show_camera or demo_on or live.active or recorder.enabled):
+        # någon tittar på livebilden, inspelningen vid rörelse är påslagen eller videoströmmen går.
+        if camera is None or not (show_camera or demo_on or guard_on or live.active or recorder.enabled
+                                  or streamer.wants_frames):
             latest["rgb"] = None
             if show_camera and camera is None:
                 show(add_status_bar(message_screen("Ingen kamera", camera_error), heartbeat.last_ok, fps),
@@ -373,6 +383,8 @@ def main() -> int:
         rgb = rotate(rgb, device["camera_rotation"])
         latest["rgb"] = rgb
         recorder.feed(rgb)
+        if guard_on:
+            guard.feed(rgb)
         if demo_on:
             demo.feed(rgb, now, device.get("motion_sensitivity", 10), device.get("min_brightness", 15))
 

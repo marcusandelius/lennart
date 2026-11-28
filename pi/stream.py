@@ -79,6 +79,10 @@ class HlsStreamer:
         return bool(self.host and self.token and self.ffmpeg)
 
     @property
+    def wants_frames(self) -> bool:
+        return self.enabled and bool(self.config["stream_enabled"])
+
+    @property
     def ok(self) -> bool:
         return self.enabled and not self.error and self.uploaded > 0
 

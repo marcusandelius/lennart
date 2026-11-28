@@ -48,15 +48,32 @@ Versioner: Python 3.13, torch 2.15.0+cpu, ultralytics 8.4.216, onnx 1.23.2, onnx
 
 `pi/detect.py` kan köras från kommandoraden på inspelade klipp. Den plockar ut två bilder per sekund ur varje klipp och skriver ut den högsta sannolikheten per grupp och de troligaste klasserna, plus tid per bild. Resultatet sparas också som CSV i `~/lennart-data/detektering-test.csv`. Klippens namn är samma som i klipparkivet på lennart.cam, så resultatet kan jämföras med märkningen där.
 
-ONNX Runtime installeras automatiskt vid deploy, i den virtuella miljön `~/lennart-app/.venv` (från `pi/requirements.txt`). Stationens program körs fortfarande med systemets Python och påverkas inte.
+ONNX Runtime installeras automatiskt vid deploy, i den virtuella miljön `~/lennart-app/.venv` (från `pi/requirements.txt`). Sedan 2026-11-28 körs stationens program med den miljön (`pi/start.sh`), så att vakten kommer åt ONNX Runtime. Miljön ser även paketen från apt. Saknas den, eller fungerar den inte, används systemets Python som förut.
 
 ```bash
 ~/lennart-app/.venv/bin/python ~/lennart-app/detect.py --limit 20
 ```
 
-## Plan för beslutet ekorre eller inte
+## Vakten: igenkänningen i stationen (sedan 2026-11-28)
 
-Förslag, inte byggt. Trösklarna ska provas fram på riktiga klipp:
+Byggt i `pi/guard.py`. Slås på genom att välja skärmläget **Igenkänning** i adminvyn (fliken Skärmen). Skärmen visar då VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden.
+
+| Kameran ser | Två gånger i rad, över tröskeln | Vad händer |
+|---|---|---|
+| Ekorre | 50 % som standard | ACCESS GRANTED, luckan öppnas, en nöt matas ut, luckan stängs efter 15 s (inställbart), sedan VÄNTAR PÅ BESÖKARE… |
+| Fågel eller annat djur | 45 % som standard | ACCESS DENIED i 15 s (inställbart), sedan VÄNTAR PÅ BESÖKARE… |
+| Människa | 45 % | Ingenting, och aldrig ACCESS DENIED. Syns en ekorre samtidigt räknas det som en ekorre (Marcus beslut 2026-11-28). |
+
+- **Två gånger i rad** gör att en enstaka felbedömning inte räcker.
+- **Spärrtid** (60 s som standard) och **högst 20 nötter per dygn** skyddar mot för mycket mat. Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut. Standardvärdena är gissningar [provas fram].
+- **Kommandona** för luckan och utmatningen byggs av servern (`guard_commands` i `server/live.py`) med samma kod som knapparna i adminvyn, och skickas till stationen tillsammans med inställningarna. Luckan rörs bara om dess lägen är sparade i fliken Luckan.
+- **Status** syns i adminvyn under Igenkänning: hur lång tid modellen tar per bild, nötter i dag och det senaste beslutet.
+- Trösklarna är inte provade på riktiga besök än [verifiera på plats].
+
+## Ursprunglig plan (2026-11-20)
+
+
+Förslaget som vakten bygger på. Skillnad mot det byggda: bara fåglar och andra djur nekas, och osäkra fall gör ingenting i stället för att nekas.
 
 - **ACCESS GRANTED** bara om ekorre syns över tröskeln i minst 2 av 3 bilder **och** ingen människa syns.
 - Allt annat ger **ACCESS DENIED**: fåglar, andra djur, okända djur och osäkra fall. Utan säkert svar blir det ingen nöt.
