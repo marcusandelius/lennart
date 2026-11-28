@@ -64,6 +64,9 @@ class HlsStreamer:
         self.level_since = time.monotonic()
         self.error = ""
         self.lag_s = 0.0                    # hur långt efter kodningen ligger, i sekunder
+        self.lag_strikes = 0                # så många bitar i rad som kodningen legat efter
+        self.started = time.monotonic()
+        self.last_change = ""               # varför nivån senast byttes, visas i adminvyn
         self.ratios: deque = deque(maxlen=15)   # uppladdningstid / bitens längd
         self.kbps = 0.0
         self.uploaded = 0
@@ -114,6 +117,8 @@ class HlsStreamer:
             parts.append(f"uppladdning {sum(self.ratios) / len(self.ratios) * 100:.0f} % av realtid")
         if self.dropped:
             parts.append(f"{self.dropped} bitar kastade")
+        if self.last_change:
+            parts.append(f"senaste byte: {self.last_change}")
         if self.error:
             parts.append(f"Fel: {self.error}")
         return " · ".join(parts)
@@ -127,17 +132,23 @@ class HlsStreamer:
         print(f"Videoström: {LEVELS[self.level]['name']} → {LEVELS[index]['name']} ({why})", flush=True)
         self.level, self.level_since = index, time.monotonic()
         self.ratios.clear()
+        self.lag_strikes = 0
+        self.last_change = why
         self._restart.set()
 
     def _adapt(self, pending: int) -> None:
         """Automatisk kvalitet. Anropas efter varje lyckad uppladdning."""
         if self.config["stream_quality"] in LEVEL_NAMES:
             return
+        if time.monotonic() - self.started < 30:
+            return                          # starten: kön kan vara lång innan servern svarat
         temp = cpu_temp_c()
         avg = sum(list(self.ratios)[-5:]) / min(5, len(self.ratios)) if self.ratios else 0.0
-        if pending >= 3 or (len(self.ratios) >= 3 and avg > 0.8):
+        # Kodningen kan ligga efter en kort stund när igenkänningen räknar. Bara när det håller i sig sänks nivån.
+        self.lag_strikes = self.lag_strikes + 1 if self.lag_s > 2 else 0
+        if (pending >= 3 and avg > 0.5) or (len(self.ratios) >= 3 and avg > 0.8):
             self._set_level(self.level + 1, "uppladdningen hinner inte med")
-        elif self.lag_s > 2:
+        elif self.lag_strikes >= 3:
             self._set_level(self.level + 1, "kodningen hinner inte med")
         elif temp is not None and temp >= HOT_C:
             self._set_level(self.level + 1, f"för varm ({temp:.0f} °C)")

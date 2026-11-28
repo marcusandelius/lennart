@@ -117,7 +117,8 @@ class Guard:
             return True
         try:
             from detect import Detector
-            self.detector = Detector()
+            # Två trådar: modellen får två av Pi:ns fyra kärnor, så att videokodningen (stream.py) hinner med.
+            self.detector = Detector(threads=2)
             self.error = ""
             print("Vakten: modellen är laddad", flush=True)
             return True
