@@ -1,6 +1,6 @@
 /* Lennart Security Systems: skripten för den publika webbplatsen lennart.cam.
    Texterna kommer från servern (webbplats.py) som JSON i sidan, på sidans språk.
-   Varje sida har data-page på <body>: live, log, case, wanted eller dossier. */
+   Varje sida har data-page på <body>: live, log, case, wanted eller about. */
 (function () {
   "use strict";
   const L = JSON.parse(document.getElementById("L").textContent);
@@ -413,7 +413,7 @@
   // =====================================================================
   // Dossiern
   // =====================================================================
-  async function dossierPage() {
+  async function aboutPage() {
     const yesNo = v => v === true ? L.works : v === false ? L.broken : "–";
     const ago = s => s == null ? L.never : s < 60 ? fmt(L.ago_s, { n: s }) : s < 3600 ? fmt(L.ago_m, { n: Math.round(s / 60) }) : fmt(L.ago_h, { n: Math.round(s / 3600) });
     const duration = s => {
@@ -466,5 +466,5 @@
     } catch (e) { /* lämna strecken */ }
   }
 
-  ({ live: livePage, log: logPage, case: casePage, wanted: wantedPage, dossier: dossierPage, missing: headerOnly }[page] || headerOnly)();
+  ({ live: livePage, log: logPage, case: casePage, wanted: wantedPage, about: aboutPage, missing: headerOnly }[page] || headerOnly)();
 })();

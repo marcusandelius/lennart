@@ -1,9 +1,9 @@
 """Webbdelen för Lennarts matstation.
 
 Adresser:
-  GET  /  /logg  /logg/<id>  /efterlysta  /dossier
+  GET  /  /logg  /logg/<id>  /efterlysta  /om-lennart
                          Den publika webbplatsen på svenska (se webbplats.py). Engelska under /en.
-  GET  /status           Flyttad till /dossier#station (den tekniska statusen).
+  GET  /status  /dossier  Flyttade till /om-lennart (den tekniska statusen ligger under #station).
   GET  /demo             Demo av besöksliggaren med AI-genererade bilder.
   GET  /api/events       Loggen som JSON (?kind=granted|denied, ?before=tid, ?limit=).
   GET  /api/today        Dagens läge: senaste händelsen, nötter, nekade, hotnivå, briefing.
@@ -116,12 +116,22 @@ CONTENT_TYPES = {
     ".woff2": "font/woff2",
     ".txt": "text/plain; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".bin": "application/octet-stream",
+    ".png": "image/png",
 }
 STATIC_DIR = HERE / "static"
 STATIC_FILES = {
     "/static/" + f.relative_to(STATIC_DIR).as_posix(): (f.read_bytes(), CONTENT_TYPES[f.suffix])
     for f in sorted(STATIC_DIR.rglob("*"))
     if f.is_file() and f.suffix in CONTENT_TYPES
+}
+# Stora filer ligger färdigkomprimerade (three.js och 3D-modellen). De hämtas utan .gz och skickas
+# med Content-Encoding: gzip, som alla webbläsare packar upp själva.
+STATIC_GZ = {
+    "/static/" + f.relative_to(STATIC_DIR).as_posix()[:-3]: (f.read_bytes(), CONTENT_TYPES[Path(f.stem).suffix])
+    for f in sorted(STATIC_DIR.rglob("*.gz"))
+    if f.is_file() and Path(f.stem).suffix in CONTENT_TYPES
 }
 
 _lock = threading.Lock()
@@ -240,10 +250,10 @@ class Handler(BaseHTTPRequestHandler):
         routes = {k: v[lang] for k, v in webbplats.ROUTES.items()}
         alt = webbplats.ROUTES[page][webbplats.other(lang)]
         title = {"live": S["live_title"], "log": f"{S['log_title']} · Lennart.cam",
-                 "wanted": f"{S['wanted_title']} · Lennart.cam", "dossier": f"{S['dossier_title']} · Lennart.cam"}[page]
-        desc = {"live": S["live_desc"], "log": S["log_desc"], "wanted": S["wanted_desc"], "dossier": S["dossier_desc"]}[page]
+                 "wanted": f"{S['wanted_title']} · Lennart.cam", "about": f"{S['about_title']} · Lennart.cam"}[page]
+        desc = {"live": S["live_desc"], "log": S["log_desc"], "wanted": S["wanted_desc"], "about": S["about_desc"]}[page]
         values = dict(routes)
-        if page == "dossier":
+        if page == "about":
             values["hw"] = webbplats.hw_list(lang)
             values["trailer"] = webbplats.trailer_section(lang)
         self._page(page, lang, title=title, description=desc, alt_path=alt, canonical=routes[page], body_values=values)
@@ -328,8 +338,10 @@ class Handler(BaseHTTPRequestHandler):
         elif webbplats.CASE_PATH.match(path):
             m = webbplats.CASE_PATH.match(path)
             self._case(m.group(2), m.group(1) or "sv")
-        elif path == "/status":
-            self._send(301, b"", "text/plain; charset=utf-8", "public, max-age=3600", [("Location", "/dossier#station")])
+        elif path in ("/status", "/dossier", "/en/dossier"):
+            # Gamla adresser: statussidan och dossiern heter nu Om Lennart.
+            target = {"/status": "/om-lennart#station", "/dossier": "/om-lennart", "/en/dossier": "/en/about"}[path]
+            self._send(301, b"", "text/plain; charset=utf-8", "public, max-age=3600", [("Location", target)])
         elif path == "/api/events":
             query = parse_qs(urlparse(self.path).query)
             try:
@@ -367,6 +379,10 @@ class Handler(BaseHTTPRequestHandler):
             body, content_type = STATIC_FILES[path]
             # En timme i webbläsarens cache räcker, och ändringar syns snart efter en deploy.
             self._send(200, body, content_type, "public, max-age=3600")
+        elif path in STATIC_GZ:
+            body, content_type = STATIC_GZ[path]
+            self._send(200, body, content_type, "public, max-age=86400",
+                       [("Content-Encoding", "gzip"), ("Vary", "Accept-Encoding")])
         elif path == "/api/status":
             self._json(200, status_payload(public=True))
         elif path == "/api/live/info":

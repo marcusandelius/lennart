@@ -28,13 +28,16 @@
       <h2 id="introRubrik">{{t:intro_title}}</h2>
       <p>{{t:intro_text}}</p>
       <div class="row">
-        <a class="btn" href="{{v:dossier}}">{{t:intro_more}}</a>
+        <a class="btn" href="{{v:about}}">{{t:intro_more}}</a>
         <button type="button" class="btn" id="introclose">{{t:intro_close}}</button>
       </div>
     </section>
 
-    <section class="stamp waiting" id="stamp" aria-live="polite" aria-atomic="true">
-      <p class="big" id="stampbig"><span>&nbsp;</span></p>
+    <section class="screenbox" aria-labelledby="screenRubrik">
+      <h2 class="label" id="screenRubrik">{{t:screen_label}}</h2>
+      <div class="housefront" aria-live="polite" aria-atomic="true">
+        <div class="stamp waiting" id="stamp"><p class="big" id="stampbig"><span>&nbsp;</span></p></div>
+      </div>
       <p class="sub" id="stampsub">&nbsp;</p>
     </section>
 

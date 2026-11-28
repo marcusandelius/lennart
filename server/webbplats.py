@@ -8,7 +8,7 @@ under /en och har samma innehåll.
   /logg            /en/log           Loggen: alla besök, insläppta och nekade
   /logg/<id>       /en/log/<id>      Incident- eller besöksrapport för ett besök
   /efterlysta      /en/wanted        Återkommande obehöriga
-  /dossier         /en/dossier       Om Lennart, stationen, bygget och integriteten
+  /om-lennart      /en/about         Om Lennart: huset i 3D, stationen, bygget och integriteten
 
 Sidorna byggs av mallar i server/site/. En mall är vanlig HTML med tre sorters platshållare:
 
@@ -34,7 +34,7 @@ ROUTES = {
     "live": {"sv": "/", "en": "/en"},
     "log": {"sv": "/logg", "en": "/en/log"},
     "wanted": {"sv": "/efterlysta", "en": "/en/wanted"},
-    "dossier": {"sv": "/dossier", "en": "/en/dossier"},
+    "about": {"sv": "/om-lennart", "en": "/en/about"},
 }
 CASE_PREFIX = {"sv": "/logg/", "en": "/en/log/"}
 PATHS = {path: (page, lang) for page, by_lang in ROUTES.items() for lang, path in by_lang.items()}
@@ -45,7 +45,7 @@ STRINGS = {
     "sv": {
         "org": "LENNART SECURITY SYSTEMS",
         "skip": "Hoppa till innehållet",
-        "tab_live": "Live", "tab_log": "Logg", "tab_wanted": "Efterlysta", "tab_dossier": "Dossier",
+        "tab_live": "Live", "tab_log": "Logg", "tab_wanted": "Efterlysta", "tab_about": "Om Lennart",
         "nav_label": "Huvudmeny",
         "lang_label": "In English", "lang_short": "EN",
         "live_badge": "LIVE",
@@ -62,9 +62,9 @@ STRINGS = {
         "boxes_help": "Rutorna visar vad igenkänningen ser. Människor visas aldrig som rutor.",
         "intro_title": "Vad är det här?",
         "intro_text": "Ekorren Lennart har en egen säkerhetsstation på en uteplats. En kamera och en AI-modell känner igen honom, öppnar luckan och släpper ut en hasselnöt. Alla andra får ACCESS DENIED. Allt du ser är på riktigt.",
-        "intro_more": "Läs dossiern",
+        "intro_more": "Om Lennart",
         "intro_close": "Uppfattat",
-        "briefing": "BRIEFING",
+        "briefing": "BRIEFING", "screen_label": "SKÄRMEN PÅ HUSET",
         "stat_nuts": "NÖTTER I DAG", "stat_denied": "NEKADE I DAG", "stat_threat": "HOTNIVÅ",
         "log_today": "INCIDENTLOGG · I DAG", "log_all": "Hela loggen",
         "viewers_title": "TITTARE",
@@ -108,9 +108,15 @@ STRINGS = {
         "vip_head": "BEHÖRIG", "vip_text": "Det enda namnet på gästlistan.",
         "vip_visits": "Besök", "vip_nuts": "Nötter", "vip_first": "Först registrerad",
         # Dossier
-        "dossier_title": "Dossier",
-        "dossier_desc": "Om ekorren Lennart, säkerhetsstationen, hur den är byggd och hur vi hanterar bilder.",
-        "dossier_lead": "Allt om huvudpersonen, stationen och hur den byggdes.",
+        "about_title": "Om Lennart",
+        "about_desc": "Om ekorren Lennart och hans säkerhetsstation: huset i 3D, hur den fungerar, hur den byggdes och hur vi hanterar bilder.",
+        "about_lead": "Allt om huvudpersonen, huset och hur stationen byggdes.",
+        "d_house": "Huset i 3D",
+        "d_house_text": "Det faluröda huset som stationen sitter i, version 9 av 3D-modellen. Allt är 3D-utskrivet. Dra för att snurra, scrolla eller nyp för att zooma.",
+        "d_house_load": "Visa i 3D", "d_house_size": "cirka 1,5 MB",
+        "d_house_roof": "Lyft av taket", "d_house_reset": "Återställ",
+        "d_house_alt": "Lennarts matstation: ett falurött hus med vita knutar, grått tak, skorsten, blomlådor och en gräsmatta framför luckan",
+        "js_house_loading": "Hämtar modellen …", "js_house_error": "3D-modellen kunde inte visas i den här webbläsaren.",
         "d_subject": "Huvudperson",
         "d_species": "Art", "d_species_v": "Ekorre (Sciurus vulgaris)",
         "d_status": "Status", "d_status_v": "Behörig",
@@ -134,9 +140,6 @@ STRINGS = {
         "s_version": "Version på stationen", "s_message": "Meddelande",
         "d_privacy": "Integritet",
         "d_privacy_text": "Människor suddas ut i livevideon. En bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Tittarsiffrorna använder ingen cookie och sparar ingen IP-adress. Vill du att en bild tas bort? Skapa ett ärende på GitHub.",
-        "d_demo": "Demon",
-        "d_demo_text": "Innan stationen fanns på riktigt fanns en demo av loggen med AI-genererade bilder.",
-        "d_demo_link": "Öppna demon",
         # Skripten
         "js_waking": "VÄCKER KAMERAN …",
         "js_ai_none": "AI · INGET I BILD", "js_ai_one": "AI · 1 DJUR", "js_ai_many": "AI · {n} DJUR",
@@ -177,7 +180,7 @@ STRINGS = {
     "en": {
         "org": "LENNART SECURITY SYSTEMS",
         "skip": "Skip to content",
-        "tab_live": "Live", "tab_log": "Log", "tab_wanted": "Wanted", "tab_dossier": "Dossier",
+        "tab_live": "Live", "tab_log": "Log", "tab_wanted": "Wanted", "tab_about": "About Lennart",
         "nav_label": "Main menu",
         "lang_label": "På svenska", "lang_short": "SV",
         "live_badge": "LIVE",
@@ -193,9 +196,9 @@ STRINGS = {
         "boxes_help": "The boxes show what the recognition sees. People are never shown as boxes.",
         "intro_title": "What is this?",
         "intro_text": "Lennart the squirrel has his own security station on a Swedish patio. A camera and an AI model recognise him, open the hatch and release a hazelnut. Everyone else gets ACCESS DENIED. Everything you see is real.",
-        "intro_more": "Read the dossier",
+        "intro_more": "About Lennart",
         "intro_close": "Got it",
-        "briefing": "BRIEFING",
+        "briefing": "BRIEFING", "screen_label": "THE SCREEN ON THE HOUSE",
         "stat_nuts": "NUTS TODAY", "stat_denied": "DENIED TODAY", "stat_threat": "THREAT LEVEL",
         "log_today": "INCIDENT LOG · TODAY", "log_all": "Full log",
         "viewers_title": "VIEWERS",
@@ -235,9 +238,15 @@ STRINGS = {
         "wanted_desc": "Wanted at Lennart's feeding station: everyone who tried to get in without clearance.",
         "vip_head": "AUTHORISED", "vip_text": "The only name on the guest list.",
         "vip_visits": "Visits", "vip_nuts": "Nuts", "vip_first": "First recorded",
-        "dossier_title": "Dossier",
-        "dossier_desc": "About Lennart the squirrel, the security station, how it was built and how pictures are handled.",
-        "dossier_lead": "Everything about the subject, the station and how it was built.",
+        "about_title": "About Lennart",
+        "about_desc": "About Lennart the squirrel and his security station: the house in 3D, how it works, how it was built and how pictures are handled.",
+        "about_lead": "Everything about the subject, the house and how the station was built.",
+        "d_house": "The house in 3D",
+        "d_house_text": "The Falu-red house that holds the station, version 9 of the 3D model. Everything is 3D printed. Drag to spin, scroll or pinch to zoom.",
+        "d_house_load": "Show in 3D", "d_house_size": "about 1.5 MB",
+        "d_house_roof": "Lift the roof", "d_house_reset": "Reset",
+        "d_house_alt": "Lennart's feeding station: a Falu-red house with white trim, grey roof, chimney, flower boxes and a lawn in front of the hatch",
+        "js_house_loading": "Loading the model …", "js_house_error": "The 3D model couldn't be shown in this browser.",
         "d_subject": "Subject",
         "d_species": "Species", "d_species_v": "Red squirrel (Sciurus vulgaris)",
         "d_status": "Status", "d_status_v": "Authorised",
@@ -261,9 +270,6 @@ STRINGS = {
         "s_version": "Station version", "s_message": "Message",
         "d_privacy": "Privacy",
         "d_privacy_text": "People are blurred in the live video. A picture showing a person is never published in the log: the event is kept, but the picture is withheld. The viewer counts use no cookie and store no IP address. Want a picture removed? Open an issue on GitHub.",
-        "d_demo": "The demo",
-        "d_demo_text": "Before the station existed for real, there was a demo of the log with AI-generated pictures (in Swedish).",
-        "d_demo_link": "Open the demo",
         "js_waking": "WAKING THE CAMERA …",
         "js_ai_none": "AI · NOTHING IN VIEW", "js_ai_one": "AI · 1 ANIMAL", "js_ai_many": "AI · {n} ANIMALS",
         "js_nosignal": "NO SIGNAL",
@@ -348,7 +354,7 @@ def render(page: str, lang: str, *, title: str, description: str, alt_path: str,
     tabs = "".join(
         f'<a href="{ROUTES[p][lang]}"{CURRENT if p == current else ""}>'
         f'{ICONS[p]}<span>{html.escape(STRINGS[lang]["tab_" + p])}</span></a>'
-        for p in ("live", "log", "wanted", "dossier"))
+        for p in ("live", "log", "wanted", "about"))
     layout = {"lang": lang, "title": title, "description": description, "head": "\n".join(head),
               "content": content, "tabs": tabs, "alt_path": alt_path,
               "i18n": json.dumps(js, ensure_ascii=False).replace("</", "<\\/"),
@@ -363,7 +369,7 @@ ICONS = {
     "live": _svg.format('<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/>'),
     "log": _svg.format('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
     "wanted": _svg.format('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'),
-    "dossier": _svg.format('<path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5"/>'),
+    "about": _svg.format('<path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5"/>'),
 }
 
 
