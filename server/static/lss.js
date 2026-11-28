@@ -263,6 +263,16 @@
       if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;
     }
     setInterval(tick, 500);
+    // Ibland glitchar skärmen av sig själv medan den väntar på besökare, som en äldre skärm ute i kylan.
+    const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function idleGlitch() {
+      const stamp = $("stamp");
+      if (stampKey === "waiting" && !document.hidden && !calm) {
+        stamp.classList.remove("glitch"); void stamp.offsetWidth; stamp.classList.add("glitch");
+      }
+      setTimeout(idleGlitch, 6000 + Math.random() * 14000);
+    }
+    setTimeout(idleGlitch, 3000 + Math.random() * 4000);
     async function refreshToday() {
       try {
         today = await getJSON("/api/today");

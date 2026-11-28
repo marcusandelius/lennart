@@ -127,17 +127,12 @@ button { font:inherit; color:inherit; }
 /* ---------- skärmen på huset (samma som stationens skärm) ----------
    Stationen ritar texten centrerad på en yta på 336 × 248 (trailerns mått) och skalar ned den till
    skärmens 320 × 240 (pi/main.py, access_screen). Här används samma proportioner, i procent av
-   skärmens bredd och höjd, så att webbens skärm ser ut som den riktiga. Ramen är husets framsida:
-   falurött, en vit list och skärmens svarta ram (2″ IPS, ST7789). */
+   skärmens bredd och höjd, så att webbens skärm ser ut som den riktiga, med skärmens svarta kant
+   (2″ IPS, ST7789). */
 .screenbox { display:flex; flex-direction:column; gap:.45rem; }
-.housefront {
-  padding:12px; border-radius:6px; background:#A23A2C;
-  background-image:repeating-linear-gradient(90deg, rgba(0,0,0,.07) 0 2px, transparent 2px 22px);
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.25), 0 10px 26px rgba(0,0,0,.45);
-}
-.housefront .stamp { border:5px solid #EEEBE3; }
+.housefront { border-radius:8px; box-shadow:0 10px 26px rgba(0,0,0,.45); }
 .stamp {
-  container-type:inline-size; position:relative; aspect-ratio:320 / 240; border-radius:3px; overflow:hidden;
+  container-type:inline-size; position:relative; aspect-ratio:320 / 240; border-radius:8px; overflow:hidden;
   background:#06120B; padding:0; box-shadow:inset 0 0 0 7px #1A1A1A;
 }
 /* pixelrutnät och glasets reflex */
@@ -158,18 +153,37 @@ button { font:inherit; color:inherit; }
 .stamp.waiting .big span:first-child { top:41.5%; }
 .stamp.waiting .big span:last-child { top:55.2%; }
 .screenbox .sub { margin:0; font-family:var(--mono); font-size:.86rem; color:var(--text); }
+/* Glitchen liknar stationens (pi/glitch.py): förskjutna band, rött och blått som glider isär och
+   några brusrader. Vid byte av läge, och ibland av sig själv medan skärmen väntar på besökare. */
+.stamp::before { content:""; position:absolute; inset:7px; z-index:2; pointer-events:none; opacity:0;
+  background:repeating-linear-gradient(0deg, transparent 0 9px, rgba(200,255,215,.22) 9px 10px, transparent 10px 23px,
+                                       rgba(255,255,255,.12) 23px 25px, transparent 25px 41px); }
 .stamp.glitch { animation:glitch .42s steps(2, end); }
+.stamp.glitch::before { animation:glitchnoise .42s steps(4, end); }
+.stamp.glitch .big span { animation:glitchtext .42s steps(3, end); }
 @keyframes glitch {
-  0% { transform:translateX(0); clip-path:inset(0 0 0 0); filter:none; }
-  20% { transform:translateX(-6px); clip-path:inset(10% 0 55% 0); filter:hue-rotate(60deg); }
-  40% { transform:translateX(5px); clip-path:inset(60% 0 8% 0); }
-  60% { transform:translateX(-3px); clip-path:inset(30% 0 35% 0); filter:hue-rotate(-40deg); }
-  80% { transform:translateX(2px); clip-path:inset(0 0 0 0); }
-  100% { transform:none; clip-path:inset(0 0 0 0); filter:none; }
+  0%, 100% { transform:none; }
+  25% { transform:translateX(-3px); }
+  50% { transform:translateX(2px); }
+  75% { transform:translateX(-1px); }
+}
+@keyframes glitchnoise {
+  0% { opacity:.9; transform:translateY(0); }
+  25% { opacity:.5; transform:translateY(-11px); }
+  50% { opacity:.85; transform:translateY(6px); }
+  75% { opacity:.6; transform:translateY(-4px); }
+  100% { opacity:0; transform:none; }
+}
+@keyframes glitchtext {
+  0% { transform:translate(-5px, -50%); text-shadow:-.06em 0 #FF2A5A, .06em 0 #2AD4FF; clip-path:inset(0 0 48% 0); }
+  33% { transform:translate(7px, -50%); text-shadow:.08em 0 #FF2A5A, -.08em 0 #2AD4FF; clip-path:inset(42% 0 0 0); }
+  66% { transform:translate(-2px, -50%) skewX(-8deg); text-shadow:-.04em 0 #FF2A5A, .04em 0 #2AD4FF; clip-path:none; }
+  100% { transform:translate(0, -50%); }
+}
 }
 @keyframes puls { 50% { opacity:.35; } }
 @media (prefers-reduced-motion: reduce) {
-  .stamp.glitch, .livedot::before, .osd.bl::before { animation:none; }
+  .stamp.glitch, .stamp.glitch::before, .stamp.glitch .big span, .livedot::before, .osd.bl::before { animation:none; }
 }
 
 /* ---------- startsidan ---------- */
@@ -353,3 +367,5 @@ button { font:inherit; color:inherit; }
 .house3d-btns .btn small { font-weight:400; opacity:.75; }
 .house3d-msg { position:absolute; left:12px; top:10px; margin:0; font-family:var(--mono); font-size:.82rem; color:var(--text); }
 @media (max-width:599px) { .house3d { aspect-ratio:4 / 5; } }
+.testgrid .wide { grid-column:1 / -1; }
+.testgrid .wide b { color:var(--green); }
