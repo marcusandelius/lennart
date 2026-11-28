@@ -1,10 +1,10 @@
 """Nockbjälke: förstärkning under takets nock, mellan de två takhalvorna.
 
 Taket består av två halvor som bara hålls ihop av två små fjärilsformade
-nockkilar (model/patch5.py). Bjälken ersätter kilarna: den har samma två
-kilar på ovansidan, som trycks in i de befintliga kilspåren, och en
-sammanhängande vinkel med en mittrygg under nocken som binder ihop halvorna
-längs nästan hela taket.
+nockkilar (model/patch5.py). Bjälken limmas på takets undersida över nocken:
+en bred vinkel med mittrygg som binder ihop halvorna längs nästan hela taket.
+De gamla kilarna sitter kvar. Bjälken har grunda urtag över dem, så att den
+ligger plant även om kilarna sticker ut lite.
 
 Måtten kommer från takets geometri i model/patch5.py (HANDOFF):
   takets undersida z = 240 − |x| · 80/85 (taklutning ca 43°), takskivan 6 mm,
@@ -14,6 +14,7 @@ Användning:  python3 tools/nockbjalke.py nockbjalke.stl
 Kräver:      pip install manifold3d trimesh numpy
 Utskrift:    som den kommer ut, med nocken uppåt och mittryggen och benen mot bädden.
              Inget stödmaterial behövs: benens undersida lutar ca 43°.
+Limning:     tvåkomponents epoxi på båda ytorna, slipade med grovt sandpapper.
 """
 
 import math
@@ -28,11 +29,13 @@ K = 80 / 85                                   # takets lutning
 COS = HW / math.hypot(HW, 80)
 zu = lambda x: PEAK - abs(x) * K              # takets undersida
 
-LEG_X = 22.0          # benens utbredning åt var sida om nocken (mm, vågrätt)
+LEG_X = 40.0          # benens utbredning åt var sida om nocken (mm, vågrätt), ger ca 55 mm limyta per sida
 LEG_T = 3.0 / COS     # benens tjocklek, 3 mm vinkelrätt mot taket
 RIB = 1.6             # halva mittryggens tjocklek
 Y0, Y1 = 28.0, 140.0  # bjälkens längd längs nocken, mellan kamerafästet och bakre gaveln [verifiera]
 KEYS_Y = (40.0, 110.0)
+POCKET_DEPTH = 1.0    # urtag över de gamla kilarna
+POCKET_MARGIN = 1.0   # urtaget är så här mycket större än kilen runt om
 
 
 def ccw(pts):
@@ -49,10 +52,10 @@ def bowtie(shrink=0.0):
     return [(-L, -w1), (0, -w0), (L, -w1), (L, w1), (0, w0), (-L, w1)]
 
 
-def key_solid(yc, shrink=0.06, depth=3.0):
+def key_solid(yc, shrink=0.06, depth=3.0, below=0.0):
     """Samma kil som i model/patch5.py: 0,06 mm mindre än spåret, för presspassning."""
     pl = CrossSection([ccw([(x, y + yc) for x, y in bowtie(shrink)])]).extrude(400).translate([0, 0, -100])
-    band = xz_prism([(-20, zu(20) - 0.01), (0, zu(0) - 0.01), (20, zu(20) - 0.01),
+    band = xz_prism([(-20, zu(20) - below), (0, zu(0) - below), (20, zu(20) - below),
                      (20, zu(20) + depth - shrink), (0, zu(0) + depth - shrink), (-20, zu(20) + depth - shrink)], -50, 250)
     return pl ^ band
 
@@ -64,7 +67,8 @@ def beam() -> Manifold:
                (-RIB, z_bed), (-RIB, zu(RIB) - LEG_T), (-LEG_X, zu(LEG_X) - LEG_T)]
     b = xz_prism(profile, Y0, Y1)
     for yc in KEYS_Y:
-        b += key_solid(yc)
+        # urtag i bjälkens ovansida, där de gamla kilarna sitter
+        b -= key_solid(yc, shrink=-POCKET_MARGIN, depth=0.5, below=POCKET_DEPTH)
     return b.translate([0, 0, -z_bed])         # bädden vid z = 0
 
 
