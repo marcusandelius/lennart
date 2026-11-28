@@ -6,13 +6,13 @@ Byggd 2026-11-28 efter konceptförslaget **A · Kontrollrummet** (Marcus val bla
 
 | Svenska | Engelska | Innehåll |
 |---|---|---|
-| `/` | `/en` | **Live.** Kameran som övervakningsmonitor med AI-rutor, klocka och REC. Bredvid visas stämpeln, som ser ut som stationens skärm: VÄNTAR PÅ BESÖKARE… eller ACCESS GRANTED/DENIED med glitch. Där finns också morgonens briefing, nötter i dag, nekade i dag, hotnivå, dagens incidentlogg och tittarsiffror. Inloggad admin ser dessutom **Testa stationen**. |
+| `/` | `/en` | **Live.** Kameran som övervakningsmonitor med AI-rutor, klocka och REC. Bredvid visas **skärmen på huset**, en kopia av stationens skärm i en ram som husets framsida (falurött, vit list, svart skärmram): VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED eller ACCESS DENIED med glitch, med samma typsnitt, storlek och placering som stationen ritar (`access_screen` i `pi/main.py`). Där finns också morgonens briefing, nötter i dag, nekade i dag, hotnivå, dagens incidentlogg och tittarsiffror. Inloggad admin ser dessutom **Testa stationen**. |
 | `/logg` | `/en/log` | **Loggen.** Alla besök, filtrerbara på insläppta och nekade, grupperade per dag. |
 | `/logg/<id>` | `/en/log/<id>` | **Rapporten** för ett besök: bilden med rutan och stämpeln, fakta, rapporttext och knappar för att dela och spara delningskortet. Inloggad admin kan ta bort händelsen. |
 | `/efterlysta` | `/en/wanted` | **Efterlysta.** Lennart som behörig, och en efterlysningsaffisch per art som nekats. |
-| `/dossier` | `/en/dossier` | **Dossiern.** Huvudpersonen, hur stationen fungerar, hårdvara, programvara, "Byggt med AI", teknisk status (det som förut var statussidan), integritet och länk till demon. |
+| `/om-lennart` | `/en/about` | **Om Lennart** (hette först Dossier). Huvudpersonen, **huset i 3D**, hur stationen fungerar, hårdvara, programvara, "Byggt med AI", teknisk status (det som förut var statussidan) och integritet. |
 
-`/status` leder till `/dossier#station`. `/demo`, `/admin` och `/admin/klipp` är oförändrade utom länken till startsidan.
+`/status` leder till `/om-lennart#station`, och `/dossier` och `/en/dossier` leder till Om Lennart. `/demo` finns kvar men länkas inte längre från sajten.
 
 Navigering: en flikrad längst ner på mobilen (vid tummen) och samma flikar överst på datorn. Språkknappen (EN/SV) uppe till höger leder till samma sida på det andra språket.
 
@@ -61,7 +61,7 @@ Sidorna är statiska mallar med korta JSON-svar, så att en rusning av besökare
 
 ## Trailern
 
-Dossiern har ett avsnitt för trailern som visas när länken finns. Lägg in den i `TRAILER_URL` i `server/webbplats.py` [länken saknas än].
+Om Lennart har ett avsnitt för trailern som visas när länken finns. Lägg in den i `TRAILER_URL` i `server/webbplats.py` [länken saknas än].
 
 ## Adminvyn (kontrollrummet)
 
@@ -79,3 +79,12 @@ Omgjord 2026-11-28 i samma stil som webbplatsen (`server/static/admin.css`). Fli
 Gamla adresser som `/admin#luckan` och `/admin#wifi` leder till rätt flik. Panelerna heter `p-<flik>`, så att `#flik` i adressen inte får sidan att hoppa.
 
 **Vägen dit från webbplatsen:** ett nedtonat lås i sidfoten leder till `/admin`. Den som är inloggad ser dessutom en ADMIN-knapp i sidhuvudet.
+
+## Huset i 3D
+
+Om Lennart visar 3D-modellen av huset, version 9 (med plockskivan), från förhandsgranskningen i claude.ai. `tools/house_model.py` gör om delarna till `server/static/model/house.json` och `house.bin.gz` (16-bitars hörn och index, ca 1,3 MB komprimerat). Visaren är `server/static/house3d.js` med three.js r128 (`server/static/vendor/`, MIT). Allt ligger på vår egen server och skickas gzip-komprimerat. Sidan visar först en bild av huset (`house-poster.jpg`). Modellen hämtas när besökaren trycker **Visa i 3D**. Den snurrar sakta tills man rör den. Det går att dra, zooma och lyfta av taket.
+
+## Briefingen och solen
+
+Briefingen på startsidan tar hänsyn till solen. Ekorrar är dagdjur och ser dåligt i mörker, så före soluppgången står det att Lennart sover, och efter solnedgången att han har gått och lagt sig och när solen går upp igen. Tiderna räknas ut på servern med solekvationen (`sun_times` i `server/events.py`, noggrann på ett par minuter) för en ungefärlig ort, i dag **Stockholm [verifiera ort]**. Stationens exakta position används aldrig. `/api/today` har också fältet `sun`.
+
