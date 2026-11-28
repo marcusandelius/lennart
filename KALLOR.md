@@ -62,6 +62,9 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Coolify | Hosting av webbdelen | https://coolify.io |
 | Cloudflare | DNS för lennart.cam | https://www.cloudflare.com |
 | Raspberry Pi OS (Bookworm) | Operativsystem på Pi:n | https://www.raspberrypi.com/software/ |
+| NetworkManager och `nmcli` (GPL-2.0-or-later) | Wifi i adminvyn: visa nätet, sparade nät och nät i närheten, lägga till och ta bort nät (`pi/wifi.py`). Ingår i Raspberry Pi OS. | https://networkmanager.dev |
+| polkit (LGPL-2.0-or-later) | Regel som låter stationens konto ändra wifi utan `sudo` (docs/SETUP-PI.md, steg 7b). Ingår i Raspberry Pi OS. | https://github.com/polkit-org/polkit |
+| systemd (LGPL-2.1-or-later) | Tjänsterna på Pi:n, omstart av GitHub-runnern, och `systemctl show` för runnerns status (`pi/runner.py`). Ingår i Raspberry Pi OS. | https://systemd.io |
 
 ## Hårdvara
 

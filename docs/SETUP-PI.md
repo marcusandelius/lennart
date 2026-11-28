@@ -242,6 +242,26 @@ rm -f .runner .credentials .credentials_rsaparams .runner_migrated .credentials_
 
 4. Installera och starta tjänsten igen: `sudo ./svc.sh install <du>` och `sudo ./svc.sh start`.
 
+### 5e. Runnern startar om sig själv
+
+**Varför:** Tjänsten som `svc.sh` installerar startas inte om av systemd om runnern stannar. Med en liten tilläggsfil ("drop-in") startar systemd om den efter en minut, hur många gånger som helst. Filen ligger bredvid GitHubs tjänstefil och ändrar inget i den. En minut mellan försöken räcker för att nätet ska hinna komma tillbaka, och ger inte en ström av loggfiler om felet sitter kvar.
+
+Omstart hjälper inte om registreringen är borttagen hos GitHub. Då visar adminvyn det under **Översikt → Stationen**, och runnern registreras om enligt stegen ovan.
+
+Filen finns i repot som [`pi/system/runner-omstart.conf`](../pi/system/runner-omstart.conf) och kopieras till Pi:n vid varje deploy. Installera den bredvid runnerns tjänstefil:
+
+```bash
+sudo install -D -m 0644 ~/lennart-app/system/runner-omstart.conf /etc/systemd/system/actions.runner.marcusandelius-lennart.lennart-pi.service.d/omstart.conf
+```
+
+```bash
+sudo systemctl daemon-reload
+```
+
+✅ **Klart när:** `systemctl show actions.runner.marcusandelius-lennart.lennart-pi.service -p Restart -p RestartUSec` visar `Restart=always` och `RestartUSec=1min`.
+
+**Status på lennart.cam:** stationens program läser av runnerns status med `systemctl` och letar efter kända fel i runnerns logg (`_diag/Runner_*.log`). Det visas bara i adminvyn, under **Översikt → Stationen**, aldrig på den publika statussidan.
+
 ---
 
 ## Steg 6 – systemd-tjänsten för appen
@@ -294,6 +314,28 @@ chmod 600 ~/.config/lennart/.env
 ```
 
 ✅ **Klart när:** `ls -l ~/.config/lennart/.env` visar `-rw-------`.
+
+---
+
+## Steg 7b – Wifi från adminvyn
+
+**Varför:** I adminvyn (fliken **Wifi**) syns vilket nät stationen är ansluten till, vilka nät som är sparade och vilka som finns i närheten. Där kan nät också läggas till och tas bort. Stationens program gör det med `nmcli`, NetworkManagers kommandoradsverktyg. Att *läsa* fungerar för alla konton. Att *ändra* kräver normalt att någon är inloggad vid Pi:n eller använder `sudo`, och stationens program körs i bakgrunden utan inloggning. En polkit-regel ger ditt konto, och bara det, rätt att ändra nätverksinställningarna. Polkit är systemet som avgör vilka program som får göra vad i Linux.
+
+Regeln finns i repot som [`pi/system/50-lennart-wifi.rules`](../pi/system/50-lennart-wifi.rules). Den tillåter tre saker: ändra sparade nät (`settings.modify.system`), styra nätverket (`network-control`) och söka efter nät (`wifi.scan`). Inget annat. Kör som ditt eget konto. `sed` byter `LENNART_USER` i filen mot ditt användarnamn (`$USER`):
+
+```bash
+sed "s/LENNART_USER/$USER/" ~/lennart-app/system/50-lennart-wifi.rules | sudo tee /etc/polkit-1/rules.d/50-lennart-wifi.rules
+```
+
+Polkit läser in regeln direkt. Ingen omstart behövs.
+
+✅ **Klart när:** fliken **Wifi** i adminvyn visar de sparade näten, och **Sök igen** ger en lista med nät i närheten.
+
+**Säkerhetsspärrar:**
+- Nätet stationen är ansluten till just nu kan inte tas bort från adminvyn, och inte heller det sista sparade nätet.
+- Ett nytt nät ansluts inte direkt. NetworkManager byter dit först när det nuvarande nätet inte nås. Ett felskrivet lösenord gör alltså inte att stationen tappar kontakten.
+- Lösenordet skickas från adminvyn via servern till stationen och sparas bara i NetworkManager på Pi:n. Det skrivs aldrig i loggarna, varken på servern eller på Pi:n, och läses aldrig tillbaka.
+- Medan `nmcli` sparar nätet syns lösenordet en kort stund som argument till kommandot. Det kan bara andra konton på Pi:n se, och stationen har bara ditt konto.
 
 ---
 

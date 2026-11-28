@@ -16,6 +16,7 @@ Pi:n behöver öppna några portar.
 
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -121,6 +122,10 @@ DEVICE_KEYS = ("camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "l
 SERVOS = ("doser", "lucka")
 TEST_S = 3                      # så länge servona rör sig vid ett test från statussidan
 FLASH_SCREENS = ("granted", "denied")
+FLASH_S = (2, 30)               # så länge ACCESS-bilden får visas, i sekunder
+GIVE_NUT_FLASH_S = 8            # ACCESS GRANTED när admin ger en nöt från översikten
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+MAX_ADMIN_VIEWERS = 3       # adminvyns kamerabild räknas för sig och fungerar även när livebilden är av
 COMMAND_MAX_AGE_S = 20      # äldre kommandon kastas, så att inget servo rör sig långt senare
 
 MAX_VIEWERS = 25            # skyddar Pi:ns uppkoppling och servern
@@ -267,8 +272,76 @@ def validate_command(cmd: dict, values: dict) -> dict:
         # Visa ACCESS GRANTED eller ACCESS DENIED en kort stund, sedan tillbaka till det vanliga läget.
         if cmd.get("screen") not in FLASH_SCREENS:
             raise ValueError("Okänd skärmbild")
-        return {"action": "display_flash", "screen": cmd["screen"]}
+        out = {"action": "display_flash", "screen": cmd["screen"]}
+        if "seconds" in cmd:
+            seconds = cmd["seconds"]
+            if isinstance(seconds, bool) or not isinstance(seconds, int) or not FLASH_S[0] <= seconds <= FLASH_S[1]:
+                raise ValueError(f"Tiden ska vara ett heltal mellan {FLASH_S[0]} och {FLASH_S[1]} sekunder")
+            out["seconds"] = seconds
+        return out
+    if action == "give_nut":
+        # Översikten: ACCESS GRANTED, luckan öppnas långsamt och en nöt matas ut. Luckan stängs med en egen knapp.
+        if values["lucka_open_angle"] == values["lucka_closed_angle"]:
+            raise ValueError("Spara luckans stängda och öppna läge först (fliken Luckan).")
+        return {"action": "give_nut", "seconds": GIVE_NUT_FLASH_S,
+                "lucka": validate_command({"action": "move", "servo": "lucka",
+                                           "angle": values["lucka_open_angle"], "slow": True}, values),
+                "dispense": validate_command({"action": "test_dispense"}, values)}
+    if action == "wifi_refresh":
+        return {"action": "wifi_refresh"}
+    if action == "wifi_add":
+        ssid, password, hidden = cmd.get("ssid"), cmd.get("password", ""), cmd.get("hidden", False)
+        if not isinstance(ssid, str) or not 1 <= len(ssid.encode()) <= 32 or any(ord(c) < 32 for c in ssid):
+            raise ValueError("Nätets namn ska vara 1–32 tecken.")
+        if not isinstance(password, str) or not valid_wifi_password(password):
+            raise ValueError("Lösenordet ska vara 8–63 tecken, eller tomt för ett öppet nät.")
+        if not isinstance(hidden, bool):
+            raise ValueError("hidden ska vara sant eller falskt")
+        return {"action": "wifi_add", "ssid": ssid, "password": password, "hidden": hidden}
+    if action == "wifi_delete":
+        if not isinstance(cmd.get("uuid"), str) or not UUID_RE.match(cmd["uuid"]):
+            raise ValueError("Ogiltigt nät")
+        return {"action": "wifi_delete", "uuid": cmd["uuid"]}
     raise ValueError("Okänt kommando")
+
+
+def valid_wifi_password(password: str) -> bool:
+    """WPA2: 8–63 vanliga tecken, eller 64 hexadecimala. Tomt = öppet nät."""
+    if password == "":
+        return True
+    if len(password) == 64:
+        return all(c in "0123456789abcdefABCDEF" for c in password)
+    return 8 <= len(password) <= 63 and all(32 <= ord(c) < 127 for c in password)
+
+
+def masked(cmd: dict) -> dict:
+    """Kommandot utan wifilösenord, för loggar."""
+    return {k: ("•••" if k == "password" and v else v) for k, v in cmd.items()}
+
+
+def _text(value, limit: int) -> str:
+    return value[:limit] if isinstance(value, str) else ""
+
+
+def clean_wifi(raw: dict) -> dict:
+    """Stationens wifirapport, bara kända fält och rimliga längder. Innehåller aldrig lösenord."""
+    def num(v):
+        return v if isinstance(v, int) and not isinstance(v, bool) and -1000 <= v <= 1000 else None
+    cur = raw.get("current") if isinstance(raw.get("current"), dict) else None
+    saved = [n for n in raw.get("saved", []) if isinstance(n, dict)][:30] if isinstance(raw.get("saved"), list) else []
+    nearby = [n for n in raw.get("nearby", []) if isinstance(n, dict)][:30] if isinstance(raw.get("nearby"), list) else []
+    result = raw.get("result") if isinstance(raw.get("result"), dict) else None
+    return {
+        "current": {"ssid": _text(cur.get("ssid"), 64), "signal": num(cur.get("signal"))} if cur else None,
+        "saved": [{"uuid": n["uuid"] if UUID_RE.match(_text(n.get("uuid"), 36)) else "",
+                   "name": _text(n.get("name"), 64), "ssid": _text(n.get("ssid"), 64),
+                   "autoconnect": n.get("autoconnect") is True, "priority": num(n.get("priority")),
+                   "active": n.get("active") is True} for n in saved],
+        "nearby": [{"ssid": _text(n.get("ssid"), 64), "signal": num(n.get("signal")),
+                    "security": _text(n.get("security"), 40), "in_use": n.get("in_use") is True} for n in nearby],
+        "result": {"id": num(result.get("id")) if isinstance(result.get("id"), int) else None,
+                   "ok": result.get("ok") is True, "text": _text(result.get("text"), 300)} if result else None,
+    }
 
 
 class Settings:
@@ -357,6 +430,7 @@ class LiveRelay:
         self.settings = settings
         self.cond = threading.Condition()
         self.viewers = 0
+        self.admin_viewers = 0             # adminvyns kamerabild, räknas inte som besökare
         self.frame: bytes | None = None
         self.frame_id = 0
         self.frame_time = 0.0
@@ -365,23 +439,31 @@ class LiveRelay:
 
     @property
     def wanted(self) -> bool:
-        return self.settings.values["live_enabled"] and self.viewers > 0
+        return (self.settings.values["live_enabled"] and self.viewers > 0) or self.admin_viewers > 0
 
     def notify(self) -> None:
         with self.cond:
             self.cond.notify_all()
 
-    def add_viewer(self) -> bool:
+    def add_viewer(self, admin: bool = False) -> bool:
         with self.cond:
-            if self.viewers >= MAX_VIEWERS:
-                return False
-            self.viewers += 1
+            if admin:
+                if self.admin_viewers >= MAX_ADMIN_VIEWERS:
+                    return False
+                self.admin_viewers += 1
+            else:
+                if self.viewers >= MAX_VIEWERS:
+                    return False
+                self.viewers += 1
             self.cond.notify_all()  # väck Pi:ns väntande anrop
             return True
 
-    def remove_viewer(self) -> None:
+    def remove_viewer(self, admin: bool = False) -> None:
         with self.cond:
-            self.viewers = max(0, self.viewers - 1)
+            if admin:
+                self.admin_viewers = max(0, self.admin_viewers - 1)
+            else:
+                self.viewers = max(0, self.viewers - 1)
             self.cond.notify_all()
 
     def add_command(self, cmd: dict) -> int:
@@ -430,14 +512,14 @@ class LiveRelay:
             self.frame_time = time.time()
             self.cond.notify_all()
 
-    def wait_frame(self, last_id: int, timeout: float) -> tuple[int, bytes] | None:
-        """Vänta på en bild som är nyare än last_id. None om ingen kommer eller livebilden stängs av."""
+    def wait_frame(self, last_id: int, timeout: float, admin: bool = False) -> tuple[int, bytes] | None:
+        """Vänta på en bild som är nyare än last_id. None om ingen kommer eller livebilden stängs av.
+        Adminvyns kamerabild fortsätter även när livebilden är avstängd för besökarna."""
+        def allowed():
+            return admin or self.settings.values["live_enabled"]
         with self.cond:
-            ok = self.cond.wait_for(
-                lambda: self.frame_id != last_id or not self.settings.values["live_enabled"],
-                timeout=timeout,
-            )
-            if not ok or not self.settings.values["live_enabled"] or self.frame is None:
+            ok = self.cond.wait_for(lambda: self.frame_id != last_id or not allowed(), timeout=timeout)
+            if not ok or not allowed() or self.frame is None:
                 return None
             return self.frame_id, self.frame
 

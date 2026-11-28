@@ -1,0 +1,12 @@
+// Polkit-regel för Lennarts matstation. Se docs/SETUP-PI.md, steg 7b.
+// Ger stationens konto (LENNART_USER byts mot kontots namn vid installationen) rätt att
+// ändra sparade wifinät, styra nätverket och söka efter nät, så att wifi kan hanteras
+// från adminvyn på lennart.cam. Inget annat tillåts.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "LENNART_USER" &&
+        (action.id == "org.freedesktop.NetworkManager.settings.modify.system" ||
+         action.id == "org.freedesktop.NetworkManager.network-control" ||
+         action.id == "org.freedesktop.NetworkManager.wifi.scan")) {
+        return polkit.Result.YES;
+    }
+});

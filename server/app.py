@@ -48,7 +48,7 @@ import re
 import admin
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
-                  RESOLUTIONS, LiveRelay, Settings, validate_command)
+                  RESOLUTIONS, LiveRelay, Settings, clean_wifi, masked, validate_command)
 
 PORT = int(os.environ.get("PORT", "8000"))
 DEVICE_TOKEN = os.environ.get("LENNART_DEVICE_TOKEN", "")
@@ -80,8 +80,13 @@ ALLOWED_FIELDS = {
     "servo_info": str,
     "recording_ok": bool,
     "recording_info": str,
+    "wifi": str,
+    "runner": str,
+    "runner_info": str,
 }
-LONG_FIELDS = ("message", "servo_info", "recording_info", "display_info", "demo_info")
+LONG_FIELDS = ("message", "servo_info", "recording_info", "display_info", "demo_info", "runner_info")
+# Visas bara i adminvyn. Wifinätets namn kan avslöja var stationen står.
+PRIVATE_FIELDS = ("wifi", "runner", "runner_info")
 
 HERE = Path(__file__).parent
 PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("index", "demo", "admin", "login", "clips")}
@@ -104,6 +109,7 @@ STATIC_FILES = {
 
 _lock = threading.Lock()
 _history: deque = deque(maxlen=50)  # i minnet: nollställs vid omstart
+_wifi: dict = {}                    # stationens senaste wifirapport, bara för adminvyn
 
 settings = Settings(DATA_DIR)
 relay = LiveRelay(settings)
@@ -122,7 +128,7 @@ def clean_report(raw: dict) -> dict:
     return report
 
 
-def status_payload() -> dict:
+def status_payload(public: bool = False) -> dict:
     with _lock:
         latest = _history[-1] if _history else None
         count = len(_history)
@@ -131,13 +137,24 @@ def status_payload() -> dict:
         return {"online": False, "seen_ago_s": None, "report": None,
                 "server_version": SERVER_VERSION, "heartbeats": 0}
     ago = now - latest["received_at"]
+    report = latest["report"]
+    if public:
+        report = {k: v for k, v in report.items() if k not in PRIVATE_FIELDS}
     return {
         "online": ago < STALE_AFTER_S,
         "seen_ago_s": round(ago),
-        "report": latest["report"],
+        "report": report,
         "server_version": SERVER_VERSION,
         "heartbeats": count,
     }
+
+
+def wifi_payload() -> dict | None:
+    with _lock:
+        if not _wifi:
+            return None
+        return {**{k: v for k, v in _wifi.items() if k != "received_at"},
+                "age_s": round(time.time() - _wifi["received_at"])}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -238,11 +255,16 @@ class Handler(BaseHTTPRequestHandler):
             # En timme i webbläsarens cache räcker, och ändringar syns snart efter en deploy.
             self._send(200, body, content_type, "public, max-age=3600")
         elif path == "/api/status":
-            self._json(200, status_payload())
+            self._json(200, status_payload(public=True))
         elif path == "/api/live/info":
             self._json(200, relay.info())
         elif path == "/live.mjpg":
-            self._stream_live()
+            # ?admin=1 är adminvyns kamerabild: kräver inloggning och fungerar även när livebilden är av.
+            admin_view = parse_qs(urlparse(self.path).query).get("admin") == ["1"]
+            if admin_view and not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            self._stream_live(admin_view)
         elif path == "/api/live/wait":
             if self._device_ok():
                 query = parse_qs(urlparse(self.path).query)
@@ -279,6 +301,7 @@ class Handler(BaseHTTPRequestHandler):
                 "live": relay.info(),
                 "status": status_payload(),
                 "clips": clips.summary(),
+                "wifi": wifi_payload(),
             })
         elif path == "/admin/klipp":
             if self._admin_ok():
@@ -360,17 +383,17 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass  # webbläsaren avbröt, till exempel när man spolar
 
-    def _stream_live(self) -> None:
+    def _stream_live(self, admin_view: bool = False) -> None:
         """Skicka livebilden som en ström av JPEG-bilder (multipart/x-mixed-replace).
 
         Webbläsaren visar strömmen i en vanlig <img>. Strömmen slutar efter
         max_view_min minuter, när admin stänger av livebilden, eller när Pi:n
         slutar skicka bilder.
         """
-        if not settings.values["live_enabled"]:
+        if not settings.values["live_enabled"] and not admin_view:
             self._json(503, {"fel": "Livebilden är avstängd"})
             return
-        if not relay.add_viewer():
+        if not relay.add_viewer(admin_view):
             self._json(503, {"fel": "Många tittar just nu. Försök igen om en stund."})
             return
         try:
@@ -383,9 +406,9 @@ class Handler(BaseHTTPRequestHandler):
             deadline = time.monotonic() + settings.values["max_view_min"] * 60
             last_id, last_frame_at = relay.frame_id, time.monotonic()  # vänta på en färsk bild
             while time.monotonic() < deadline:
-                got = relay.wait_frame(last_id, timeout=5)
+                got = relay.wait_frame(last_id, timeout=5, admin=admin_view)
                 if got is None:
-                    if not settings.values["live_enabled"]:
+                    if not settings.values["live_enabled"] and not admin_view:
                         break
                     if time.monotonic() - last_frame_at > NO_FRAME_GIVE_UP_S:
                         break
@@ -398,7 +421,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass  # besökaren stängde fliken
         finally:
-            relay.remove_viewer()
+            relay.remove_viewer(admin_view)
 
     # ---------- POST ----------
 
@@ -413,6 +436,15 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 _history.append({"received_at": time.time(), "report": clean_report(raw)})
             self._json(200, {"ok": True})
+        elif path == "/api/device/wifi":
+            if self._device_ok():
+                raw = self._read_json(MAX_BODY)
+                if raw is None:
+                    return
+                with _lock:
+                    _wifi.clear()
+                    _wifi.update(clean_wifi(raw), received_at=time.time())
+                self._json(200, {"ok": True})
         elif path == "/api/device/settings":
             if self._device_ok():
                 raw = self._read_json(64 * 1024)
@@ -506,7 +538,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"fel": str(e)})
                 return
             command_id = relay.add_command(cmd)
-            print(f"Admin skickade kommando {command_id}: {cmd}", flush=True)
+            print(f"Admin skickade kommando {command_id}: {masked(cmd)}", flush=True)  # aldrig wifilösenord i loggen
             reply = {"ok": True, "id": command_id}
             if not status_payload()["online"]:
                 reply["varning"] = "Stationen hörs inte av. Kommandot kastas om det inte hämtas inom 20 sekunder."

@@ -90,11 +90,13 @@ class Heartbeat:
         data.update(self.status_fn())
         return {k: v for k, v in data.items() if v is not None}
 
-    def send_once(self) -> bool:
-        body = json.dumps(self.report()).encode()
+    def post(self, path: str, data: dict) -> bool:
+        """Skicka JSON till servern med enhetsnyckeln. Används även av wifi.py."""
+        if not self.enabled:
+            return False
         req = urllib.request.Request(
-            f"{self.url}/api/heartbeat",
-            data=body,
+            f"{self.url}{path}",
+            data=json.dumps(data).encode(),
             method="POST",
             headers={
                 "Content-Type": "application/json",
@@ -104,13 +106,15 @@ class Heartbeat:
         )
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
-                ok = resp.status == 200
+                return resp.status == 200
         except urllib.error.HTTPError as e:
-            print(f"Heartbeat nekades av servern: {e.code}", flush=True)
-            ok = False
+            print(f"Servern nekade {path}: {e.code}", flush=True)
         except (urllib.error.URLError, OSError) as e:
-            print(f"Heartbeat nådde inte servern: {e}", flush=True)
-            ok = False
+            print(f"Nådde inte servern ({path}): {e}", flush=True)
+        return False
+
+    def send_once(self) -> bool:
+        ok = self.post("/api/heartbeat", self.report())
         if ok and self.last_ok is not True:
             print("Heartbeat: kontakt med servern", flush=True)
         self.last_ok = ok

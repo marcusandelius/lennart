@@ -27,7 +27,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import glitch
+import runner
 import settings_backup
+import wifi
 from demo import DemoMode
 from display import HEIGHT, WIDTH, Display
 from heartbeat import Heartbeat
@@ -219,12 +221,19 @@ def main() -> int:
         if uploader.last_error:
             rec_info += f" · {uploader.last_error}"
         report.update({"recording_ok": recorder.ok, "recording_info": rec_info[:200]})
+        # Wifi och GitHub-runnern visas bara i adminvyn, aldrig på den publika statussidan.
+        runner_state, runner_info = runner.status()
+        report.update({"wifi": wifi_manager.summary(), "runner": runner_state, "runner_info": runner_info})
         if problems:
             report["message"] = " · ".join(problems)[:200]
         return report
 
     heartbeat = Heartbeat(status)
+    wifi_manager = wifi.WifiManager(heartbeat.post)
     heartbeat.start()
+    if heartbeat.enabled:
+        # Sparade nät och nät i närheten till adminvyn, en gång vid start och sedan när admin ber om det.
+        threading.Timer(10, wifi_manager.report).start()
 
     # Senaste kamerabilden delas med livebilden, som skickar den när någon tittar.
     latest = {"rgb": None}
@@ -236,15 +245,26 @@ def main() -> int:
         print(f"Nya inställningar från lennart.cam: {config}", flush=True)
 
     def on_commands(commands: list) -> None:
+        def flash(screen: str, seconds: float) -> None:
+            if screen in ACCESS_SCREENS:
+                # Sluttiden sätts först, så att huvudslingan aldrig ser bilden med en gammal sluttid.
+                display_requests["flash_until"] = time.monotonic() + seconds
+                display_requests["flash"] = screen
+
         for cmd in commands:
-            print(f"Kommando från lennart.cam: {cmd}", flush=True)
-            if cmd.get("action") == "display_restart":
+            action = cmd.get("action", "")
+            print(f"Kommando från lennart.cam: {wifi.masked(cmd)}", flush=True)  # aldrig wifilösenord i loggen
+            if action == "display_restart":
                 display_requests["restart"] = True
-            elif cmd.get("action") == "display_flash":
-                if cmd.get("screen") in ACCESS_SCREENS:
-                    # Sluttiden sätts först, så att huvudslingan aldrig ser bilden med en gammal sluttid.
-                    display_requests["flash_until"] = time.monotonic() + FLASH_S
-                    display_requests["flash"] = cmd["screen"]
+            elif action == "display_flash":
+                flash(cmd.get("screen"), cmd.get("seconds", FLASH_S))
+            elif action == "give_nut":
+                # Översikten i adminvyn: ACCESS GRANTED, luckan upp och en nöt. Servona tar ett steg i taget.
+                flash("granted", cmd.get("seconds", FLASH_S))
+                servo.submit(cmd["lucka"])
+                servo.submit(cmd["dispense"])
+            elif action.startswith("wifi_"):
+                wifi_manager.handle(cmd)
             else:
                 servo.submit(cmd)
 

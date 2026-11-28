@@ -171,6 +171,24 @@
   details.more summary { cursor:pointer; font-weight:700; color:var(--ink-2); }
   details.more[open] summary { margin-bottom:.4rem; }
 
+  /* Styr stationen (översikten) */
+  .control { display:grid; gap:1rem; grid-template-columns:minmax(0, 3fr) minmax(12rem, 2fr); align-items:start; }
+  @media (max-width:40rem) { .control { grid-template-columns:1fr; } }
+  .control .preview img { margin-top:0; }
+  .camoff { display:grid; place-items:center; aspect-ratio:16/9; border-radius:10px; background:var(--paper); border:1px dashed var(--line); color:var(--ink-2); text-align:center; padding:1rem; }
+  .actions { display:grid; gap:.5rem; }
+  .actions button { width:100%; font-size:1.05rem; padding:.8rem 1rem; }
+  button.granted { background:var(--granted); color:#fff; }
+  button.denied { background:var(--denied); color:#fff; }
+
+  /* Wifi */
+  input[type=text], input[type=password] { font:inherit; padding:.45rem .65rem; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); width:100%; max-width:20rem; }
+  .netlist { list-style:none; margin:0; padding:0; display:grid; gap:.4rem; }
+  .netlist li { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; padding:.6rem .8rem; border-radius:10px; background:var(--paper); border:1px solid var(--line); }
+  .netlist .net b { overflow-wrap:anywhere; } .netlist .net small { display:block; color:var(--ink-2); font-size:.85rem; }
+  .netlist button { padding:.35rem .8rem; font-size:.9rem; }
+  .badge { display:inline-block; font-size:.78rem; font-weight:800; padding:.1rem .5rem; border-radius:999px; background:var(--granted); color:#fff; margin-left:.4rem; vertical-align:middle; }
+
   .preview img { width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; border-radius:10px; margin-top:.75rem; }
 
   /* Kvitto längst ner: sparat, skickat eller fel */
@@ -212,20 +230,41 @@
       <button role="tab" id="tab-dosering" aria-controls="dosering" data-tab="dosering"><span class="dot" data-dot="servo"></span>Nötdosering</button>
       <button role="tab" id="tab-luckan" aria-controls="luckan" data-tab="luckan"><span class="dot" data-dot="servo"></span>Luckan</button>
       <button role="tab" id="tab-servokort" aria-controls="servokort" data-tab="servokort"><span class="dot" data-dot="servo"></span>Servokort</button>
+      <button role="tab" id="tab-wifi" aria-controls="wifi" data-tab="wifi"><span class="dot" data-dot="wifi"></span>Wifi</button>
     </div>
 
     <!-- ===================== Översikt ===================== -->
     <section role="tabpanel" id="oversikt" aria-labelledby="tab-oversikt" hidden>
+      <div class="card">
+        <h2>Styr stationen</h2>
+        <div class="control">
+          <div class="preview">
+            <img id="ovcam" alt="Livebild från kameran vid matstationen" hidden>
+            <div class="camoff" id="ovcamoff">Kameran visas inte just nu.</div>
+            <div class="buttons"><button type="button" class="secondary" id="ovcambtn">Visa kameran</button>
+              <span class="hint" style="margin:0">Fungerar även när livebilden är av för besökarna.</span></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="granted" id="ov-give">Ge nöt</button>
+            <p class="hint" style="margin:-.2rem 0 .3rem">ACCESS GRANTED en stund, luckan öppnas och en nöt matas ut.</p>
+            <button type="button" class="secondary" id="ov-close">Stäng luckan</button>
+            <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
+            <p class="hint" style="margin:-.2rem 0 0">Visar bara ACCESS DENIED på skärmen. Inget servo rör sig.</p>
+          </div>
+        </div>
+      </div>
       <div class="tiles">
         <button class="tile" data-goto="kamera"><span class="name"><span class="dot" data-dot="camera"></span>Kamera</span><span class="what" id="ov-camera">–</span></button>
         <button class="tile" data-goto="skarmen"><span class="name"><span class="dot" data-dot="display"></span>Skärmen</span><span class="what" id="ov-display">–</span></button>
         <button class="tile" data-goto="dosering"><span class="name"><span class="dot" data-dot="servo"></span>Servon</span><span class="what" id="ov-servo">–</span></button>
         <button class="tile" data-goto="inspelning"><span class="name"><span class="dot" data-dot="recording"></span>Inspelning</span><span class="what" id="ov-recording">–</span></button>
         <button class="tile" data-goto="livebild"><span class="name"><span class="dot" data-dot="live"></span>Livebild</span><span class="what" id="ov-live">–</span></button>
+        <button class="tile" data-goto="wifi"><span class="name"><span class="dot" data-dot="wifi"></span>Wifi</span><span class="what" id="ov-wifi">–</span></button>
       </div>
       <div class="card">
         <h2>Stationen</h2>
         <p class="warn" id="ov-message" hidden></p>
+        <p class="warn" id="ov-runnerwarn" hidden></p>
         <dl class="facts">
           <dt>Senast hörd av</dt><dd id="ov-seen">–</dd>
           <dt>Temperatur</dt><dd id="ov-temp">–</dd>
@@ -233,6 +272,7 @@
           <dt>Igång sedan</dt><dd id="ov-uptime">–</dd>
           <dt>Version på stationen</dt><dd id="ov-version">–</dd>
           <dt>Version på servern</dt><dd id="ov-sversion">–</dd>
+          <dt>Uppdateringar (GitHub-runnern)</dt><dd id="ov-runner">–</dd>
         </dl>
       </div>
     </section>
@@ -282,7 +322,7 @@
       </div>
       <div class="card preview">
         <h2>Förhandsvisning</h2>
-        <p class="lead">Samma bild som besökarna ser. Räknas som en tittare medan den är öppen.</p>
+        <p class="lead">Samma bild som besökarna ser. Fungerar även när livebilden är avstängd för besökarna, och räknas inte som en besökare.</p>
         <button type="button" id="previewbtn">Visa kamerabilden</button>
         <img id="previewimg" alt="Livebild från kameran vid matstationen" hidden>
       </div>
@@ -776,6 +816,47 @@
             </div>
           </div>
         </details>
+      </div>
+    </section>
+
+    <!-- ===================== Wifi ===================== -->
+    <section role="tabpanel" id="wifi" aria-labelledby="tab-wifi" hidden>
+      <div class="card">
+        <h2>Wifi</h2>
+        <div class="status" id="wifistatus"><span class="dot"></span><p>–</p></div>
+        <p class="hint" id="wifiresult" aria-live="polite"></p>
+      </div>
+      <div class="card">
+        <h2>Sparade nät</h2>
+        <p class="lead">Stationen ansluter själv till det sparade nät som finns i närheten. Nätet den är ansluten till nu, och det sista sparade nätet, kan inte tas bort härifrån.</p>
+        <ul class="netlist" id="wifisaved"><li>Väntar på stationen …</li></ul>
+      </div>
+      <div class="card">
+        <h2>Lägg till ett nät</h2>
+        <p class="lead">Nätet sparas på stationen och används när det nuvarande inte nås. Finns nätet redan byts bara lösenordet. Lösenordet skickas till stationen och sparas inte på servern.</p>
+        <form id="wifiform" autocomplete="off">
+          <div class="field">
+            <label for="wifi_ssid">Nätets namn</label>
+            <div><input type="text" id="wifi_ssid" list="wifinearby_list" maxlength="32" required autocomplete="off" spellcheck="false">
+              <datalist id="wifinearby_list"></datalist></div>
+          </div>
+          <div class="field">
+            <label for="wifi_pw">Lösenord</label>
+            <div><input type="password" id="wifi_pw" maxlength="64" autocomplete="new-password" spellcheck="false">
+              <label class="check" style="margin-top:.4rem"><input type="checkbox" id="wifi_showpw"> Visa lösenordet</label>
+              <p class="hint">8–63 tecken. Lämna tomt för ett öppet nät.</p></div>
+          </div>
+          <div class="field">
+            <span class="label">Dolt nät</span>
+            <div><label class="check"><input type="checkbox" id="wifi_hidden"> Nätet syns inte i listan nedan</label></div>
+          </div>
+          <div class="buttons"><button type="submit">Spara nätet</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Nät i närheten</h2>
+        <ul class="netlist" id="wifinearby"><li>Väntar på stationen …</li></ul>
+        <div class="buttons"><button type="button" class="secondary" id="wifiscan">Sök igen</button><span class="hint" id="wifiage" style="margin:0"></span></div>
       </div>
     </section>
   </main>
@@ -1321,7 +1402,99 @@
     }
   }));
 
+  // ---------- styr stationen (översikten) ----------
+  $("ov-give").addEventListener("click", () => command({ action: "give_nut" }, "Ge nöt"));
+  $("ov-close").addEventListener("click", () => {
+    if (!S || S.lucka_open_angle === S.lucka_closed_angle) { toast("Spara luckans stängda och öppna läge först (fliken Luckan).", "no"); return; }
+    command({ action: "move", servo: "lucka", angle: S.lucka_closed_angle, slow: true }, "Stäng luckan");
+  });
+  // Kamerabilden i översikten startar när fliken visas, om admin inte har stängt den.
+  // Den stängs när fliken byts eller sidan inte syns, så att stationen inte skickar bilder i onödan.
+  function ovCamWanted() { try { return localStorage.getItem("lennart-ovcam") !== "av"; } catch (e) { return true; } }
+  function ovCamStart() {
+    const img = $("ovcam");
+    if (!img.hidden) return;
+    img.src = "/live.mjpg?admin=1&t=" + Date.now(); img.hidden = false;
+    $("ovcamoff").hidden = true; $("ovcambtn").textContent = "Stäng kameran";
+  }
+  function ovCamStop() {
+    const img = $("ovcam");
+    img.removeAttribute("src"); img.hidden = true;
+    $("ovcamoff").hidden = false; $("ovcambtn").textContent = "Visa kameran";
+  }
+  $("ovcambtn").addEventListener("click", () => {
+    const on = $("ovcam").hidden;
+    try { localStorage.setItem("lennart-ovcam", on ? "på" : "av"); } catch (e) {}
+    on ? ovCamStart() : ovCamStop();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { ovCamStop(); stopPreview(); }
+    else if (currentTab === "oversikt" && ovCamWanted()) ovCamStart();
+  });
+
+  // ---------- wifi ----------
+  let wifiSent = null;       // id för senaste wifikommandot, så att svaret kan visas
+  async function wifiCommand(cmd, label) {
+    const { ok, s } = await post("/api/admin/servo", cmd);
+    if (!ok) { toast(s.fel || "Kunde inte skicka.", "no"); return; }
+    wifiSent = s.id;
+    if (s.varning) toast(s.varning, "no"); else toast(`${label}: skickat till stationen.`, "ok");
+    $("wifiresult").textContent = "Väntar på svar från stationen …";
+    setTimeout(load, 3000); setTimeout(load, 8000);
+  }
+  $("wifi_showpw").addEventListener("change", e => { $("wifi_pw").type = e.target.checked ? "text" : "password"; });
+  $("wifiform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const ssid = $("wifi_ssid").value, password = $("wifi_pw").value;
+    if (password && (password.length < 8 || password.length > 64)) { toast("Lösenordet ska vara 8–63 tecken, eller tomt för ett öppet nät.", "no"); return; }
+    if (!password && !confirm(`Spara ${ssid} som ett öppet nät utan lösenord?`)) return;
+    await wifiCommand({ action: "wifi_add", ssid, password, hidden: $("wifi_hidden").checked }, `Spara ${ssid}`);
+    $("wifi_pw").value = "";   // lösenordet ligger inte kvar i sidan
+  });
+  $("wifiscan").addEventListener("click", () => wifiCommand({ action: "wifi_refresh" }, "Sök efter nät"));
+  function li(html) { const el = document.createElement("li"); el.innerHTML = html; return el; }
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  function renderWifi(w, rep, on) {
+    const summary = rep.wifi;
+    const connected = on && summary && summary !== "Inte ansluten till wifi";
+    setDots("wifi", on ? !!connected : undefined);
+    const text = !on ? "Stationen hörs inte av." : !summary ? "Ingen uppgift från stationen än. Den behöver den nya versionen."
+      : connected ? `Ansluten till ${summary}` : "Inte ansluten till wifi (kanske 4G eller kabel).";
+    setStatus("wifistatus", on ? !!connected : undefined, text, on && rep.network ? `Internet går via ${rep.network}.` : "");
+    $("ov-wifi").textContent = text;
+    if (!w) return;
+    if (w.result && w.result.id === wifiSent) {
+      $("wifiresult").textContent = w.result.text; wifiSent = null;
+      toast(w.result.text, w.result.ok ? "ok" : "no");
+    }
+    $("wifiage").textContent = `Senast från stationen: ${ago(w.age_s)}.`;
+    const saved = $("wifisaved"); saved.replaceChildren();
+    if (!w.saved.length) saved.append(li("Inga sparade nät hittades. Saknar stationen NetworkManager?"));
+    for (const n of w.saved) {
+      const name = n.ssid || n.name, extra = n.ssid && n.name !== n.ssid ? ` · sparat som ${esc(n.name)}` : "";
+      const el = li(`<span class="net"><b>${esc(name)}</b>${n.active ? '<span class="badge">ansluten</span>' : ""}<small>${n.autoconnect ? "Ansluter automatiskt" : "Ansluter inte automatiskt"}${extra}</small></span>`);
+      if (!n.active && w.saved.length > 1 && n.uuid) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "secondary"; b.textContent = "Ta bort";
+        b.addEventListener("click", () => { if (confirm(`Ta bort ${name} från stationen?`)) wifiCommand({ action: "wifi_delete", uuid: n.uuid }, `Ta bort ${name}`); });
+        el.append(b);
+      }
+      saved.append(el);
+    }
+    const near = $("wifinearby"); near.replaceChildren();
+    $("wifinearby_list").innerHTML = w.nearby.map(n => `<option value="${esc(n.ssid)}">`).join("");
+    if (!w.nearby.length) near.append(li("Inga nät hittades."));
+    const savedNames = new Set(w.saved.map(n => n.ssid));
+    for (const n of w.nearby) {
+      const el = li(`<span class="net"><b>${esc(n.ssid)}</b>${n.in_use ? '<span class="badge">ansluten</span>' : ""}<small>Signal ${n.signal ?? "–"} % · ${esc(n.security)}${savedNames.has(n.ssid) ? " · sparat" : ""}</small></span>`);
+      const b = document.createElement("button"); b.type = "button"; b.className = "secondary"; b.textContent = "Välj";
+      b.addEventListener("click", () => { $("wifi_ssid").value = n.ssid; $("wifi_pw").focus(); });
+      el.append(b); near.append(el);
+    }
+  }
+  let wifiAge = null;        // hur gammal stationens senaste wifirapport är, i sekunder
+
   // ---------- flikar ----------
+  var currentTab = null;
   const tabs = [...$$("[role=tab]")];
   function showTab(name, focus = false) {
     if (!tabs.some(t => t.dataset.tab === name)) name = "oversikt";
@@ -1332,7 +1505,11 @@
       if (on && focus) t.focus();
     });
     history.replaceState(null, "", `#${name}`);
-    if (name !== "kamera") stopPreview();  // förhandsvisningen räknas som tittare, så stäng den
+    currentTab = name;
+    if (name !== "kamera") stopPreview();  // stäng kamerabilden när den inte syns
+    if (name === "oversikt" && ovCamWanted()) ovCamStart(); else ovCamStop();
+    // Wififliken ber stationen om en färsk lista om den senaste är äldre än en minut.
+    if (name === "wifi" && (wifiAge === null || wifiAge > 60)) wifiCommand({ action: "wifi_refresh" }, "Hämta wifi");
   }
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => showTab(t.dataset.tab));
@@ -1350,7 +1527,7 @@
   }
   $("previewbtn").addEventListener("click", () => {
     const img = $("previewimg");
-    if (img.hidden) { img.src = "/live.mjpg?t=" + Date.now(); img.hidden = false; $("previewbtn").textContent = "Stäng"; }
+    if (img.hidden) { img.src = "/live.mjpg?admin=1&t=" + Date.now(); img.hidden = false; $("previewbtn").textContent = "Stäng"; }
     else stopPreview();
   });
   showTab(location.hash.slice(1));
@@ -1417,6 +1594,11 @@
     $("ov-sversion").textContent = st.server_version || "–";
     $("ov-message").hidden = !(on && rep.message);
     $("ov-message").textContent = rep.message ? `Meddelande från stationen: ${rep.message}` : "";
+    const runnerNames = { active: "Igång", activating: "Startar om", failed: "Har stannat", inactive: "Inte igång", problem: "Igång, men har problem", missing: "Saknas" };
+    $("ov-runner").textContent = !rep.runner ? (on ? "Ingen uppgift än" : "–") : `${runnerNames[rep.runner] || rep.runner}. ${rep.runner_info || ""}`;
+    const runnerBad = on && rep.runner && rep.runner !== "active";
+    $("ov-runnerwarn").hidden = !runnerBad;
+    $("ov-runnerwarn").textContent = runnerBad ? `GitHub-runnern: ${rep.runner_info || runnerNames[rep.runner] || rep.runner} Nya versioner når inte stationen förrän den fungerar igen.` : "";
 
     // Kamera
     setDots("camera", known(rep.camera_ok));
@@ -1457,6 +1639,10 @@
     $("viewers").textContent = `${s.live.viewers} av högst ${s.live.max_viewers}`;
     $("lastframe").textContent = s.live.last_frame_age_s == null ? "ingen än" : `${s.live.last_frame_age_s} s sedan`;
     $("ov-live").textContent = !S.live_enabled ? "Avstängd för besökarna." : `På för besökarna. ${s.live.viewers} tittar just nu.`;
+
+    // Wifi
+    wifiAge = s.wifi ? s.wifi.age_s : null;
+    renderWifi(s.wifi, rep, on);
   }
 
   load();
