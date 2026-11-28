@@ -12,7 +12,8 @@ Måtten kommer från takets geometri i model/patch5.py (HANDOFF):
   takets undersida z = 240 − |x| · 80/85 (taklutning ca 43°), takskivan 6 mm,
   kilspår vid y = 40 och 110 mm, 26 × 13 mm, 3 mm djupa.
 
-Användning:  python3 tools/nockbjalke.py nockbjalke.stl
+Användning:  python3 tools/nockbjalke.py nockbjalke.stl          (hel mittrygg)
+             python3 tools/nockbjalke.py nockbjalke-latt.stl --latt  (mittstolpar vid tvärbjälkarna)
 Kräver:      pip install manifold3d trimesh numpy
 Utskrift:    som den kommer ut, med nocken uppåt och mittryggen och benen mot bädden.
              Inget stödmaterial behövs: benens undersida lutar ca 43°.
@@ -43,7 +44,8 @@ POCKET_DEPTH = 1.0    # urtag över de gamla kilarna
 POCKET_MARGIN = 1.0   # urtaget är så här mycket större än kilen runt om
 TIE_W, TIE_T = 8.0, 3.0   # tvärbjälkarnas bredd längs nocken och tjocklek
 FOOT = 3.0            # plan fot längs benens nederkant, så att de inte börjar som en knivsegg mot bädden
-APEX_CUT = 2.0        # nocken fasas av så mycket (mm, lodrätt), så att bjälken inte rider på takets innernock
+APEX_CUT = 2.0
+RIB_POSTS = "--latt" in sys.argv   # lätt variant: mittryggen bara som stolpar vid tvärbjälkarna        # nocken fasas av så mycket (mm, lodrätt), så att bjälken inte rider på takets innernock
 
 
 def ccw(pts):
@@ -72,16 +74,22 @@ def beam() -> Manifold:
     z_bed = zu(LEG_X) - LEG_T                 # benens nedre kant blir bädden
     xc = APEX_CUT / K                         # där fasen möter takets undersida
     xf = LEG_X - FOOT
-    profile = [(-LEG_X, zu(LEG_X)), (-xc, PEAK - APEX_CUT), (xc, PEAK - APEX_CUT), (LEG_X, zu(LEG_X)),
-               (LEG_X, z_bed), (xf, z_bed), (xf, zu(xf) - LEG_T),
-               (RIB, zu(RIB) - LEG_T), (RIB, z_bed), (-RIB, z_bed), (-RIB, zu(RIB) - LEG_T),
-               (-xf, zu(xf) - LEG_T), (-xf, z_bed), (-LEG_X, z_bed)]
-    b = xz_prism(profile, Y0, Y1)
+    legs = [(-LEG_X, zu(LEG_X)), (-xc, PEAK - APEX_CUT), (xc, PEAK - APEX_CUT), (LEG_X, zu(LEG_X)),
+            (LEG_X, z_bed), (xf, z_bed), (xf, zu(xf) - LEG_T), (0, PEAK - LEG_T),
+            (-xf, zu(xf) - LEG_T), (-xf, z_bed), (-LEG_X, z_bed)]
+    rib = [(-RIB, z_bed), (RIB, z_bed), (RIB, zu(RIB) - LEG_T + 0.5), (-RIB, zu(RIB) - LEG_T + 0.5)]
+    b = xz_prism(legs, Y0, Y1)
     # tvärbjälkar i benens nederkant: i båda ändar och i mitten
     tie = [(-LEG_X, z_bed), (LEG_X, z_bed), (LEG_X, z_bed + TIE_T), (-LEG_X, z_bed + TIE_T)]
     mid = (Y0 + Y1) / 2
-    for y0 in (Y0, mid - TIE_W / 2, Y1 - TIE_W):
+    ties = (Y0, mid - TIE_W / 2, Y1 - TIE_W)
+    for y0 in ties:
         b += xz_prism(tie, y0, y0 + TIE_W)
+    if RIB_POSTS:
+        for y0 in ties:                       # mittstolpar, en vid varje tvärbjälke
+            b += xz_prism(rib, y0, y0 + TIE_W)
+    else:
+        b += xz_prism(rib, Y0, Y1)            # hel mittrygg
     for yc in KEYS_Y:
         # urtag i bjälkens ovansida, där de gamla kilarna sitter
         b -= key_solid(yc, shrink=-POCKET_MARGIN, depth=0.5, below=POCKET_DEPTH)
@@ -89,7 +97,8 @@ def beam() -> Manifold:
 
 
 def main() -> int:
-    out = sys.argv[1] if len(sys.argv) > 1 else "nockbjalke.stl"
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    out = args[0] if args else "nockbjalke.stl"
     m = beam().to_mesh()
     mesh = trimesh.Trimesh(np.array(m.vert_properties)[:, :3], np.array(m.tri_verts), process=True)
     mesh.export(out)
