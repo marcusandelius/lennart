@@ -1,0 +1,82 @@
+"""Nockbjälke: förstärkning under takets nock, mellan de två takhalvorna.
+
+Taket består av två halvor som bara hålls ihop av två små fjärilsformade
+nockkilar (model/patch5.py). Bjälken ersätter kilarna: den har samma två
+kilar på ovansidan, som trycks in i de befintliga kilspåren, och en
+sammanhängande vinkel med en mittrygg under nocken som binder ihop halvorna
+längs nästan hela taket.
+
+Måtten kommer från takets geometri i model/patch5.py (HANDOFF):
+  takets undersida z = 240 − |x| · 80/85 (taklutning ca 43°), takskivan 6 mm,
+  kilspår vid y = 40 och 110 mm, 26 × 13 mm, 3 mm djupa.
+
+Användning:  python3 tools/nockbjalke.py nockbjalke.stl
+Kräver:      pip install manifold3d trimesh numpy
+Utskrift:    som den kommer ut, med nocken uppåt och mittryggen och benen mot bädden.
+             Inget stödmaterial behövs: benens undersida lutar ca 43°.
+"""
+
+import math
+import sys
+
+import numpy as np
+import trimesh
+from manifold3d import CrossSection, Manifold
+
+HW, PEAK = 85.0, 240.0
+K = 80 / 85                                   # takets lutning
+COS = HW / math.hypot(HW, 80)
+zu = lambda x: PEAK - abs(x) * K              # takets undersida
+
+LEG_X = 22.0          # benens utbredning åt var sida om nocken (mm, vågrätt)
+LEG_T = 3.0 / COS     # benens tjocklek, 3 mm vinkelrätt mot taket
+RIB = 1.6             # halva mittryggens tjocklek
+Y0, Y1 = 28.0, 140.0  # bjälkens längd längs nocken, mellan kamerafästet och bakre gaveln [verifiera]
+KEYS_Y = (40.0, 110.0)
+
+
+def ccw(pts):
+    a = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
+    return pts if a > 0 else pts[::-1]
+
+
+def xz_prism(pts, y0, y1):
+    return CrossSection([ccw(pts)]).extrude(y1 - y0).rotate([90, 0, 0]).translate([0, y1, 0])
+
+
+def bowtie(shrink=0.0):
+    w0, w1, L = 3.0 - shrink, 6.5 - shrink, 13.0 - shrink
+    return [(-L, -w1), (0, -w0), (L, -w1), (L, w1), (0, w0), (-L, w1)]
+
+
+def key_solid(yc, shrink=0.06, depth=3.0):
+    """Samma kil som i model/patch5.py: 0,06 mm mindre än spåret, för presspassning."""
+    pl = CrossSection([ccw([(x, y + yc) for x, y in bowtie(shrink)])]).extrude(400).translate([0, 0, -100])
+    band = xz_prism([(-20, zu(20) - 0.01), (0, zu(0) - 0.01), (20, zu(20) - 0.01),
+                     (20, zu(20) + depth - shrink), (0, zu(0) + depth - shrink), (-20, zu(20) + depth - shrink)], -50, 250)
+    return pl ^ band
+
+
+def beam() -> Manifold:
+    z_bed = zu(LEG_X) - LEG_T                 # benens nedre kant blir bädden
+    profile = [(-LEG_X, zu(LEG_X)), (0, PEAK), (LEG_X, zu(LEG_X)),
+               (LEG_X, zu(LEG_X) - LEG_T), (RIB, zu(RIB) - LEG_T), (RIB, z_bed),
+               (-RIB, z_bed), (-RIB, zu(RIB) - LEG_T), (-LEG_X, zu(LEG_X) - LEG_T)]
+    b = xz_prism(profile, Y0, Y1)
+    for yc in KEYS_Y:
+        b += key_solid(yc)
+    return b.translate([0, 0, -z_bed])         # bädden vid z = 0
+
+
+def main() -> int:
+    out = sys.argv[1] if len(sys.argv) > 1 else "nockbjalke.stl"
+    m = beam().to_mesh()
+    mesh = trimesh.Trimesh(np.array(m.vert_properties)[:, :3], np.array(m.tri_verts), process=True)
+    mesh.export(out)
+    ext = mesh.bounds[1] - mesh.bounds[0]
+    print(f"{out}: {ext[0]:.1f} × {ext[1]:.1f} × {ext[2]:.1f} mm, {mesh.volume / 1000:.1f} cm³, vattentät: {mesh.is_watertight}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
