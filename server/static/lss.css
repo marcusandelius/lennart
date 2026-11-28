@@ -100,6 +100,7 @@ button { font:inherit; color:inherit; }
 .monitor .scan { position:absolute; inset:0; pointer-events:none;
   background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px); }
 .osd { position:absolute; font-family:var(--mono); font-weight:700; font-size:.72rem; color:var(--bright); background:rgba(6,18,11,.72); padding:2px 6px; pointer-events:none; letter-spacing:.04em; }
+.osd.ai { top:34px; left:8px; color:var(--green); }   /* visar att AI-rutorna är på, även när inget syns */
 .osd.tl { top:8px; left:8px; } .osd.tr { top:8px; right:8px; font-variant-numeric:tabular-nums; }
 .osd.bl { bottom:8px; left:8px; display:flex; align-items:center; gap:6px; color:var(--red); background:none; }
 .osd.bl::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--red); animation:puls 1.6s ease-in-out infinite; }

@@ -139,6 +139,7 @@ STRINGS = {
         "d_demo_link": "Öppna demon",
         # Skripten
         "js_waking": "VÄCKER KAMERAN …",
+        "js_ai_none": "AI · INGET I BILD", "js_ai_one": "AI · 1 DJUR", "js_ai_many": "AI · {n} DJUR",
         "js_nosignal": "SIGNAL SAKNAS",
         "js_offline": "Stationen hörs inte av just nu. Bilden startar av sig själv när den är tillbaka.",
         "js_off": "Livebilden är avstängd just nu.",
@@ -264,6 +265,7 @@ STRINGS = {
         "d_demo_text": "Before the station existed for real, there was a demo of the log with AI-generated pictures (in Swedish).",
         "d_demo_link": "Open the demo",
         "js_waking": "WAKING THE CAMERA …",
+        "js_ai_none": "AI · NOTHING IN VIEW", "js_ai_one": "AI · 1 ANIMAL", "js_ai_many": "AI · {n} ANIMALS",
         "js_nosignal": "NO SIGNAL",
         "js_offline": "The station can't be reached right now. The picture starts by itself when it's back.",
         "js_off": "The live picture is switched off right now.",

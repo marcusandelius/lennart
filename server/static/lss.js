@@ -200,9 +200,14 @@
       const { ctx, cw, ch } = Detbox.prepare($("boxes"));
       const t = watching && mode && msg.hidden ? shownTime() : Date.now() / 1000 + clockOffset;
       $("osdclock").textContent = clockS(t);
-      if (!watching || !showBoxes || !mode || !msg.hidden) return;
+      const ai = $("osdai");
+      if (!watching || !showBoxes || !mode || !msg.hidden) { ai.hidden = true; return; }
       let look = null;
       for (const lk of looks) if (lk.t <= t + 0.2 && t - lk.t < 1.6 && (!look || lk.t > look.t)) look = lk;
+      // Raden i bilden visar att AI-rutorna är på, och hur många djur den ser just nu.
+      const n = look ? look.items.length : 0;
+      ai.hidden = false;
+      ai.textContent = n === 0 ? L.ai_none : n === 1 ? L.ai_one : L.ai_many.replace("{n}", n);
       if (!look) return;
       const el = mode === "hls" ? video : img;
       const contain = document.fullscreenElement === monitor;
