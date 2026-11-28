@@ -39,6 +39,37 @@
   .msg { min-height:1.4em; margin:0; font-weight:600; }
   .msg.no { color:var(--denied); }
   .head-actions { display:flex; gap:.6rem; align-items:center; }
+  /* Markering och listvy */
+  .seg { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+  .seg button { background:transparent; color:var(--ink-2); padding:.35rem .8rem; border-radius:9px; font-size:.92rem; }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:var(--paper); }
+  .check { display:inline-flex; align-items:center; gap:.45rem; font-weight:600; cursor:pointer; }
+  input[type=checkbox] { width:1.15rem; height:1.15rem; accent-color:var(--ink); margin:0; cursor:pointer; }
+  .clip { position:relative; }
+  .clip .pick { position:absolute; top:.45rem; left:.45rem; z-index:1; background:rgba(255,255,255,.9); border-radius:7px; padding:.25rem; line-height:0; }
+  .clip.selected { outline:3px solid var(--ink); outline-offset:-1px; }
+  table.list { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .list th, .list td { text-align:left; padding:.45rem .6rem; border-top:1px solid var(--line); vertical-align:middle; }
+  .list th { border-top:0; font-size:.85rem; color:var(--ink-2); font-weight:700; }
+  .list td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .list tr.row { cursor:pointer; } .list tr.row:hover td { background:color-mix(in srgb, var(--ink) 4%, transparent); }
+  .list tr.selected td { background:color-mix(in srgb, var(--ink) 9%, transparent); }
+  .list img { width:6rem; aspect-ratio:16/9; object-fit:cover; border-radius:6px; background:#000; display:block; }
+  .badge { display:inline-block; font-size:.8rem; font-weight:700; padding:.1rem .5rem; border-radius:999px; background:var(--granted); color:#fff; }
+  .muted { color:var(--ink-2); }
+  @media (max-width:40rem) { .list .wide { display:none; } .list img { width:4.5rem; } }
+  .bulk { position:sticky; bottom:.75rem; z-index:5; display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; padding:.6rem .8rem;
+          background:var(--ink); color:var(--paper); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.25); }
+  .bulk[hidden] { display:none; }
+  .bulk b { margin-right:.25rem; }
+  .bulk select { font:inherit; padding:.4rem .5rem; border-radius:9px; border:0; }
+  .bulk button { background:var(--paper); color:var(--ink); padding:.4rem .8rem; }
+  .bulk button.danger { background:var(--denied); color:#fff; border:0; }
+  .bulk button.plain { background:transparent; color:var(--paper); border:1px solid color-mix(in srgb, var(--paper) 40%, transparent); }
+  dialog.confirm { width:min(30rem, 92vw); }
+  dialog.confirm .bar { padding:1.1rem 1.2rem 1.2rem; }
+  dialog.confirm h2 { margin:0; font-size:1.2rem; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   kbd { font:inherit; font-size:.8rem; border:1px solid var(--line); border-radius:4px; padding:0 .3rem; }
 </style>
 </head>
@@ -67,9 +98,26 @@
       <span class="spacer"></span>
       <span class="meta" id="usage"></span>
       <a class="button secondary" href="/api/admin/clips.csv">Exportera CSV</a>
+      <button type="button" class="danger" id="delall">Radera alla</button>
+    </div>
+    <div class="toolbar">
+      <label class="check"><input type="checkbox" id="selectall"> <span id="selectalltext">Markera alla som visas</span></label>
+      <span class="spacer"></span>
+      <div class="seg" role="group" aria-label="Visning">
+        <button type="button" data-view="grid" aria-pressed="true">Rutnät</button>
+        <button type="button" data-view="list" aria-pressed="false">Lista</button>
+      </div>
     </div>
     <p class="msg" id="msg" role="status"></p>
-    <div class="grid" id="grid"></div>
+    <div id="grid"></div>
+    <div class="bulk" id="bulk" hidden>
+      <b id="bulkcount">0 markerade</b>
+      <select id="bulklabel" aria-label="Märk markerade klipp som"></select>
+      <button type="button" id="bulkunlabel" class="plain">Ta bort märkning</button>
+      <button type="button" id="bulkdelete" class="danger">Radera</button>
+      <span class="spacer"></span>
+      <button type="button" id="bulknone" class="plain">Avmarkera</button>
+    </div>
   </main>
 </div>
 
@@ -89,9 +137,27 @@
   </div>
 </dialog>
 
+<dialog id="delalldialog" class="confirm" aria-labelledby="delalltitle">
+  <form method="dialog" class="bar">
+    <h2 id="delalltitle">Radera alla klipp?</h2>
+    <p id="delalltext" style="margin:0"></p>
+    <label class="check"><input type="checkbox" id="delallstation" checked> Töm också stationens kö</label>
+    <p class="meta" style="margin:0">Klipp som stationen spelat in men inte laddat upp än raderas på stationen. Annars laddas de upp efteråt och dyker upp här igen.</p>
+    <div class="row">
+      <span class="spacer"></span>
+      <button type="submit" value="cancel" class="secondary">Avbryt</button>
+      <button type="submit" value="ok" class="danger">Radera alla</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
   const $ = id => document.getElementById(id);
   let clips = [], labels = {}, filter = "alla", current = null;
+  const selected = new Set();   // markerade klipp, behålls när listan laddas om
+  let lastPicked = null;        // för att markera ett intervall med Skift
+  let view = "grid";
+  try { view = localStorage.getItem("lennart-klippvy") === "list" ? "list" : "grid"; } catch (e) {}
 
   const when = iso => {
     const d = new Date(iso);
@@ -105,15 +171,22 @@
       `<button type="button" class="chip" data-id="${c.id}" data-label="${key}" aria-pressed="${c.label === key}" title="Tangent ${i + 1}">${esc(text)}</button>`).join("");
   }
 
+  const pickBox = c => `<input type="checkbox" data-pick="${c.id}" ${selected.has(c.id) ? "checked" : ""} aria-label="Markera klippet från ${esc(when(c.started))}">`;
+
   function render() {
     const counts = { alla: clips.length, omarkta: clips.filter(c => !c.label).length };
     for (const k of Object.keys(labels)) counts[k] = clips.filter(c => c.label === k).length;
     const names = { alla: "Alla", omarkta: "Omärkta", ...labels };
     $("filters").innerHTML = Object.entries(names).filter(([k]) => k === "alla" || k === "omarkta" || counts[k])
       .map(([k, t]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${filter === k}">${esc(t)}<span class="n">${counts[k]}</span></button>`).join("");
+    document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === view));
     const list = visible();
-    $("grid").innerHTML = list.length ? list.map(c => `
-      <article class="clip">
+    const empty = `<p class="empty">${clips.length ? "Inga klipp med det här valet." : "Inga klipp än. Slå på inspelningen i adminvyn."}</p>`;
+    if (!list.length) $("grid").innerHTML = empty;
+    else if (view === "grid") {
+      $("grid").innerHTML = `<div class="grid">${list.map(c => `
+      <article class="clip${selected.has(c.id) ? " selected" : ""}">
+        <span class="pick">${pickBox(c)}</span>
         <button type="button" class="thumb" data-open="${c.id}" aria-label="Spela upp klippet från ${esc(when(c.started))}">
           <img src="/api/admin/clips/${c.id}.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
           <span class="dur">${c.duration_s != null ? Math.round(c.duration_s) + " s" : ""}</span>
@@ -123,7 +196,50 @@
           <span class="meta">${c.width || "?"} × ${c.height || "?"}, ${((c.size || 0) / 1e6).toFixed(1)} MB${c.peak_motion != null ? `, rörelse ${c.peak_motion} ‰` : ""}</span>
           <div class="labels">${labelButtons(c)}</div>
         </div>
-      </article>`).join("") : `<p class="empty">${clips.length ? "Inga klipp med det här valet." : "Inga klipp än. Slå på inspelningen i adminvyn."}</p>`;
+      </article>`).join("")}</div>`;
+    } else {
+      $("grid").innerHTML = `<table class="list"><thead><tr><th><span class="sr-only">Markera</span></th><th>Bild</th><th>Tid</th>
+        <th class="num">Längd</th><th class="num wide">Storlek</th><th class="num wide">Rörelse</th><th>Märkning</th></tr></thead><tbody>${list.map(c => `
+        <tr class="row${selected.has(c.id) ? " selected" : ""}" data-row="${c.id}">
+          <td>${pickBox(c)}</td>
+          <td><img src="/api/admin/clips/${c.id}.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></td>
+          <td><time datetime="${esc(c.started || "")}">${esc(when(c.started))}</time></td>
+          <td class="num">${c.duration_s != null ? Math.round(c.duration_s) + " s" : "–"}</td>
+          <td class="num wide">${((c.size || 0) / 1e6).toFixed(1)} MB</td>
+          <td class="num wide">${c.peak_motion != null ? c.peak_motion + " ‰" : "–"}</td>
+          <td>${c.label ? `<span class="badge">${esc(labels[c.label] || c.label)}</span>` : '<span class="muted">Omärkt</span>'}</td>
+        </tr>`).join("")}</tbody></table>`;
+    }
+    renderBulk();
+  }
+
+  function renderBulk() {
+    const list = visible(), shown = list.filter(c => selected.has(c.id)).length;
+    $("bulk").hidden = selected.size === 0;
+    $("bulkcount").textContent = `${selected.size} markerade${shown < selected.size ? ` (${selected.size - shown} syns inte med det här valet)` : ""}`;
+    $("selectall").checked = list.length > 0 && shown === list.length;
+    $("selectall").indeterminate = shown > 0 && shown < list.length;
+    $("selectalltext").textContent = `Markera alla som visas (${list.length})`;
+  }
+
+  function pick(id, on, range) {
+    const list = visible().map(c => c.id);
+    if (range && lastPicked && list.includes(lastPicked)) {
+      const [a, b] = [list.indexOf(lastPicked), list.indexOf(id)].sort((x, y) => x - y);
+      list.slice(a, b + 1).forEach(i => on ? selected.add(i) : selected.delete(i));
+    } else if (on) selected.add(id); else selected.delete(id);
+    lastPicked = id;
+    render();
+  }
+
+  async function bulk(body, done) {
+    const r = await fetch("/api/admin/clips/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (r.status === 401) { location.href = "/admin/login"; return null; }
+    const s = await r.json().catch(() => ({}));
+    if (!r.ok) { $("msg").className = "msg no"; $("msg").textContent = s.fel || "Det gick inte."; return null; }
+    $("msg").className = "msg"; $("msg").textContent = done(s);
+    await load();
+    return s;
   }
 
   async function load() {
@@ -131,6 +247,11 @@
     if (r.status === 401) { location.href = "/admin/login"; return; }
     const s = await r.json();
     clips = s.clips; labels = s.labels;
+    const ids = new Set(clips.map(c => c.id));
+    for (const id of [...selected]) if (!ids.has(id)) selected.delete(id);   // raderade klipp
+    if ($("bulklabel").options.length <= 1) {
+      $("bulklabel").innerHTML = `<option value="">Märk som …</option>` + Object.entries(labels).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("");
+    }
     $("usage").textContent = `${(s.bytes / 1e9).toFixed(2)} av ${(s.max_bytes / 1024 ** 3).toFixed(0)} GB`;
     render();
   }
@@ -165,11 +286,52 @@
   function close() { $("video").pause(); $("video").removeAttribute("src"); $("video").load(); current = null; if ($("player").open) $("player").close(); }
 
   document.addEventListener("click", e => {
+    const box = e.target.closest("[data-pick]");
+    if (box) { pick(box.dataset.pick, box.checked, e.shiftKey); return; }
+    const row = e.target.closest("[data-row]");
+    if (row && !e.target.closest("button, a, input")) { open(row.dataset.row); return; }
     const t = e.target.closest("button");
     if (!t) return;
+    if (t.dataset.view) {
+      view = t.dataset.view;
+      try { localStorage.setItem("lennart-klippvy", view); } catch (err) {}
+      render(); return;
+    }
     if (t.dataset.filter) { filter = t.dataset.filter; render(); }
     else if (t.dataset.label) setLabel(t.dataset.id, t.dataset.label);
     else if (t.dataset.open) open(t.dataset.open);
+  });
+  $("selectall").addEventListener("change", e => {
+    for (const c of visible()) e.target.checked ? selected.add(c.id) : selected.delete(c.id);
+    render();
+  });
+  $("bulknone").addEventListener("click", () => { selected.clear(); render(); });
+  $("bulklabel").addEventListener("change", async e => {
+    const label = e.target.value; e.target.value = "";
+    if (!label) return;
+    await bulk({ action: "label", ids: [...selected], label }, s => `${s.changed} klipp märkta som ${labels[label]}.`);
+  });
+  $("bulkunlabel").addEventListener("click", () =>
+    bulk({ action: "label", ids: [...selected], label: null }, s => `Märkningen borttagen från ${s.changed} klipp.`));
+  $("bulkdelete").addEventListener("click", async () => {
+    const n = selected.size;
+    if (!confirm(`Radera ${n} markerade klipp? Det går inte att ångra.`)) return;
+    const s = await bulk({ action: "delete", ids: [...selected] }, s => `${s.removed} klipp raderade.`);
+    if (s) selected.clear(), render();
+  });
+  $("delall").addEventListener("click", () => {
+    $("delalltext").textContent = clips.length
+      ? `Alla ${clips.length} klipp på servern raderas, även märkta klipp. Det går inte att ångra. Exportera CSV först om du vill spara märkningarna.`
+      : "Det finns inga klipp på servern just nu.";
+    $("delalldialog").returnValue = "";
+    $("delalldialog").showModal();
+  });
+  $("delalldialog").addEventListener("close", async () => {
+    if ($("delalldialog").returnValue !== "ok") return;
+    const station = $("delallstation").checked;
+    const s = await bulk({ action: "delete_all", clear_station: station },
+      s => `${s.removed} klipp raderade på servern.${station ? " Stationen tömmer sin kö när den hämtar kommandot (inom 20 sekunder)." : ""}`);
+    if (s) selected.clear(), render();
   });
   $("prev").addEventListener("click", () => step(-1));
   $("next").addEventListener("click", () => step(1));
@@ -181,6 +343,7 @@
     const r = await fetch(`/api/admin/clips/${id}/delete`, { method: "POST" });
     if (!r.ok) { $("msg").className = "msg no"; $("msg").textContent = "Kunde inte radera klippet."; return; }
     clips = clips.filter(c => c.id !== id);
+    selected.delete(id);
     render();
     const nextClip = list[i + 1] || list[i - 1];
     if (nextClip) open(nextClip.id); else close();

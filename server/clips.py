@@ -71,6 +71,9 @@ class ClipStore:
         """
         meta = {k: raw_meta[k] for k, kind in META_FIELDS.items()
                 if isinstance(raw_meta.get(k), kind) and not isinstance(raw_meta.get(k), bool)}
+        if "started" not in meta:
+            # Pi:n kunde inte läsa klippets uppgifter (t.ex. efter strömavbrott). Id:t börjar med tiden i UTC.
+            meta["started"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.strptime(clip_id[:15], "%Y%m%d-%H%M%S"))
         tmp = self.path(clip_id, ".mp4.part")
         remaining = length
         with open(tmp, "wb") as f:
@@ -130,6 +133,28 @@ class ClipStore:
     def delete(self, clip_id: str) -> None:
         for suffix in (".mp4", ".jpg", ".json"):
             self.path(clip_id, suffix).unlink(missing_ok=True)
+
+    def ids(self) -> "list[str]":   # citattecken: metoden list() skuggar list här i klassen
+        return sorted(f.stem for f in self.dir.glob("*.json") if self.valid_id(f.stem))
+
+    def delete_many(self, clip_ids: "list[str]") -> int:
+        """Radera flera klipp. Okända id hoppas över. Svarar med hur många som raderades."""
+        removed = 0
+        for clip_id in clip_ids:
+            if self.valid_id(clip_id) and self.path(clip_id, ".json").exists():
+                self.delete(clip_id)
+                removed += 1
+        return removed
+
+    def label_many(self, clip_ids: "list[str]", label: "str | None") -> int:
+        if label is not None and label not in LABELS:
+            raise ValueError("Okänd märkning")
+        changed = 0
+        for clip_id in clip_ids:
+            if self.valid_id(clip_id) and self.path(clip_id, ".json").exists():
+                self.set_label(clip_id, label)
+                changed += 1
+        return changed
 
     def csv(self) -> bytes:
         """Alla klipp med märkning, för att träna och utvärdera modeller."""

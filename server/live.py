@@ -287,6 +287,9 @@ def validate_command(cmd: dict, values: dict) -> dict:
                 "lucka": validate_command({"action": "move", "servo": "lucka",
                                            "angle": values["lucka_open_angle"], "slow": True}, values),
                 "dispense": validate_command({"action": "test_dispense"}, values)}
+    if action == "clips_clear_queue":
+        # Radera alla klipp: stationen raderar även klipp som väntar på att laddas upp.
+        return {"action": "clips_clear_queue"}
     if action == "wifi_refresh":
         return {"action": "wifi_refresh"}
     if action == "wifi_add":

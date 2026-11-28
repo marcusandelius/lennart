@@ -469,6 +469,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             relay.put_frame(jpeg)
             self._json(200, {"continue": relay.wanted, **relay.device_reply()})
+        elif path == "/api/admin/clips/bulk":
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            raw = self._read_json(128 * 1024)
+            if raw is None:
+                return
+            self._bulk_clips(raw)
         elif CLIP_UPLOAD.match(path):
             if self._device_ok():
                 clip_id, thumb = CLIP_UPLOAD.match(path).groups()
@@ -545,6 +556,36 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, reply)
         else:
             self._json(404, {"fel": "Finns inte"})
+
+    def _bulk_clips(self, raw: dict) -> None:
+        """Flera klipp på en gång från klippsidan: radera, märka, eller radera alla."""
+        action = raw.get("action")
+        if action == "delete_all":
+            removed = clips.delete_many(clips.ids())
+            reply = {"ok": True, "removed": removed}
+            if raw.get("clear_station") is True:
+                # Annars laddar stationen upp klippen som väntar i dess kö, och de dyker upp igen.
+                reply["command_id"] = relay.add_command(validate_command({"action": "clips_clear_queue"}, settings.values))
+            print(f"Admin raderade alla klipp ({removed} st){', och tömde stationens kö' if 'command_id' in reply else ''}", flush=True)
+            self._json(200, reply)
+            return
+        ids = raw.get("ids")
+        if not isinstance(ids, list) or not ids or len(ids) > 5000 or not all(isinstance(i, str) for i in ids):
+            self._json(400, {"fel": "Välj minst ett klipp"})
+            return
+        if action == "delete":
+            removed = clips.delete_many(ids)
+            print(f"Admin raderade {removed} klipp", flush=True)
+            self._json(200, {"ok": True, "removed": removed})
+        elif action == "label":
+            try:
+                changed = clips.label_many(ids, raw.get("label"))
+            except ValueError as e:
+                self._json(400, {"fel": str(e)})
+                return
+            self._json(200, {"ok": True, "changed": changed})
+        else:
+            self._json(400, {"fel": "Okänd åtgärd"})
 
     def _receive_clip(self, clip_id: str, thumb: bool) -> None:
         if not clips.valid_id(clip_id):

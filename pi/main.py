@@ -265,6 +265,8 @@ def main() -> int:
                 servo.submit(cmd["dispense"])
             elif action.startswith("wifi_"):
                 wifi_manager.handle(cmd)
+            elif action == "clips_clear_queue":
+                uploader.request_clear()
             else:
                 servo.submit(cmd)
 

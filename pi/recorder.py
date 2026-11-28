@@ -327,11 +327,27 @@ class ClipUploader:
         self.host = url.netloc
         self.token = os.environ.get("LENNART_DEVICE_TOKEN", "")
         self._stop = threading.Event()
+        self._clear = threading.Event()   # adminvyn bad om att tömma kön (Radera alla klipp)
         self.last_error = ""
 
     @property
     def enabled(self) -> bool:
         return bool(self.host and self.token)
+
+    def request_clear(self) -> None:
+        """Töm kön med klipp som inte laddats upp. Görs av uppladdningstråden, så att den
+        aldrig raderar ett klipp mitt i en uppladdning."""
+        self._clear.set()
+
+    def _clear_queue(self) -> None:
+        self._clear.clear()
+        removed = 0
+        for meta_file in self.waiting():
+            for suffix in (".mp4", ".jpg", ".json"):
+                meta_file.with_suffix(suffix).unlink(missing_ok=True)
+            removed += 1
+        self.last_error = ""
+        print(f"Tömde kön: {removed} klipp som inte laddats upp är raderade på stationen", flush=True)
 
     @staticmethod
     def waiting() -> list[Path]:
@@ -356,7 +372,17 @@ class ClipUploader:
     def upload(self, meta_file: Path) -> int:
         clip_id = meta_file.stem
         video = meta_file.with_suffix(".mp4")
-        meta = json.loads(meta_file.read_text())
+        if not video.exists():
+            # Bara uppgiftsfilen finns kvar. Hoppa över klippet, annars fastnar hela kön här.
+            self.last_error = f"Klipp {clip_id} saknar video och hoppas över"
+            return 400
+        try:
+            meta = json.loads(meta_file.read_text())
+        except ValueError:
+            # Tom eller trasig uppgiftsfil, till exempel efter ett strömavbrott medan den skrevs.
+            # Videon laddas upp ändå, utan tid och mått. Förut fastnade hela kön på ett sådant klipp.
+            print(f"Klipp {clip_id}: uppgiftsfilen är trasig, laddar upp videon utan uppgifter", flush=True)
+            meta = {}
         size = video.stat().st_size
         with open(video, "rb") as f:
             status, text = self._post(f"/api/clips/{clip_id}", f, size, "video/mp4",
@@ -402,6 +428,8 @@ class ClipUploader:
     def _run(self) -> None:
         backoff = 5
         while not self._stop.is_set():
+            if self._clear.is_set():
+                self._clear_queue()
             self.cleanup()
             waiting = self.waiting()
             if not waiting:
@@ -422,7 +450,11 @@ class ClipUploader:
             # Nätverksfel, fullt på servern (507) eller servern nere: försök igen senare.
             wait = 600 if status == 507 else backoff
             print(f"{self.last_error} – försöker igen om {wait} s", flush=True)
-            self._stop.wait(wait)
+            end = time.monotonic() + wait
+            while time.monotonic() < end and not self._stop.is_set() and not self._clear.is_set():
+                self._stop.wait(1)   # vakna direkt om admin tömmer kön
+            if self._clear.is_set():
+                backoff = 5
             backoff = min(backoff * 2, 300)
 
     def start(self) -> None:
