@@ -48,7 +48,7 @@ Versioner: Python 3.13, torch 2.15.0+cpu, ultralytics 8.4.216, onnx 1.23.2, onnx
 
 `pi/detect.py` kan köras från kommandoraden på inspelade klipp. Den plockar ut två bilder per sekund ur varje klipp och skriver ut den högsta sannolikheten per grupp och de troligaste klasserna, plus tid per bild. Resultatet sparas också som CSV i `~/lennart-data/detektering-test.csv`. Klippens namn är samma som i klipparkivet på lennart.cam, så resultatet kan jämföras med märkningen där.
 
-ONNX Runtime installeras automatiskt vid deploy, i den virtuella miljön `~/lennart-app/.venv` (från `pi/requirements.txt`). Stationens program körs fortfarande med systemets Python och påverkas inte.
+ONNX Runtime installeras automatiskt vid deploy, i den virtuella miljön `~/lennart-app/.venv` (från `pi/requirements.txt`). Sedan 2026-11-28 körs stationens program med den miljön (`pi/start.sh`), så att vakten kommer åt ONNX Runtime. Miljön ser även paketen från apt. Saknas den, eller fungerar den inte, används systemets Python som förut.
 
 ```bash
 ~/lennart-app/.venv/bin/python ~/lennart-app/detect.py --limit 20
