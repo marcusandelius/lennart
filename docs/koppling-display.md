@@ -74,7 +74,7 @@ Står GP-namnen tryckta på kortet gäller de framför den här listan.
 
 ## Testa från adminvyn
 
-I fliken **Skärmen** i adminvyn på lennart.cam väljer du vad skärmen visar: **kamerabilden**, **ACCESS GRANTED** (mörkgrön bakgrund) eller **ACCESS DENIED** (mörkröd bakgrund). De ser ut som i filmtrailern: två rader i fet Liberation Mono, ritade av `access_screen()` i `pi/main.py`. Läget **Väntar på besökare** visar "VÄNTAR PÅ BESÖKARE…" i grönt på nästan svart, också som i trailern.
+I fliken **Skärmen** i adminvyn på lennart.cam väljer du vad skärmen visar: **kamerabilden**, **ACCESS GRANTED** (mörkgrön bakgrund) eller **ACCESS DENIED** (mörkröd bakgrund). De ser ut som i filmtrailern: två rader i fet Liberation Mono, ritade av `access_screen()` i `pi/main.py`. Läget **Igenkänning** är stationen på riktigt: VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED med lucka och nöt för en ekorre, och ACCESS DENIED för fåglar och andra djur. Se [igenkanning.md](igenkanning.md#vakten-igenkänningen-i-stationen-sedan-2026-11-28). Läget **Väntar på besökare** visar "VÄNTAR PÅ BESÖKARE…" i grönt på nästan svart, också som i trailern.
 
 **Glitch-effekt:** när skärmen byter läge, till exempel från Väntar på besökare till ACCESS GRANTED, visas en kort störning i cirka 0,4 sekunder: förskjutna band, rött och blått som glider isär och några brusrader. Koden finns i `pi/glitch.py`, och effekten slås av och på under **Glitch-effekt** i fliken Skärmen. Den är en egen tolkning av glitchen i trailern (12–13 s) och inte jämförd bild för bild [verifiera].
 
