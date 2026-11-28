@@ -49,6 +49,7 @@ import admin
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
 from sightings import SightingStore
+from clipdetect import MODELS as CLIP_MODELS, ClipDetector
 from stats import ViewerStats
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
                   RESOLUTIONS, LiveRelay, Settings, clean_wifi, masked, validate_command)
@@ -124,8 +125,10 @@ clips = ClipStore(DATA_DIR)
 stats = ViewerStats(DATA_DIR)
 hls = HlsRelay()
 sightings = SightingStore()
+clipdetect = ClipDetector(DATA_DIR, clips.path)
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
+CLIP_DETECT = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/detect$")
 CLIP_UPLOAD = re.compile(r"^/api/clips/([0-9a-f-]+)(/thumb)?$")
 
 
@@ -376,6 +379,24 @@ class Handler(BaseHTTPRequestHandler):
                            [("Content-Disposition", 'attachment; filename="lennart-klipp.csv"')])
             else:
                 self._json(401, {"fel": "Inte inloggad"})
+        elif CLIP_DETECT.match(path):
+            # Igenkänningen på ett klipp: hur långt den kommit och fynden hittills (server/clipdetect.py).
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            clip_id = CLIP_DETECT.match(path).group(1)
+            query = parse_qs(urlparse(self.path).query)
+            model = query.get("model", ["yolov8n-oiv7"])[0]
+            try:
+                since = max(0, int(query.get("since", ["0"])[0]))
+            except ValueError:
+                since = 0
+            if not clips.valid_id(clip_id) or model not in CLIP_MODELS:
+                self._json(400, {"fel": "Okänt klipp eller modell"})
+                return
+            ok, why = clipdetect.available()
+            self._json(200, {**clipdetect.status(clip_id, model, since), "models": list(CLIP_MODELS),
+                             "available": ok, "why": why})
         elif CLIP_FILE.match(path):
             if self._admin_ok():
                 clip_id, kind = CLIP_FILE.match(path).groups()
@@ -576,6 +597,24 @@ class Handler(BaseHTTPRequestHandler):
             if self._device_ok():
                 clip_id, thumb = CLIP_UPLOAD.match(path).groups()
                 self._receive_clip(clip_id, bool(thumb))
+        elif CLIP_DETECT.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            clip_id = CLIP_DETECT.match(path).group(1)
+            raw = self._read_json(512)
+            if raw is None:
+                return
+            if not clips.valid_id(clip_id) or not clips.path(clip_id, ".mp4").exists():
+                self._json(404, {"fel": "Klippet finns inte"})
+                return
+            try:
+                self._json(200, clipdetect.start(clip_id, str(raw.get("model", ""))))
+            except ValueError as e:
+                self._json(400, {"fel": str(e)})
         elif CLIP_ACTION.match(path):
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})

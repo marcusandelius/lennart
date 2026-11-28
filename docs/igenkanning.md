@@ -106,3 +106,13 @@ set -a; . ~/.config/lennart/.env; set +a; ~/lennart-app/.venv/bin/python ~/lenna
 ```
 
 Nästa steg enligt råd från Fable (2026-11-28): SpeciesNet på servern i skuggläge (bedömer utsnitt men påverkar inget), sedan Pi + server med tidsgräns och reserv. På sikt en egen liten klassificerare tränad på stationens egna bilder.
+
+## Testa igenkänningen på ett klipp (på servern)
+
+Byggt 2026-11-28. I klippbiblioteket (lennart.cam/admin/klipp) har klippets spelare rutan **Testa igenkänningen**: välj modell och tryck **Kör igenkänning**. Servern plockar ut två bilder per sekund ur klippet med ffmpeg och kör modellen med fyra trådar. Rutorna ritas ovanpå videon medan den spelar, även medan resten räknas, och listan under videon visar vad modellen ser i bilden som visas. Under listan står vad vakten hade beslutat med metoderna Toppklass och Ekorrpoäng 25 % (två bilder i rad, en per sekund som på stationen).
+
+- Koden är samma som på stationen: `server/detect.py` är en kopia av `pi/detect.py` och ska hållas lika.
+- Modellfilerna hämtas från det publika repot första gången de behövs och kontrolleras med SHA-256 (`server/clipdetect.py`). De sparas i `/data/models`.
+- Resultatet sparas i `/data/clipdetect` och visas direkt nästa gång. Ett klipp i taget räknas, så att servern inte tyngs.
+- Här i molnet tog `yolov8n-oiv7` cirka 71 ms och `yolov8s-oiv7` cirka 132 ms per bild. Servern är inte mätt.
+- Nästa modell att lägga till här är SpeciesNet, som bara är tänkt för servern.

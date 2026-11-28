@@ -34,6 +34,14 @@
   dialog { border:0; border-radius:16px; padding:0; width:min(64rem, 96vw); background:var(--surface); color:var(--ink); }
   dialog::backdrop { background:rgba(0,0,0,.7); }
   dialog video { width:100%; display:block; background:#000; max-height:72vh; }
+  .vwrap { position:relative; }
+  .vwrap canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .detect { display:grid; gap:.45rem; padding:.7rem .8rem; border-radius:12px; background:var(--paper); border:1px solid var(--line); }
+  .detect select { font:inherit; padding:.4rem .5rem; border-radius:9px; border:1px solid var(--line); background:var(--surface); color:var(--ink); }
+  .seenrow { display:flex; flex-wrap:wrap; gap:.3rem; min-height:1.6rem; }
+  .seenrow span { font-size:.85rem; font-weight:700; padding:.12rem .5rem; border-radius:999px; background:var(--surface); border:1px solid var(--line); }
+  .seenrow span.ekorre { background:#ff8a2a; color:#14201a; border-color:#ff8a2a; }
+  .seenrow span.manniska { background:#5aa9ff; color:#0d1a2a; border-color:#5aa9ff; }
   dialog .bar { padding:.8rem 1rem 1rem; display:grid; gap:.6rem; }
   dialog .row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
   .msg { min-height:1.4em; margin:0; font-weight:600; }
@@ -122,10 +130,20 @@
 </div>
 
 <dialog id="player" aria-label="Klipp">
-  <video id="video" controls playsinline preload="metadata"></video>
+  <div class="vwrap"><video id="video" controls playsinline preload="metadata"></video><canvas id="dcanvas" aria-hidden="true"></canvas></div>
   <div class="bar">
     <div class="row"><strong id="ptime"></strong><span class="meta" id="pmeta"></span></div>
     <div class="labels" id="plabels"></div>
+    <div class="detect">
+      <div class="row">
+        <strong>Testa igenkänningen</strong>
+        <select id="dmodel" aria-label="Modell"></select>
+        <button type="button" class="secondary" id="drun">Kör igenkänning</button>
+        <span class="meta" id="dstatus"></span>
+      </div>
+      <div class="seenrow" id="dseen" aria-live="polite"></div>
+      <p class="meta" id="dverdict" style="margin:0"></p>
+    </div>
     <div class="row">
       <button type="button" class="secondary" id="prev">← Föregående</button>
       <button type="button" class="secondary" id="next">Nästa →</button>
@@ -268,6 +286,93 @@
     if (current === id) $("plabels").innerHTML = labelButtons(c);
   }
 
+  // ---------- testa igenkänningen på klippet (körs på servern, se server/clipdetect.py) ----------
+  const det = { clip: null, model: null, frames: [], status: "", timer: null };
+  let dmodel = "yolov8n-oiv7";
+  try { dmodel = localStorage.getItem("lennart-klippmodell") || dmodel; } catch (e) {}
+  const gclass = g => g === "ekorre" ? "ekorre" : g === "människa" ? "manniska" : "";
+  const sqNote = d => d.class !== "Squirrel" && d.squirrel >= 0.1 ? ` · ekorre ${Math.round(d.squirrel * 100)} %` : "";
+  async function detPoll(start = false) {
+    if (!det.clip) return;
+    const clip = det.clip, model = det.model;
+    try {
+      const r = start
+        ? await fetch(`/api/admin/clips/${clip}/detect`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }) })
+        : await fetch(`/api/admin/clips/${clip}/detect?model=${model}&since=${det.frames.length}`, { cache: "no-store" });
+      const s = await r.json();
+      if (det.clip !== clip || det.model !== model) return;     // annat klipp eller modell valdes under tiden
+      if (!r.ok) { $("dstatus").textContent = s.fel || "Det gick inte."; return; }
+      if (s.models && !$("dmodel").options.length) {
+        $("dmodel").innerHTML = s.models.map(m => `<option value="${m}">${m}</option>`).join("");
+        $("dmodel").value = s.models.includes(dmodel) ? dmodel : s.models[0];
+      }
+      if (start) { det.frames = []; }
+      else det.frames.push(...(s.frames || []));
+      det.status = s.status;
+      $("drun").hidden = !(s.status === "inte körd" || s.status === "fel");
+      $("drun").disabled = s.available === false;
+      $("dstatus").textContent = s.available === false ? s.why
+        : s.status === "inte körd" ? "Inte körd med den här modellen än."
+        : s.status === "väntar" ? `Väntar på tur${s.queue_position ? ` (plats ${s.queue_position})` : ""} …`
+        : s.status === "räknar" ? `Räknar … ${Math.round((s.progress || 0) * 100)} %. Rutorna visas där den hunnit.`
+        : s.status === "fel" ? `Fel: ${s.error}`
+        : `Klar. ${s.seconds_per_frame ? `${Math.round(s.seconds_per_frame * 1000)} ms per bild på servern.` : ""}`;
+      $("dverdict").textContent = s.verdicts
+        ? "Vakten hade beslutat: " + Object.entries(s.verdicts).map(([k, v]) => `${k}: ${v}`).join(" · ")
+        : "";
+      clearTimeout(det.timer);
+      if (s.status === "väntar" || s.status === "räknar" || start) det.timer = setTimeout(() => detPoll(), 1000);
+    } catch (e) { $("dstatus").textContent = "Kunde inte nå servern."; }
+  }
+  function detReset(clip) {
+    clearTimeout(det.timer);
+    Object.assign(det, { clip, model: $("dmodel").value || dmodel, frames: [], status: "" });
+    $("dseen").replaceChildren(); $("dverdict").textContent = ""; $("dstatus").textContent = "";
+    if (clip) detPoll();
+  }
+  $("dmodel").addEventListener("change", e => {
+    dmodel = e.target.value;
+    try { localStorage.setItem("lennart-klippmodell", dmodel); } catch (err) {}
+    detReset(det.clip);
+  });
+  $("drun").addEventListener("click", () => { $("drun").hidden = true; detPoll(true); });
+  let lastSeenKey = "";
+  function drawDetections() {
+    requestAnimationFrame(drawDetections);
+    const v = $("video"), c = $("dcanvas"), dpr = window.devicePixelRatio || 1;
+    const cw = c.clientWidth, ch = c.clientHeight;
+    if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); }
+    const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+    if (!det.clip || !det.frames.length || !v.videoWidth) return;
+    const t = v.currentTime;
+    let f = null;
+    for (const fr of det.frames) if (Math.abs(fr.t - t) <= 0.3 && (!f || Math.abs(fr.t - t) < Math.abs(f.t - t))) f = fr;
+    const key = f ? `${f.t}` : "";
+    if (key !== lastSeenKey) {           // listan under videon: vad modellen ser i den här bilden
+      lastSeenKey = key;
+      const row = $("dseen"); row.replaceChildren();
+      if (f) for (const d of f.items.length ? f.items : [{ label: "Inget", score: -1 }]) {
+        const el = document.createElement("span"); el.className = gclass(d.group);
+        el.textContent = d.score < 0 ? d.label : `${d.label} ${Math.round(d.score * 100)} %${sqNote(d)}`;
+        row.append(el);
+      }
+    }
+    if (!f) return;
+    // Videon visas med svarta kanter om formatet inte stämmer (object-fit: contain).
+    const scale = Math.min(cw / v.videoWidth, ch / v.videoHeight), w = v.videoWidth * scale, h = v.videoHeight * scale;
+    const ox = (cw - w) / 2, oy = (ch - h) / 2;
+    ctx.font = "700 13px system-ui, sans-serif"; ctx.textBaseline = "top"; ctx.lineWidth = 2.5;
+    for (const d of f.items) {
+      const x = ox + d.box[0] * w, y = oy + d.box[1] * h, bw = (d.box[2] - d.box[0]) * w, bh = (d.box[3] - d.box[1]) * h;
+      const color = d.group === "ekorre" ? "#ff8a2a" : d.group === "människa" ? "#5aa9ff" : "#ffffff";
+      ctx.setLineDash(d.score < 0.5 ? [6, 4] : []); ctx.strokeStyle = color; ctx.strokeRect(x, y, bw, bh); ctx.setLineDash([]);
+      const text = `${d.label} ${Math.round(d.score * 100)} %${sqNote(d)}`, tw = ctx.measureText(text).width + 10;
+      const ty = y >= 20 ? y - 20 : y + 2;
+      ctx.fillStyle = color; ctx.fillRect(x - 1, ty, tw, 18); ctx.fillStyle = "#14201a"; ctx.fillText(text, x + 4, ty + 3);
+    }
+  }
+  requestAnimationFrame(drawDetections);
+
   function open(id) {
     const c = clips.find(x => x.id === id);
     if (!c) return;
@@ -278,12 +383,13 @@
     $("plabels").innerHTML = labelButtons(c);
     if (!$("player").open) $("player").showModal();
     $("video").play().catch(() => {});
+    detReset(id);
   }
   function step(dir) {
     const list = visible(), i = list.findIndex(c => c.id === current);
     if (i >= 0 && list[i + dir]) open(list[i + dir].id);
   }
-  function close() { $("video").pause(); $("video").removeAttribute("src"); $("video").load(); current = null; if ($("player").open) $("player").close(); }
+  function close() { detReset(null); $("video").pause(); $("video").removeAttribute("src"); $("video").load(); current = null; if ($("player").open) $("player").close(); }
 
   document.addEventListener("click", e => {
     const box = e.target.closest("[data-pick]");
