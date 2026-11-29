@@ -29,7 +29,7 @@ Hämtad ur [HANDOFF-filen](historik/HANDOFF-lennarts-matstation-projekt.md), avs
 - Passar kamerakabeln från Electrokit Pi 5:s smala kontakt?
 - Vad är pedestalen gjord av, och hur ska den fästas i väggen?
 - Räcker ljuset för kameran på novembermorgnar? LED-ringen är köpt men inte inritad.
-- Ska resten av huset vara PETG eller ASA? Plattorna i förhandsgranskningen är märkta ASA. PETG tål sol och värme sämre över tid.
+- ~~Ska resten av huset vara PETG eller ASA?~~ Besvarat 2026-11-29: allt är utskrivet i PETG (se beslutsloggen). PETG tål sol sämre än ASA över tid, så håll ett öga på blekning och sprickor om huset står ute länge.
 - Hur sitter kamerakragen, som saknar tappar och bara har en tät ficka? Fönsterramarnas tappar sitter bara upptill, och blomlådorna hänger på fönsterbrädan.
 - Skjuver servot faktiskt av en nöt som fastnat? Kraften vid hjulets kant är beräknad till cirka 35 N, men det är inte provat.
 - Kommer Lennart att klättra i repstegen? Inte provat.
