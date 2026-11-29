@@ -125,6 +125,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 
 | Bild/fil | Person (förnamn eller beskrivning) | Samtycke givet (datum, hur) |
 |---|---|---|
-| *Inga ännu* | | |
+| Livevideon och kamerabilderna från stationen (människor suddas automatiskt; bilder i loggen där en människa syns publiceras inte) | Marcus | Marcus själv, 2026-11-29 i chatten med Claude |
+| Samma som ovan | Marcus flickvän | Enligt Marcus i chatten 2026-11-29: hon är införstådd och okej med det. Samtycket är förmedlat av Marcus, inte givet direkt [verifiera vid behov] |
 
 Kontaktuppgifter till personerna skrivs **inte** här, eftersom repot är publikt.
