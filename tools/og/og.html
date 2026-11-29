@@ -38,7 +38,6 @@ p b { color:var(--bright); font-weight:700; }
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; font-size:31px; line-height:1; text-shadow:0 0 .12em currentColor; }
 .lcd::after { content:""; position:absolute; inset:7px; border-radius:4px; background:
   linear-gradient(125deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,0) 40%), repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
-.lcd small { font-size:.42em; letter-spacing:.12em; margin-top:2px; }
 /* nederkanten: vem som släpps in och vem som nekas */
 .bar { position:absolute; left:0; right:0; bottom:0; height:54px; z-index:6; background:rgba(4,12,7,.92); border-top:1px solid #1F4A30;
   display:flex; align-items:center; gap:34px; padding:0 60px; font-family:"Lennart Mono"; font-weight:700; font-size:18px; letter-spacing:.06em; color:var(--bright); }
@@ -55,7 +54,7 @@ p b { color:var(--bright); font-weight:700; }
 <span class="osd rec"><b>● REC</b><i>15:05:46</i></span>
 <div class="cam2"><span>CAM 02</span></div>
 <div class="det"><span id="detlabel"></span></div>
-<div class="lcd"><div>ACCESS</div><div>GRANTED</div><small id="lcdlabel"></small></div>
+<div class="lcd"><div>ACCESS</div><div>GRANTED</div></div>
 <div class="bar"><span class="k" id="yes"></span><span class="k no" id="no"></span><span class="u">lennart.cam</span></div>
 <div class="scan"></div>
 <script>
@@ -76,7 +75,6 @@ document.getElementById("h").innerHTML = t.h;
 document.getElementById("p").innerHTML = t.p;
 document.getElementById("camlabel").textContent = t.cam;
 document.getElementById("detlabel").textContent = t.det;
-document.getElementById("lcdlabel").textContent = t.det;
 document.getElementById("yes").innerHTML = t.yes;
 document.getElementById("no").innerHTML = t.no;
 </script>
