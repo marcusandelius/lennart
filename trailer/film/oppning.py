@@ -4,7 +4,7 @@
 # v2: kameralins i gluggen, hasselnot som foljer hjulet och faller ut i skalen (genomskarning), rorligare kamera, morkt petroleumbla bakgrund.
 # Antaganden att bekrafta: kameran ar ritad som en liten kameramodul med fyra fasthal (halbilden i kamerafaste ar ca 21 x 12 mm).
 import bpy, bmesh, sys, os, math, json
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Matrix, Euler, Quaternion
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 a = sys.argv[sys.argv.index('--') + 1:]; OUT, WIDTH, SAMPLES, TIMES = os.path.abspath(a[0]), int(a[1]), int(a[2]), [float(x) for x in a[3:]]
@@ -159,10 +159,156 @@ for n, d in CUT.items():
         for i in range(len(d.materials)): d.materials[i] = gh
 sc.cycles.transparent_max_bounces = 64
 
+# ---------- plockskivan: den nya doseringen (ritad 2026-11-25--27) i stallet for doserhus, doserhjul och notmagasin i 0.3 ----------
+# Delarna ar cad/plockskiva/asm/*.stl fran grenen claude/eloquent-bohr-2hy6eb (husets ram, mm), kopierade till film/plockskiva/. Skivan lutar 45 grader
+# med overkanten mot -x. Fickan plockar en not i botten (180 grader), vrids 114 grader och slapper noten vid 66 grader genom utfallet i plattan,
+# ner i rannan och ut genom framvaggen till skalen. Hogen i forradet ar fyllningssimuleringen (notlagen_forhandsgranskning.json). LENNART_PLOCK=0 ger tillbaka doserhjulet.
+PLOCK = os.environ.get('LENNART_PLOCK', '1') == '1'
+_c = math.sqrt(0.5); PL_C = Vector((-0.013, 0.0655, 0.057)); PL_U = Vector((0, 1, 0)); PL_V = Vector((-_c, 0, _c)); PL_W = Vector((_c, 0, _c))
+def PLW(u, v, w): return PL_C + (u * PL_U + v * PL_V + w * PL_W) * 0.001          # skivans lokala ram (mm) -> husets ram (m)
+def PLL(p): d = (Vector(p) - PL_C) * 1000; return d.dot(PL_U), d.dot(PL_V), d.dot(PL_W)   # husets ram (m) -> skivans lokala ram (mm)
+def ficka(q, r=28.0, w=0.0): a_ = math.radians(q); return PLW(-r * math.sin(a_), r * math.cos(a_), w)   # q = 0 hogst upp, 180 nederst
+PL = {}; PL_NUTS = []; PL_CUTD = {}
+if PLOCK:
+    PD = os.path.join(HERE, 'plockskiva')
+    FARG = {'doserstativ': 'doserhus', 'skivkapa': 'doserhus', 'notforrad': 'notmagasin', 'plockskiva': 'doserhjul', 'omrorare': 'doserhjul'}
+    for n in ('doserstativ', 'skivkapa', 'plockskiva', 'omrorare', 'notforrad', 'servo_mg996r'):
+        bpy.ops.object.select_all(action='DESELECT'); bpy.ops.wm.stl_import(filepath=os.path.join(PD, n + '.stl'), global_scale=0.001)
+        o = bpy.context.selected_objects[0]; o.name = n; o.data.name = n; o.data.materials.clear()
+        o.data.materials.append(ORIG_MAT[FARG[n]] if n in FARG else mat('servo_svart', (0.025, 0.025, 0.028), 0.4))
+        for p_ in o.data.polygons: p_.use_smooth = True
+        o.data.set_sharp_from_angle(angle=math.radians(32)); o.hide_render = True; PL[n] = o
+    # Stativet och servot snittas vid x = 0 som i den gamla genomskarningen, sa att rannan syns fran sidan. Forradet ar helt men halvgenomskinligt
+    # (tatare i kanterna), sa att man ser behallaren och in i den. Omroraren och kapan over skivans framkant ar morkt glas som huset.
+    # Noterna: det nedersta lagret pa skivan och noten i fickan ar heltackande, noterna hogre upp ar genomskinliga (PL_WSOLID mm over plattan).
+    PL_WSOLID = float(os.environ.get('LENNART_PLOCK_SNITT', '28')); PL_ALFA = float(os.environ.get('LENNART_PLOCK_ALFA', '0.04'))
+    PLANE = {'doserstativ': (Vector((0.0004, 0, 0)), Vector((1, 0, 0))), 'servo_mg996r': (Vector((0.0004, 0, 0)), Vector((1, 0, 0)))}
+    for n, (pco, pno) in PLANE.items():
+        o = PL[n]; d = o.data.copy(); bm = bmesh.new(); bm.from_mesh(d); inv = o.matrix_world.inverted()   # planet i delens egna koordinater (mm)
+        r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=inv @ pco, plane_no=(inv.to_3x3() @ pno).normalized(), clear_outer=True)
+        col = d.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value; d.materials.append(mat('snitt_' + n, tuple(c * 0.42 for c in col[:3]), 0.85))
+        try:
+            f = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=[e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)])
+            for g in f['geom']:
+                if isinstance(g, bmesh.types.BMFace): g.material_index = 1; g.smooth = False
+        except Exception as e: print('fyllning', n, e)
+        bm.to_mesh(d); bm.free(); PL_CUTD[n] = d; o.data = d
+    for n in ('skivkapa', 'omrorare'):
+        for i in range(len(PL[n].data.materials)): PL[n].data.materials[i] = gh
+    fm = bpy.data.materials.new('forrad_halvgenomskinligt'); fm.use_nodes = True; fn = fm.node_tree; fp = fn.nodes['Principled BSDF']; fo = [x for x in fn.nodes if x.type == 'OUTPUT_MATERIAL'][0]
+    fp.inputs['Base Color'].default_value = ORIG_MAT['notmagasin'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:]; fp.inputs['Roughness'].default_value = 0.45
+    flw = fn.nodes.new('ShaderNodeLayerWeight'); flw.inputs['Blend'].default_value = 0.3; fpw = fn.nodes.new('ShaderNodeMath'); fpw.operation = 'POWER'; fpw.inputs[1].default_value = float(os.environ.get('LENNART_FORRAD_POW', '2.2'))
+    fmr = fn.nodes.new('ShaderNodeMapRange'); fmr.inputs['To Min'].default_value = float(os.environ.get('LENNART_FORRAD_MIN', '0.02')); fmr.inputs['To Max'].default_value = float(os.environ.get('LENNART_FORRAD_MAX', '0.95'))   # som husets glas: nastan osynligt rakt framifran, tydligt i kanterna
+    ftr = fn.nodes.new('ShaderNodeBsdfTransparent'); fmx = fn.nodes.new('ShaderNodeMixShader'); fn.links.new(flw.outputs['Facing'], fpw.inputs[0]); fn.links.new(fpw.outputs[0], fmr.inputs['Value']); fn.links.new(fmr.outputs['Result'], fmx.inputs[0])
+    fn.links.new(ftr.outputs[0], fmx.inputs[1]); fn.links.new(fp.outputs[0], fmx.inputs[2]); fn.links.new(fmx.outputs[0], fo.inputs['Surface'])
+    PL['notforrad'].data.materials[0] = fm
+    # genomskinliga noter: samma material som noterna, blandat med genomskinligt efter objektets egenskap "alfa"
+    nmg = nm.copy(); nmg.name = 'hasselnot_genomskinlig'; gt_ = nmg.node_tree; go_ = [x for x in gt_.nodes if x.type == 'OUTPUT_MATERIAL'][0]; gb_ = go_.inputs['Surface'].links[0].from_socket
+    ga_ = gt_.nodes.new('ShaderNodeAttribute'); ga_.attribute_type = 'OBJECT'; ga_.attribute_name = 'alfa'; gtr = gt_.nodes.new('ShaderNodeBsdfTransparent'); gmx = gt_.nodes.new('ShaderNodeMixShader')
+    glw = gt_.nodes.new('ShaderNodeLayerWeight'); glw.inputs['Blend'].default_value = 0.3; gpw = gt_.nodes.new('ShaderNodeMath'); gpw.operation = 'POWER'; gpw.inputs[1].default_value = 2.0
+    gml = gt_.nodes.new('ShaderNodeMath'); gml.operation = 'MULTIPLY'; gml.inputs[1].default_value = float(os.environ.get('LENNART_KONTUR', '0.85' if os.environ.get('LENNART_03') == 'A' else '0.55')); gmax = gt_.nodes.new('ShaderNodeMath'); gmax.operation = 'MAXIMUM'   # konturen syns, mitten ar genomskinlig
+    gt_.links.new(glw.outputs['Facing'], gpw.inputs[0]); gt_.links.new(gpw.outputs[0], gml.inputs[0]); gt_.links.new(gml.outputs[0], gmax.inputs[0]); gt_.links.new(ga_.outputs['Fac'], gmax.inputs[1])
+    gt_.links.new(gmax.outputs[0], gmx.inputs[0]); gt_.links.new(gtr.outputs[0], gmx.inputs[1]); gt_.links.new(gb_, gmx.inputs[2]); gt_.links.new(gmx.outputs[0], go_.inputs['Surface'])
+    PL_M0 = {n: o.matrix_world.copy() for n, o in PL.items()}
+    def _qm(q): w, x, y, z = q; return Matrix(((1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)), (2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)), (2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y))))
+    def _notmatris(pos, q, s):   # ellipsoiden fran simuleringen -> hasselnoten, med den langsta axeln langs notens spets (lokal z)
+        R = _qm(q); k = max(range(3), key=lambda i: s[i]); ix = [(k + 1) % 3, (k + 2) % 3, k]
+        Rp = Matrix([[R[r_][ix[c_]] for c_ in range(3)] for r_ in range(3)]); sp = [s[i] * 0.001 for i in ix]
+        if Rp.col[2].dot(PL_W) < 0: Rp = Rp @ Matrix.Diagonal((1, -1, -1))   # ellipsoiden ar symmetrisk: vand spetsen mot kameran, sa att den ljusa basen inte syns uppifran
+        return Matrix.Translation(Vector(pos) * 0.001) @ Rp.to_4x4() @ Matrix.Diagonal((sp[0] / 1.04, sp[1] / 0.98, sp[2], 1))
+    _ln = json.load(open(os.path.join(PD, 'notlagen_forhandsgranskning.json')))
+    _ln.sort(key=lambda n: (Vector(n[:3]) * 0.001 - ficka(180, 32.0, 8.5)).length)   # noten som ligger i fickan forst
+    PL_RIDE = _notmatris(_ln[0][:3], _ln[0][3:7], _ln[0][7:10]); PL_PILE = [_notmatris(n[:3], n[3:7], n[7:10]) for n in _ln[1:]]
+    PL_NUTS = [link(bpy.data.objects.new('pnot%d' % i, n0.data)) for i in range(len(PL_PILE))]
+    for o, n in zip(PL_NUTS, _ln[1:]):
+        o.hide_render = True; o['alfa'] = 1.0 if PLL(Vector(n[:3]) * 0.001)[2] < PL_WSOLID else PL_ALFA
+        o.material_slots[0].link = 'OBJECT'; o.material_slots[0].material = nmg
+        if o['alfa'] < 1: o.visible_shadow = False; o.visible_diffuse = False; o.visible_glossy = False; o.visible_transmission = False   # konturerna syns bara for kameran (mycket snabbare)
+    PL['notforrad'].visible_shadow = False; PL['notforrad'].visible_diffuse = False; PL['notforrad'].visible_glossy = False
+    print('PLOCKSKIVAN', len(PL_PILE), 'notter i forradet', flush=True)
+
+# ---------- 0.3 med simulerade notter (2026-11-27): LENNART_03=A foljer noten, LENNART_03=B snittet rakt framifran ----------
+# Alla noter ror sig som i doseringens egen simulering (verktyg/plock_sim.py -> plockskiva/sim_film.json, MuJoCo, fro 1, 60 noter): servot vickar 40 grader
+# i botten, en not trillar ner i fickan, slaget 180 -> 66 grader, noten faller genom utfallet, rannan och landar i skalen. Hjaltenoten ar den som hamnar i skalen.
+V03 = os.environ.get('LENNART_03', 'H'); SIMV = PLOCK and V03 in ('A', 'B', 'MONT', 'RESA', 'SIM'); SIM_NUTS = []
+if SIMV:
+    SIMD = json.load(open(os.path.join(PD, 'sim_film.json'))); SN = SIMD['n']; HERO = SIMD['i_skalen'][0]; SFPS = SIMD['fps']
+    _SB = SIMD['bilder']; SIM_Q = [b[0] for b in _SB]; SIM_P = [[Vector(b[1 + 3 * i:4 + 3 * i]) * 0.001 for i in range(SN)] for b in _SB]
+    SIM_R = [[Quaternion(b[1 + 3 * SN + 4 * i:5 + 3 * SN + 4 * i]) for i in range(SN)] for b in _SB]
+    def _bas(q, s, flip):   # ellipsoiden -> hasselnoten (langsta axeln langs spetsen). Vandningen bestams en gang per not, sa att noten inte hoppar
+        R = q.to_matrix(); k = max(range(3), key=lambda i: s[i]); ix = [(k + 1) % 3, (k + 2) % 3, k]
+        Rp = Matrix([[R[r_][ix[c_]] for c_ in range(3)] for r_ in range(3)]); sp = [s[i] * 0.001 for i in ix]
+        if flip: Rp = Rp @ Matrix.Diagonal((1, -1, -1))
+        return Rp, Matrix.Diagonal((sp[0] / 1.04, sp[1] / 0.98, sp[2], 1))
+    SIM_FLIP = [_bas(SIM_R[0][i], SIMD['storlek'][i], False)[0].col[2].dot(PL_W) < 0 for i in range(SN)]
+    def sim_at(tau):   # (skivans vinkel i grader, [matris per not]) vid simuleringens tid tau, interpolerat mellan simuleringens bilder (100 per s)
+        x = min(max(tau * SFPS, 0), len(_SB) - 1.001); k = int(x); f = x - k; q = math.degrees(SIM_Q[k] + (SIM_Q[k + 1] - SIM_Q[k]) * f); ms = []
+        for i in range(SN):
+            p = SIM_P[k][i].lerp(SIM_P[k + 1][i], f); r = SIM_R[k][i].slerp(SIM_R[k + 1][i], f); Rp, Sc = _bas(r, SIMD['storlek'][i], SIM_FLIP[i])
+            ms.append(Matrix.Translation(p) @ Rp.to_4x4() @ Sc)
+        return q, ms
+    # filmens tid -> simuleringens tid: lugnt i borjan (luckan oppnas), vickningen nastan i realtid, slaget och fallet nagot langsammare
+    SIM_NUTS = [link(bpy.data.objects.new('snot%d' % i, n0.data)) for i in range(SN)]
+    # dampade noter: samma material med lagre farg och mattnad efter objektets egenskap "dampa"; hjaltenoten har noternas vanliga material
+    _gp = [x for x in nmg.node_tree.nodes if x.type == 'BSDF_PRINCIPLED'][0]; _bl = _gp.inputs['Base Color'].links[0]; _src = _bl.from_socket
+    _hs = nmg.node_tree.nodes.new('ShaderNodeHueSaturation'); _hs.inputs['Saturation'].default_value = 0.9; _hs.inputs['Value'].default_value = 0.62
+    _da = nmg.node_tree.nodes.new('ShaderNodeAttribute'); _da.attribute_type = 'OBJECT'; _da.attribute_name = 'dampa'; _dm = nmg.node_tree.nodes.new('ShaderNodeMixRGB')
+    nmg.node_tree.links.new(_src, _hs.inputs['Color']); nmg.node_tree.links.new(_src, _dm.inputs['Color1']); nmg.node_tree.links.new(_hs.outputs['Color'], _dm.inputs['Color2'])
+    nmg.node_tree.links.new(_da.outputs['Fac'], _dm.inputs['Fac']); nmg.node_tree.links.new(_dm.outputs['Color'], _gp.inputs['Base Color'])
+    for i, o in enumerate(SIM_NUTS):
+        o.hide_render = True; o['alfa'] = 1.0; o['dampa'] = 0.0
+        if i != HERO: o.material_slots[0].link = 'OBJECT'; o.material_slots[0].material = nmg
+    # B: snittet genom skivans mitt (y = 65,5 mm), den framre halvan bort. Stativets framre halva (med rannan) ar morkt glas, sa att noten syns i rannan.
+    SNITT_Y = PL_C.y
+    def _snitt(o, d0, pco, pno, fyll=True):   # kopia av d0 snittad med planet (husets ram), det som ligger at pno:s hall tas bort
+        d = d0.copy(); bm = bmesh.new(); bm.from_mesh(d); inv = o.matrix_world.inverted()
+        r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=inv @ pco, plane_no=(inv.to_3x3() @ pno).normalized(), clear_outer=True)
+        if fyll:
+            if len(d.materials) < 2: col = d.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value if d.materials[0].node_tree.nodes.get('Principled BSDF') else (0.3, 0.3, 0.3, 1); d.materials.append(mat('snitt_' + o.name, tuple(c * 0.42 for c in col[:3]), 0.85))
+            try:
+                f = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=[e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)])
+                for g in f['geom']:
+                    if isinstance(g, bmesh.types.BMFace): g.material_index = 1; g.smooth = False
+            except Exception as e: print('fyllning', o.name, e)
+        bm.to_mesh(d); bm.free(); return d
+    PL_ORIG = {}
+    for n, o in PL.items():   # odelade meshar (stativet och servot ar redan snittade vid x = 0 for A och H; laddas om har for B)
+        bpy.ops.object.select_all(action='DESELECT'); bpy.ops.wm.stl_import(filepath=os.path.join(PD, n + '.stl'), global_scale=0.001); t_ = bpy.context.selected_objects[0]
+        PL_ORIG[n] = t_.data; PL_ORIG[n].materials.clear(); PL_ORIG[n].materials.append(PL[n].data.materials[0] if n not in ('doserstativ', 'servo_mg996r') else PL_CUTD[n].materials[0])
+        for p_ in PL_ORIG[n].polygons: p_.use_smooth = True
+        PL_ORIG[n].set_sharp_from_angle(angle=math.radians(32)); bpy.data.objects.remove(t_)
+    PL_ORIG['notforrad'].materials[0] = ORIG_MAT['notmagasin']   # i snittet ar forradet heltackande
+    if V03 == 'B':
+        _pc, _pn = Vector((0, SNITT_Y, 0)), Vector((0, -1, 0))
+        PL_B = {n: _snitt(PL[n], PL_ORIG[n], _pc, _pn) for n in ('doserstativ', 'servo_mg996r', 'notforrad')}
+        bpy.ops.object.select_all(action='DESELECT'); STATIV_GLAS = link(bpy.data.objects.new('stativ_fram', _snitt(PL['doserstativ'], PL_ORIG['doserstativ'], _pc, -_pn, fyll=False)))
+        STATIV_GLAS.matrix_world = PL['doserstativ'].matrix_world.copy()
+        for i in range(len(STATIV_GLAS.data.materials)): STATIV_GLAS.data.materials[i] = gh
+        STATIV_GLAS.hide_render = True; PL_B['skivkapa'] = PL_ORIG['skivkapa']
+        SKAL_GLAS = {}
+        for n in ('skal', 'skal_vit', 'lucka', 'lucka_vit'):
+            SKAL_GLAS[n] = CUT[n].copy()
+            for i in range(len(SKAL_GLAS[n].materials)): SKAL_GLAS[n].materials[i] = gh
+        PL_ORIG['omrorare'].materials[0] = ORIG_MAT['doserhjul']; DYN = {}   # skivan och omroraren snittas om i varje bild, eftersom de vrids
+        for n in ('plockskiva', 'omrorare'):
+            PL_ORIG[n].materials.append(mat('snitt_' + n, tuple(c * 0.42 for c in ORIG_MAT['doserhjul'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]), 0.85))
+            DYN[n] = bpy.data.meshes.new(n + '_dyn')
+            for m_ in PL_ORIG[n].materials: DYN[n].materials.append(m_)
+    def snitt_dyn(n, M):   # snittar skivan/omroraren i sitt aktuella lage (M) med planet y = SNITT_Y
+        bm = bmesh.new(); bm.from_mesh(PL_ORIG[n]); inv = M.inverted()
+        r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=inv @ Vector((0, SNITT_Y, 0)), plane_no=(inv.to_3x3() @ Vector((0, -1, 0))).normalized(), clear_outer=True)
+        try:
+            f = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=[e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)])
+            for g in f['geom']:
+                if isinstance(g, bmesh.types.BMFace): g.material_index = 1; g.smooth = False
+        except Exception as e: pass
+        bm.to_mesh(DYN[n]); bm.free(); return DYN[n]
+    print('SIMULERING', SN, 'noter, hjalten', HERO, 'variant', V03, flush=True)
+
 # Varianter av 0.3 (LENNART_03, prov for Marcus): K = nuvarande genomskarning med glashuset, S = snittet: rakt fran sidan utan perspektiv, bara mekaniken,
 # snittytorna i varm orange; M = makro med fartramp: kort skarpedjup, slowmotion nar noten slapper ur hjulet; H = last vid hjulet: kameran snurrar med hjulet.
 VAR03 = os.environ.get('LENNART_03', 'H')
-if VAR03 == 'H': ge.inputs['Color'].default_value = (0.25, 0.75, 0.5, 1)
+if VAR03 in ('H', 'A', 'B', 'MONT', 'RESA', 'SIM'): ge.inputs['Color'].default_value = (0.25, 0.75, 0.5, 1)
 if VAR03 == 'S':   # snittytorna far snittskraffering som pa en ritning: delens egen farg med tata diagonala linjer i en morkare ton
     for n in MECH:
         if len(CUT[n].materials) < 2: continue
@@ -184,6 +330,14 @@ def _pchip(ks):   # mjuk, monoton kurva genom punkterna (ny tid -> mekanikens ti
         return (2 * u ** 3 - 3 * u ** 2 + 1) * ys[i] + (u ** 3 - 2 * u ** 2 + u) * h * m[i] + (-2 * u ** 3 + 3 * u ** 2) * ys[i + 1] + (u ** 3 - u ** 2) * h * m[i + 1]
     return f
 TAU_M = _pchip([(6.9, 6.9), (7.3, 7.55), (7.7, 8.08), (8.55, 8.33), (8.85, 8.85), (9.2, 9.2)])   # M: snabbt fram till slappet, slowmotion nar noten tippar ur fickan, snabbt ner i skalen
+# Med plockskivan ar 0.3 X03 s langre (2026-11-27, Marcus: lattare att folja). Filmens tid -> 0.3:s egen tid: en kort paus i borjan sa att behallaren hinner synas,
+# lugnare vridning och langsammare fall. Fran 0.3:s tid 8,8 (nar kameran borjar sjunka mot golvet) gar allt i vanlig takt, sa att det osynliga klippet till 0.4 ar som forut.
+# Allt efter 0.3 forskjuts X03 s; ljudmix.mjs delar rosten och flyttar musiken lika mycket.
+X03 = float(os.environ.get('LENNART_03_EXTRA', '3.6')) if PLOCK else 0.0   # 1,6 s den 27/11 forst, sedan 2 s till (Marcus)
+W03 = _pchip([(6.9, 6.9), (6.9 + 0.55 * X03 / 1.6, 7.0), (7.45 + 0.55 * X03 / 1.6 + 0.1 * X03 / 1.6, 7.45), (8.25 + X03 * 1.0 / 1.6, 8.25), (8.8 + X03, 8.8), (9.0 + X03, 9.0), (9.2 + X03, 9.2)])
+def s03(t): return t if (t < T_C or not X03) else (W03(t) if t < T_D + X03 else t - X03)
+# A och B: filmens tid -> simuleringens tid. Lugnt i borjan (luckan oppnas), vickningen nastan i realtid, slaget och fallet nagot langsammare.
+TAU = _pchip([(6.92, 0.30), (7.30, 0.50), (8.15, 1.25), (8.35, 1.45), (9.35, 2.40), (10.25, 2.75), (10.40, 2.95), (11.40, 3.95)])   # fallet genom rannan i slowmotion
 
 # 0.4: alla delar utlagda pa golvet som en ordnad upplaggning. Varje los bit ligger plant i sin tunnaste riktning med langsidan langs x, och delarna ar sorterade i grupper
 # (stomme, tak, bas, skal, elektronik, inredning) fran vanster till hoger. Husets stomme ligger pa rygg langst till vanster, som ett ror; 0.4 borjar inne i den.
@@ -411,7 +565,7 @@ def mix(p, q, k): return Vector(p) + (Vector(q) - Vector(p)) * k
 def orbit(c, az, r, dz): a_ = math.radians(az); return Vector(c) + Vector((r * math.sin(a_), -r * math.cos(a_), dz))
 GOLV_E = [l.data.energy for l in L['golv']]; GOLV_P = [l.location.copy() for l in L['golv']]; SNITT_E = [l.data.energy for l in L['snitt']]
 WE0 = [n for n in wn.nodes if n.type == 'VALTORGB'][0].color_ramp.elements[0]; WE0_C = tuple(WE0.color)
-OVERG = VAR03 == 'H' and VAR04 == 'D'   # det osynliga klippet: 0.3 landar rakt ovanfor golvet, 0.4 borjar i exakt samma lage och stiger
+OVERG = VAR03 in ('H', 'A', 'B', 'MONT', 'RESA', 'SIM') and VAR04 == 'D'   # det osynliga klippet: 0.3 landar rakt ovanfor golvet, 0.4 borjar i exakt samma lage och stiger
 H0 = 0.06; FLOOR_P4 = FLOOR.location.copy()
 D_START = Vector(((LAYOUT_X0 + LAYOUT_X1) / 2, (LAYOUT_Y0 + LAYOUT_Y1) / 2, GROUND))      # mitt i rutnatet, i hornet mellan fyra rutor dar golvet ar tomt; 0.4 stiger rakt upp harifran
 if VAR04 == 'D' and SKMOD:   # mittenrutan har nu skarmen, sa 0.4 borjar i hornet snett nedanfor den. Avstandet ar helt antal golvpixlar, sa att pixlarna i 0.3 ar desamma
@@ -439,6 +593,63 @@ def nut_path(t):   # noten ligger i hjulets ficka, foljer med 130 grader framat 
     if t > 8.85: p.z += 0.0035 * abs(math.sin((t - 8.85) * 16)) * max(0, 1 - (t - 8.85) / 0.35)   # liten studs
     return p, th + acc(t, 8.15, 8.85, 1.5) * 5.5
 
+# --- plockskivans rorelse: skivan (med omroraren) vrids 180 -> 66 grader, noten foljer med i fickan och faller sedan genom utfallet,
+# ner i rannans branta del (38 grader), over knat till den flacka delen (12 grader) och ut genom framvaggen till skalen. Rannans matt ur plock.py.
+PL_T0, PL_T1 = 7.45, 8.25                                                                      # servot: ca 0,9 s for 114 grader
+def disc_q(t): return 180 - 114 * sm(t, PL_T0, PL_T1)
+def disc_rot(t): return Matrix.Translation(PL_C) @ Matrix.Rotation(math.radians(disc_q(t) - 180), 4, PL_W) @ Matrix.Translation(-PL_C)
+if PLOCK:
+    _rel = disc_rot(PL_T1) @ PL_RIDE; _A = _rel.translation.copy(); _B = PLW(*[(_A - PL_C).dot(e_) * 1000 for e_ in (PL_U, PL_V)], -10.9)   # genom plattan (10,9 mm)
+    def _rann_z(x, y):   # rannans golv (mm): den branta delen mot knat, eller den flacka mot mynningen
+        tx, ty = 27.0 / 34.16, -20.92 / 34.16; return max(3.5 + math.tan(math.radians(12)) * (y - 6.5), 6.16 + math.tan(math.radians(38)) * ((0 - x) * tx + (19 - y) * ty))
+    _C1 = Vector((_B.x, _B.y, (_rann_z(_B.x * 1000, _B.y * 1000) + 10.0) * 0.001))
+    PL_PATH = [(PL_T1, _A), (8.31, _B), (8.42, _C1), (8.60, Vector((0, 0.019, 0.0142))), (8.69, Vector((0, 0.0065, 0.0118))), (8.86, Vector((0, -0.021, 0.0125)))]
+def plock_nut(t):   # noten: matris i husets ram
+    if t <= PL_T1: return disc_rot(t) @ PL_RIDE
+    R = _rel.to_3x3().normalized(); S_ = Matrix.Diagonal([v_ for v_ in _rel.to_scale()]).to_4x4(); p_ = PL_PATH[-1][1].copy()
+    for (t0, a_), (t1, b_) in zip(PL_PATH, PL_PATH[1:]):
+        k_ = min(1, max(0, (t - t0) / (t1 - t0))); d_ = b_ - a_
+        if t0 >= 8.42 and d_.length > 0 and k_ > 0:   # rullar i rannan
+            ax = d_.normalized().cross(Vector((0, 0, -1))); ax = ax.normalized() if ax.length > 1e-6 else Vector((1, 0, 0)); R = Matrix.Rotation(-d_.length * k_ / 0.0085, 3, ax) @ R
+        if t < t1: p_ = a_ + d_ * k_; break
+    if t > 8.86: p_.z += 0.0035 * abs(math.sin((t - 8.86) * 16)) * max(0, 1 - (t - 8.86) / 0.35)   # liten studs
+    return Matrix.Translation(p_) @ R.to_4x4() @ S_
+
+def cam03_plock(t):   # last vid skivan: kameran tittar langs skivans axel och vrider sig med den, sa att skivan och noten star still och forradet snurrar.
+    # Nar noten slapper vrids kameran over till sidan, foljer noten ner i skalen och landar rakt ovanfor golvet som i den gamla tagningen (samma kurvor, osynligt klipp till 0.4)
+    rel = sm(t, 8.2, 8.95); roll = math.radians(disc_q(t) - 180) * (1 - rel); D = 0.34 + 0.30 * sm(t, 7.05, 8.2)
+    tgt = mix(PL_C, Vector((0, -0.012, 0.028)), sm(t, 8.25, 8.9)); k_ = sm(t, 8.2, 8.8)
+    back = PL_W if k_ <= 0 else (Vector((1, 0, 0)) if k_ >= 1 else PL_W.slerp(Vector((1, 0, 0)), k_))
+    b = sm(t, 8.8, 9.1); w = sm(t, 8.82, 9.08) if OVERG else 0.0
+    eye = mix(tgt + back * D, P3 + Vector((0, 0, HUP(t))), b) if OVERG else tgt + back * D
+    fs = -back; f_ = fs.slerp(Vector((0, 0, -1)), w) if 0 < w < 1 else (fs if w <= 0 else Vector((0, 0, -1)))
+    us = (Vector((0, 0, 1)) - fs * fs.z).normalized(); y_ = YAW(t); uh = mix(us, Vector((-math.sin(y_), math.cos(y_), 0)), w).normalized(); rt_ = f_.cross(uh).normalized(); up_ = rt_.cross(f_)
+    CAM.location = eye; CAM.rotation_euler = (Matrix((rt_, up_, -f_)).transposed() @ Matrix.Rotation(roll, 3, 'Z')).to_euler()
+    golv = min(2.0, (eye.z - P3.z) / max(-f_.z, 1e-3)); cam_d.lens = LENS_G(t) if OVERG else 85; cam_d.dof.aperture_fstop = 7.0 - 1.4 * b   # mindre oskarpa an i den gamla tagningen: noterna narmast kameran blev annars en dimma
+    cam_d.dof.focus_distance = max(0.03, (tgt - eye).length * (1 - w) + golv * w)
+    pv = os.environ.get('LENNART_PROVKAMERA')   # bara for provbilder: "ex,ey,ez;tx,ty,tz;lins" i meter
+    if pv: e_, t_, l_ = pv.split(';'); camera(Vector(map(float, e_.split(','))), Vector(map(float, t_.split(','))), float(l_), 8.0)
+
+def cam03_sim(t):   # A: kameran foljer hjaltenoten i en enda akning. B: stilla kamera rakt framifran mot snittet. Bada slutar som den gamla tagningen (osynligt klipp till 0.4)
+    if V03 in ('MONT', 'RESA', 'SIM'): return cam03_ny(t)
+    s = t - X03; SIDA = Vector((1, 0, 0)); MAL = Vector((0, -0.012, 0.028))
+    def _sl(a_, b_, k_): return a_ if k_ <= 0 else (b_ if k_ >= 1 else a_.slerp(b_, k_))
+    if V03 == 'A':
+        h = sum((sim_at(TAU(t + d_))[1][HERO].translation for d_ in (-0.08, 0.0, 0.08)), Vector()) / 3   # utjamnad, sa att kameran inte skakar
+        b1 = (PL_W - PL_V * 0.55 + Vector((0, -0.35, 0))).normalized()                                 # snett ovanifran och nedifran skivan: fickan i botten syns
+        back = _sl(_sl(b1, PL_W, sm(t, 8.3, 8.9)), SIDA, sm(t, 8.95, 9.5))
+        D = 0.17 + 0.21 * sm(t, 8.2, 8.95) + 0.26 * sm(t, 9.4, 10.35); tgt = h.lerp(MAL, sm(t, 9.95, 10.38)); fs0 = 6.0 - 2.0 * sm(t, 9.5, 10.35)
+    else:
+        back = _sl(Vector((0, -1, 0)), SIDA, sm(t, 9.6, 10.38)); tb = Vector((0.010, SNITT_Y, 0.080))
+        D = (0.80 - 0.06 * sm(t, 7.0, 9.3)) * (1 - sm(t, 9.6, 10.38)) + 0.64 * sm(t, 9.6, 10.38); tgt = tb.lerp(MAL, sm(t, 9.6, 10.38)); fs0 = 11.0 - 7.0 * sm(t, 9.6, 10.38)
+    b = sm(s, 8.8, 9.1); w = sm(s, 8.82, 9.08)
+    eye = (tgt + back * D).lerp(P3 + Vector((0, 0, HUP(s))), b)
+    fs = -back; f_ = _sl(fs, Vector((0, 0, -1)), w)
+    us = (Vector((0, 0, 1)) - fs * fs.z).normalized(); y_ = YAW(s); uh = us.lerp(Vector((-math.sin(y_), math.cos(y_), 0)), w).normalized(); rt_ = f_.cross(uh).normalized(); up_ = rt_.cross(f_)
+    CAM.location = eye; CAM.rotation_euler = Matrix((rt_, up_, -f_)).transposed().to_euler()
+    golv = min(2.0, (eye.z - P3.z) / max(-f_.z, 1e-3)); cam_d.lens = LENS_G(s); cam_d.dof.aperture_fstop = fs0 + 1.6 * b
+    cam_d.dof.focus_distance = max(0.03, (tgt - eye).length * (1 - w) + golv * w)
+
 def cam03(t, tm, p):   # kameran i varianterna av 0.3
     if VAR03 == 'S':     # rakt fran sidan utan perspektiv. Foljer noten ner och fortsatter nerat ut i morkret
         f_ = sm(t, 8.0, 8.9); dn = acc(t, 8.8, T_D, 1.8)
@@ -464,7 +675,11 @@ def cam03(t, tm, p):   # kameran i varianterna av 0.3
         golv = min(2.0, (eye.z - P3.z) / max(-f_.z, 1e-3)); cam_d.lens = LENS_G(t); cam_d.dof.aperture_fstop = 4.0 + 1.6 * b
         cam_d.dof.focus_distance = max(0.03, (tgt - eye).length * (1 - w) + golv * w)          # skarpan foljer med fran noten till golvet
 
-def state(t):
+if SIMV and V03 in ('MONT', 'RESA', 'SIM'): exec(open(os.path.join(HERE, 'plock_03.py'), encoding='utf-8').read())   # de tre forslagen 27/11
+FILM_T = 0.0
+def state(t):   # filmens tid -> scenernas egna tider (0.3 ar forlangd, se X03). A och B anvander filmens tid direkt (FILM_T)
+    global FILM_T; FILM_T = t; _state(s03(t))
+def _state(t):
     cam_d.type = 'PERSP'; cam_d.dof.use_dof = True; FLOOR.location = FLOOR_P4; WE0.color = WE0_C
     if VAR04 == 'D': HALO_G.outputs[0].default_value = 0.0; GOLV_EM.default_value = GOLV_GRON
     for l, e_, p_ in zip(L['golv'], GOLV_E, GOLV_P): l.location = p_; l.data.energy = e_
@@ -473,6 +688,8 @@ def state(t):
     for n, o in PARTS.items(): o.matrix_world = ORIG_M[n]; o.data = ORIG_DATA[n]; o.hide_render = False
     SCREEN.hide_render = False; SCREEN.data.materials[0] = SCR['vantar']; FLOOR.hide_render = True
     for o in NUTS: o.hide_render = True
+    for o in list(PL.values()) + PL_NUTS + SIM_NUTS: o.hide_render = True
+    if SIMV and V03 == 'B': STATIV_GLAS.hide_render = True
     for o in CAMPARTS: o.hide_render = False
     S = Vector((0, 0, 0.108))
     if t < T_C:      # 0.1 skarmen -> 0.2 gluggen: en bage runt fasaden som slutar med att kameran aker in i linsen
@@ -492,14 +709,42 @@ def state(t):
             for n in CUT:
                 if n not in MECH: PARTS[n].hide_render = True
         for n in ('lucka', 'lucka_vit'): PARTS[n].matrix_world = ORIG_M[n] @ Matrix.Rotation(math.radians(hatch_angle(tm)), 4, 'X')
-        SCREEN.hide_render = True; p, th = nut_path(tm); PARTS['doserhjul'].matrix_world = ORIG_M['doserhjul'] @ Matrix.Rotation(math.radians(wheel_angle(tm)), 4, 'X')
-        NUTS[0].hide_render = False; NUTS[0].matrix_world = Matrix.Translation(p) @ Matrix.Rotation(-th, 4, 'X') @ Matrix.Scale(NR, 4)
-        for i, (x, y, z, rx, ry, rz) in enumerate(PILE):   # resten av magasinet: en full hog ovanpa hjulet
-            NUTS[i + 1].hide_render = False; NUTS[i + 1].matrix_world = Matrix.Translation((x, y, z)) @ Euler((rx, ry, rz)).to_matrix().to_4x4() @ Matrix.Scale(NR, 4)
+        SCREEN.hide_render = True
+        if SIMV:    # plockskivan med noterna fran simuleringen
+            for n in ('doserhus', 'doserhjul', 'notmagasin'): PARTS[n].hide_render = True
+            q_, ms_ = sim_at(TAU(FILM_T)); Md = Matrix.Translation(PL_C) @ Matrix.Rotation(math.radians(q_ - 180), 4, PL_W) @ Matrix.Translation(-PL_C)
+            for n, o in PL.items(): o.hide_render = False; o.matrix_world = (Md @ PL_M0[n]) if n in ('plockskiva', 'omrorare') else PL_M0[n]
+            if V03 == 'B':
+                for n, d_ in PL_B.items(): PL[n].data = d_
+                for n in DYN: PL[n].data = snitt_dyn(n, Md @ PL_M0[n])
+                STATIV_GLAS.hide_render = False
+                for n in SKAL_GLAS: PARTS[n].data = SKAL_GLAS[n]   # skalen och luckan star framfor snittet: morkt glas, sa att utfallet och rannan syns
+            for i, (o, m_) in enumerate(zip(SIM_NUTS, ms_)):
+                o.matrix_world = m_; o.hide_render = False
+                if i == HERO: continue
+                if V03 == 'A':   # alla andra noter ar genomskinliga med konturer och dampade, sa att hjaltenoten syns genom hogen
+                    o['alfa'] = float(os.environ.get('LENNART_A_ALFA', '0.06')); o['dampa'] = 1.0
+                    o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
+                else:            # B: noterna i den bortsnittade halvan visas inte
+                    o['alfa'] = 1.0; o['dampa'] = 0.6; o.hide_render = m_.translation.y < SNITT_Y - 0.006
+            p = ms_[HERO].translation.copy()
+            if V03 in ('MONT', 'RESA', 'SIM'): p = state03(FILM_T, q_, ms_, Md)
+        elif PLOCK:   # den nya doseringen: plockskivan i stallet for doserhjulet
+            for n in ('doserhus', 'doserhjul', 'notmagasin'): PARTS[n].hide_render = True
+            for n, o in PL.items(): o.hide_render = False; o.matrix_world = (disc_rot(tm) @ PL_M0[n]) if n in ('plockskiva', 'omrorare') else PL_M0[n]
+            NUTS[0].hide_render = False; NUTS[0].matrix_world = plock_nut(tm); p = NUTS[0].matrix_world.translation.copy()
+            for o, m_ in zip(PL_NUTS, PL_PILE): o.hide_render = False; o.matrix_world = m_
+        else:
+            p, th = nut_path(tm); PARTS['doserhjul'].matrix_world = ORIG_M['doserhjul'] @ Matrix.Rotation(math.radians(wheel_angle(tm)), 4, 'X')
+            NUTS[0].hide_render = False; NUTS[0].matrix_world = Matrix.Translation(p) @ Matrix.Rotation(-th, 4, 'X') @ Matrix.Scale(NR, 4)
+            for i, (x, y, z, rx, ry, rz) in enumerate(PILE):   # resten av magasinet: en full hog ovanpa hjulet
+                NUTS[i + 1].hide_render = False; NUTS[i + 1].matrix_world = Matrix.Translation((x, y, z)) @ Euler((rx, ry, rz)).to_matrix().to_4x4() @ Matrix.Scale(NR, 4)
         if OVERG:
             FLOOR.hide_render = False; FLOOR.location = FLOOR_P3; WE0.color = (0.010, 0.034, 0.022, 1); kl = sm(t, 8.7, 9.15)
             for l, e_, p_ in zip(L['golv'], GOLV_E, GOLV_P): l.hide_render = False; l.location = p_ + (P3 - D_START); l.data.energy = e_ * kl
             for l, e_ in zip(L['snitt'], SNITT_E): l.data.energy = e_ * (1 - kl)
+        if SIMV: cam03_sim(FILM_T); return
+        if PLOCK and VAR03 == 'H': cam03_plock(t); return
         if VAR03 != 'K': cam03(t, tm, p); return
         k = out(t, T_C, 8.3, 2.6); follow = sm(t, 8.1, 8.85); tgt = mix((0, 0.05, 0.088), (0, 0.006, 0.03), follow)
         dive = acc(t, 8.95, T_D, 2.0); tgt = tgt + Vector((0, -0.01, -0.09)) * dive     # overgang ut: snabb tilt nerat forbi skalen
@@ -597,14 +842,14 @@ def state(t):
         camera(orbit(S, (16 - 16 * k) * (1 - push) * ent, 0.045 + ((0.3 - 0.075 * k) * (1 - push) + 0.058 * push - 0.045) * ent, 0.004 * (1 - push) * ent), S + Vector((0.004 * push, 0.0034 * max(push, 1 - ent), 0)), 85, 2.8 + 9 * push + 6 * (1 - ent), focus=S + Vector((0, 0.0034, 0)), roll=math.radians(2.5 * (1 - k)) * (1 - push) * ent)
 
 # Omtajmning: par av (ny tid, ursprunglig tid) vid varje fras, linjart daremellan
-WARP = [(0.0, 0.0), (15.2, 15.2)]   # ingen omtajmning: tiderna foljer den egna inspelningen av introt. Tajmas om nar den riktiga rosten ar inspelad.
+WARP = [(0.0, 0.0), (15.2 + X03, 15.2 + X03)]   # ingen omtajmning: tiderna foljer den egna inspelningen av introt. Tajmas om nar den riktiga rosten ar inspelad.
 def warp(t):
     for (n0, o0), (n1, o1) in zip(WARP, WARP[1:]):
         if t <= n1: return o0 + (o1 - o0) * (t - n0) / (n1 - n0)
     return WARP[-1][1]
 def _blur_t(sc_):   # rorelseoskarpans delrutor stannar i samma scen som rutan, sa att inget blandas over klippen
     t, t0 = sc_.frame_current_final / FPS, sc_.frame_current / FPS
-    for g in ((T_C, T_D) if D_SKARM else (T_C, T_D, T_E)):
+    for g in ((T_C, T_D + X03) if D_SKARM else (T_C, T_D + X03, T_E + X03)):
         if t0 >= g > t: t = g
         if t0 < g <= t: t = g - 1e-4
     return t
@@ -614,6 +859,6 @@ for f in frames:
     p = os.path.join(OUT, f'{f:04d}.jpg')
     if os.path.exists(p) and os.path.getsize(p) > 0: continue
     # forsta rutan efter klippet till 0.3 renderas utan rorelseoskarpa (annars blandades 0.2 in)
-    if VAR03 != 'K' and T_C + 0.03 <= f / FPS < ((13.4 if D_SKARM else T_E) if OVERG else T_D): sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.5; sc.frame_set(f); state(_blur_t(sc))
-    else: sc.render.use_motion_blur = False; state(min(warp(f / FPS), END - 0.001))
+    if VAR03 != 'K' and T_C + 0.03 <= f / FPS < ((13.4 if D_SKARM else T_E) if OVERG else T_D) + X03: sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.5; sc.frame_set(f); state(_blur_t(sc))
+    else: sc.render.use_motion_blur = False; state(min(warp(f / FPS), END + X03 - 0.001))
     bpy.context.view_layer.update(); sc.render.filepath = p; bpy.ops.render.render(write_still=True); print('RUTA', f, flush=True)
