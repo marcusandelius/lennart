@@ -251,7 +251,12 @@
       if (!swapped || oneVideo) return;
       const el = mode === "hls" ? video : img;
       if (!(el.videoWidth || el.naturalWidth)) return;
-      try { thumb.getContext("2d").drawImage(el, 0, 0, thumb.width, thumb.height); } catch (e) { /* nästa gång */ }
+      try {
+        const tc = thumb.getContext("2d");
+        tc.drawImage(el, 0, 0, thumb.width, thumb.height);
+        tc.fillStyle = "rgba(0,0,0,.16)";             // samma ränder som på den stora bilden
+        for (let y = 0; y < thumb.height; y += 3) tc.fillRect(0, y, thumb.width, 1);
+      } catch (e) { /* nästa gång */ }
     }, 200);
 
     // Livetecknet: REC-pricken blinkar i takt med videon som syns och blir STÅR STILL när den fryser

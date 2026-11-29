@@ -402,6 +402,11 @@ a.trailer:hover { border-color:var(--green); }
 .pip .pipclose { position:absolute; right:3px; top:3px; width:24px; height:24px; border-radius:6px; border:0; background:rgba(6,18,11,.72);
        color:var(--bright); font-size:1rem; line-height:1; cursor:pointer; }
 .pip #pipthumb { display:none; }
+/* Samma ränder som på kamera 1 (.monitor .scan), även när kamera 2 är stor. Den lilla bilden av
+   kamera 1 är en canvas, och där ritas ränderna i lss.js. */
+.pip::after { content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px); }
+.pip .piplabel, .pip .pipclose, .pip .pipmotion, .pip .pipdot { z-index:2; }
 .monitor.swapped .pip { top:0; right:0; width:100%; height:100%; border:0; border-radius:0; cursor:default; z-index:2; box-shadow:none; }
 .monitor.swapped .pip .piplabel, .monitor.swapped .pip .pipclose { display:none; }
 .monitor.swapped #pipthumb { display:block; position:absolute; inset:auto; top:34px; right:8px; width:32%; height:auto; aspect-ratio:16/9; z-index:4; pointer-events:auto;
@@ -423,3 +428,9 @@ a.trailer:hover { border-color:var(--green); }
 .monitor.swapped .pip.moving { box-shadow:none; }
 .monitor.swapped .pip .pipmotion { display:none; }
 @media (prefers-reduced-motion: reduce) { .pip.moving .pipmotion { animation:none; } }
+
+/* Trailern och huset i 3D bredvid varandra på Om Lennart (en under den andra på mobilen). */
+.dossier .duo { display:flex; flex-direction:column; }
+.dossier .duo > .trailer, .dossier .duo > .house3d, .dossier .duo > .trailer-video { margin-top:auto; }
+@media (min-width:900px) { .dossier .duo .house3d { aspect-ratio:16 / 9; } }
+.trailer-video { width:100%; aspect-ratio:16 / 9; border-radius:8px; border:1px solid var(--line-2); background:#020604; }
