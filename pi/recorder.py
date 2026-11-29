@@ -36,6 +36,7 @@ import numpy as np
 from PIL import Image
 
 CLIP_DIR = Path(os.environ.get("LENNART_CLIP_DIR", str(Path.home() / "lennart-data" / "clips")))
+MANUAL_MAX_S = 300          # längsta testklipp från adminvyn
 LOCAL_MAX_BYTES = float(os.environ.get("LENNART_CLIP_LOCAL_GB", "5")) * 1024 ** 3
 MIN_FREE_BYTES = 1024 ** 3        # lämna minst 1 GB ledigt på minneskortet
 PIXEL_CHANGE = 25                 # så mycket (av 255) en bildpunkt ska ändras för att räknas som rörelse
@@ -64,6 +65,7 @@ class Clip:
         self.written = 0          # antal bilder som skickats till ffmpeg, inklusive dubbletter
         self.dropped = 0
         self.last_motion_t = first_t
+        self.manual = False       # testklipp från adminvyn: pågår en bestämd tid, oavsett rörelse
         self.peak_motion = 0.0
         self.peak_frame = None
         self.brightness = None
@@ -139,6 +141,8 @@ class Clip:
             meta = {"started": self.started, "duration_s": round(self.duration_s, 1), "frames": self.written,
                     "fps": self.fps, "width": w, "height": h, "peak_motion": round(self.peak_motion, 1),
                     "brightness": self.brightness, "dropped": self.dropped}
+            if self.manual:
+                meta["trigger"] = "test"   # servern parar ihop det med kamera 2:s testklipp
             # Uppgiftsfilen skrivs sist. Finns den är klippet färdigt och kan laddas upp.
             tmp = CLIP_DIR / f"{self.id}.json.tmp"
             tmp.write_text(json.dumps(meta))
@@ -209,11 +213,22 @@ class Recorder:
 
     # ---------- bilder från kameran ----------
 
+    def record_test(self, seconds: float) -> None:
+        """Testklipp från adminvyn: spela in i så här många sekunder, oavsett rörelse och inställning."""
+        self.manual_until = time.monotonic() + min(max(seconds, 5), MANUAL_MAX_S)
+        print(f"Testklipp: spelar in i {seconds:.0f} s", flush=True)
+
     def feed(self, rgb: np.ndarray) -> None:
         """Anropas med varje kamerabild (RGB, redan roterad)."""
         now = time.monotonic()
         # Rörelsen mäts alltid, även när inspelningen är av: livebilden använder den för att välja bildtakt.
         motion = self._detect(rgb, now)
+        manual = now < getattr(self, "manual_until", 0.0) and self.ffmpeg is not None
+        if manual:
+            self._feed_manual(rgb, now)
+            return
+        if self.clip is not None and self.clip.manual:
+            self._end_clip()          # testklippet är klart
         if not self.enabled:
             if self.clip is not None:
                 self._end_clip()
@@ -241,6 +256,22 @@ class Recorder:
             clip.last_motion_t = now
         if now - clip.last_motion_t > self.config["post_roll_s"] or clip.duration_s >= self.config["max_clip_s"]:
             self._end_clip()
+
+    def _feed_manual(self, rgb: np.ndarray, now: float) -> None:
+        frame = self._scale(rgb)
+        if self.clip is not None and (not self.clip.manual or frame.shape != self.clip.shape):
+            self._end_clip()          # ett rörelseklipp pågick: avsluta det och börja testklippet
+        if self.clip is None:
+            self.pre_roll.clear()
+            self._start_clip(now, frame)
+            if self.clip is None:
+                return
+            self.clip.manual = True
+            print(f"Testklipp {self.clip.id} startat", flush=True)
+            return
+        self.clip.add(now, frame)
+        if self.motion >= self.clip.peak_motion:
+            self.clip.peak_motion, self.clip.peak_frame = self.motion, frame
 
     def _scale(self, rgb: np.ndarray) -> np.ndarray:
         if self.config["rec_resolution"] == "640x360" and max(rgb.shape[:2]) >= 1280:

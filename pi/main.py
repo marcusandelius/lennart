@@ -300,6 +300,8 @@ def main() -> int:
                     timer.start()
             elif action.startswith("wifi_"):
                 wifi_manager.handle(cmd)
+            elif action == "record_test":
+                recorder.record_test(cmd.get("seconds", 60))   # testklipp från adminvyn, båda kamerorna
             elif action == "clips_clear_queue":
                 uploader.request_clear()
             else:

@@ -40,3 +40,7 @@ Sidan kommer ihåg kopplingen och kameran. Den startar själv igen när den ladd
 ## Suddning av människor
 
 Inställningen **Sudda människor** (på från början). Servern packar upp kamera 2:s video till enskilda bilder (1280 × 720, vridna), kör samma modell som stationen (`yolov8n-oiv7`, hämtas som i klipptestet) på senaste bilden ungefär en gång i sekunden, och pixlar bort människor innan videon kodas. Rutan görs 15 % större och ligger kvar 3 s efter att människan senast syntes, som på stationen. Det gäller både livebilden och klippen, eftersom klippen klipps ur samma video. Modellen kan missa, till exempel en människa som bara syns delvis. Med suddningen av går videon direkt till kodningen som förut. Byte startar om strömmen.
+
+## Testklipp från båda kamerorna
+
+Kontrollrum → **Testklipp**: välj 30 s, 1, 2 eller 5 minuter och tryck **Spela in testklipp**. Stationen spelar in den tiden oavsett rörelse och om inspelningen är på (`record_test` i `pi/recorder.py`, högst 300 s), och kamera 2 spelar in samma tid från när knappen trycktes. När stationen har laddat upp sitt klipp paras de ihop i klippbiblioteket (märkta testklipp). Pågick ett rörelseklipp avslutas det, och testklippet börjar.

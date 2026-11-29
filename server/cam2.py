@@ -34,6 +34,7 @@ MAX_CHUNK = 4 * 1024 * 1024
 STALE_S = 15                   # ingen bit på så här länge = kamera 2 räknas som frånkopplad
 PRE_S, POST_S = 4.0, 3.0       # extra tid före och efter ett klipp (se ovan)
 MAX_CLIP_S = 120
+TEST_MAX_S = 320
 SESSION_RE = re.compile(r"^[0-9a-f]{8,32}$")
 # Suddning av människor (inställningen cam2_blur): bilderna packas upp, modellen tittar en gång i
 # sekunden, och människor pixlas bort innan videon kodas. Samma marginal och eftersläp som stationen.
@@ -66,6 +67,7 @@ class Cam2:
         self.motion_since: float | None = None
         self.motion_level = 0
         self.recent_clips: list[str] = []
+        self.tests: list[dict] = []    # testklipp: {"start", "id", "pair"} för att para ihop med stationens
         self.get_detector = get_detector   # ger modellen (samma som klipptestet), för suddningen
         self.blur = False              # suddar den pågående omkodningen människor?
         self.decoder: subprocess.Popen | None = None
@@ -366,12 +368,30 @@ class Cam2:
             if cfg.get("cam2_motion", True):
                 self.record(start, now, "egen rörelse")
 
-    def record(self, start: float, end: float, trigger: str, pair: str | None = None) -> None:
+    def record(self, start: float, end: float, trigger: str, pair: str | None = None, test: dict | None = None) -> None:
         """Klipp ut [start, slut] (plus marginaler) ur bufferten och spara det i klippbiblioteket, i bakgrunden."""
-        end = min(end, start + MAX_CLIP_S)
-        threading.Thread(target=self._record, args=(start, end, trigger, pair), name="kamera2-klipp", daemon=True).start()
+        end = min(end, start + (TEST_MAX_S if test else MAX_CLIP_S))
+        threading.Thread(target=self._record, args=(start, end, trigger, pair, test), name="kamera2-klipp", daemon=True).start()
 
-    def _record(self, start: float, end: float, trigger: str, pair: str | None) -> None:
+    def record_test(self, seconds: int) -> None:
+        """Testklipp från adminvyn: spela in från nu. Paras ihop med stationens testklipp när det kommer."""
+        now = time.time()
+        entry = {"start": now, "id": None, "pair": None}
+        self.tests = [t for t in self.tests if now - t["start"] < 3600] + [entry]
+        self.record(now, now + seconds, "testklipp", test=entry)
+
+    def pair_test(self, station_id: str, station_start: float) -> bool:
+        """Stationens testklipp kom: para ihop med kamera 2:s testklipp som började ungefär samtidigt."""
+        for t in self.tests:
+            if abs(t["start"] - station_start) < 30 and not t["pair"]:
+                t["pair"] = station_id
+                if t["id"]:
+                    self.clips.set_extra(t["id"], {"pair": station_id})
+                    self.clips.set_extra(station_id, {"pair": t["id"]})
+                return True
+        return False
+
+    def _record(self, start: float, end: float, trigger: str, pair: str | None, test: dict | None = None) -> None:
         # Vänta tills bitarna som täcker slutet har skrivits.
         time.sleep(max(0.0, end + POST_S + 3 - time.time()))
         segs = [s for s in self.segments() if s["start"] + s["dur"] > start - PRE_S and s["start"] < end + POST_S]
@@ -402,6 +422,11 @@ class Cam2:
             self.clips.set_extra(clip_id, {"camera": "kamera2", "trigger": trigger, "pair": pair})
             if pair:
                 self.clips.set_extra(pair, {"pair": clip_id})
+            if test is not None:
+                test["id"] = clip_id
+                if test["pair"]:   # stationens testklipp kom redan
+                    self.clips.set_extra(clip_id, {"pair": test["pair"]})
+                    self.clips.set_extra(test["pair"], {"pair": clip_id})
             self.recent_clips.append(clip_id)
             print(f"Kamera 2: sparade klipp {clip_id} ({duration:.0f} s, {trigger})", flush=True)
         except Exception as e:

@@ -331,6 +331,12 @@ def validate_command(cmd: dict, values: dict) -> dict:
         # Skickas som simulate_visit även för Ge nöt, så att luckan alltid stängs efteråt.
         return {"action": "simulate_visit", "seconds": open_s + 4, "open": cmds["open"], "dispense": cmds["dispense"],
                 "close": cmds["close"], "close_after_s": open_s}
+    if action == "record_test":
+        # Testklipp från adminvyn: stationen och kamera 2 spelar in en bestämd tid, oavsett rörelse.
+        seconds = cmd.get("seconds")
+        if isinstance(seconds, bool) or not isinstance(seconds, int) or not 10 <= seconds <= 300:
+            raise ValueError("Testklippet ska vara 10–300 sekunder")
+        return {"action": "record_test", "seconds": seconds}
     if action == "clips_clear_queue":
         # Radera alla klipp: stationen raderar även klipp som väntar på att laddas upp.
         return {"action": "clips_clear_queue"}

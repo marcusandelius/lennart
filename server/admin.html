@@ -227,6 +227,10 @@
   .problem.bad b { color:var(--red); } .problem.warn2 b { color:#ffd23f; } .problem.ok b { color:var(--green); }
   .problem span { color:var(--text); font-size:.92rem; }
   .problem button { margin-left:auto; padding:.25rem .6rem; font-size:.82rem; }
+  .testrec { display:grid; gap:.45rem; margin-top:.6rem; padding-top:.7rem; border-top:1px solid var(--line); }
+  .testrec b { font-family:var(--mono); font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  .testrec .seg { display:flex; }
+  .testrec .seg label { flex:1; text-align:center; }
   .flashrow { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
   .flashrow button { font-size:.92rem !important; padding:.75rem .4rem !important; }
   button.flash-granted { background:var(--green-bg); color:var(--green); border:1px solid var(--green); }
@@ -301,6 +305,17 @@
               <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
             </div>
             <p class="hint" style="margin:-.2rem 0 0">Visar bara bilden på stationens skärm i 8 sekunder. Inget servo rör sig.</p>
+            <div class="testrec">
+              <b>Testklipp</b>
+              <div class="seg" role="radiogroup" aria-label="Testklippets längd">
+                <label><input type="radio" name="testlen" value="30"><span>30 s</span></label>
+                <label><input type="radio" name="testlen" value="60" checked><span>1 min</span></label>
+                <label><input type="radio" name="testlen" value="120"><span>2 min</span></label>
+                <label><input type="radio" name="testlen" value="300"><span>5 min</span></label>
+              </div>
+              <button type="button" class="secondary" id="rec-test">Spela in testklipp</button>
+              <p class="hint" id="rec-status">Stationen och kamera 2 spelar in samtidigt, oavsett rörelse. Klippen paras ihop i Klipp.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -1805,6 +1820,25 @@
     if (!confirm("Återkalla kopplingen? Kamera 2 slutar sända direkt.")) return;
     const { ok } = await post("/api/admin/cam2/revoke", {});
     if (ok) { $("cam2linkbox").hidden = true; cam2Stop(); toast("Kopplingen är återkallad.", "ok"); pollCam2(); }
+  });
+
+  // ---------- testklipp från båda kamerorna ----------
+  let testUntil = 0, testTimer = null;
+  $("rec-test").addEventListener("click", async () => {
+    const seconds = parseInt(document.querySelector('[name="testlen"]:checked').value, 10);
+    await command({ action: "record_test", seconds }, `Testklipp ${seconds >= 60 ? seconds / 60 + " min" : seconds + " s"}`);
+    testUntil = Date.now() + seconds * 1000;
+    clearInterval(testTimer);
+    testTimer = setInterval(() => {
+      const left = Math.round((testUntil - Date.now()) / 1000);
+      if (left <= 0) {
+        clearInterval(testTimer); $("rec-test").disabled = false;
+        $("rec-status").innerHTML = 'Klart. Klippen dyker upp i <a href="/admin/klipp">Klipp</a> när stationen har laddat upp sitt (oftast inom en minut).';
+        return;
+      }
+      $("rec-test").disabled = true;
+      $("rec-status").textContent = `Spelar in … ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} kvar`;
+    }, 500);
   });
 
   // ---------- kamera 2 som bild i bilden i Kontrollrum ----------

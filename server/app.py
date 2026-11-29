@@ -895,6 +895,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"fel": str(e)})
                 return
             command_id = relay.add_command(cmd)
+            if cmd["action"] == "record_test" and cam2.connected():
+                cam2.record_test(cmd["seconds"])     # kamera 2 spelar in samma tid
             print(f"Admin skickade kommando {command_id}: {masked(cmd)}", flush=True)  # aldrig wifilösenord i loggen
             reply = {"ok": True, "id": command_id}
             if not status_payload()["online"]:
@@ -977,8 +979,16 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"fel": f"Klippet kunde inte sparas: {e}"})
             return
         print(f"Tog emot klipp {clip_id} ({length // 1024} kB)", flush=True)
+        # Testklipp: para ihop med kamera 2:s testklipp, som startade när admin tryckte.
+        if meta.get("trigger") == "test":
+            clips.set_extra(clip_id, {"trigger": "testklipp"})
+            try:
+                saved = clips.meta(clip_id)
+                cam2.pair_test(clip_id, datetime.fromisoformat(saved["started"].replace("Z", "+00:00")).timestamp())
+            except (KeyError, ValueError, OSError):
+                pass
         # Kamera 2 spelar in samma tid, om den är ansluten och inställningen är på.
-        if settings.values["cam2_with_station"] and cam2.connected() and meta.get("camera") != "kamera2":
+        elif settings.values["cam2_with_station"] and cam2.connected() and meta.get("camera") != "kamera2":
             try:
                 saved = clips.meta(clip_id)
                 start = datetime.fromisoformat(saved["started"].replace("Z", "+00:00")).timestamp()
