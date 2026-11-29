@@ -52,6 +52,8 @@ class Guard:
         self.last_event = ""
         self.seconds_per_look = None
         self.model_name = None
+        self.checker = None           # Ekorrkoll (detect.SquirrelCheck), laddas när metoden väljs
+        self.checker_error = ""
         threading.Thread(target=self._run, name="vakt", daemon=True).start()
 
     @property
@@ -71,7 +73,10 @@ class Guard:
             return f"Igenkänningen fungerar inte: {self.error}"
         if self.detector is None:
             return "Igenkänningen startar"
-        parts = [f"Igenkänningen är på ({self.model_name})"]
+        parts = [f"Igenkänningen är på ({self.model_name}"
+                 + (" + ekorrkoll" if self.device.get("recog_method") == "ekorrkoll" and self.checker else "") + ")"]
+        if self.device.get("recog_method") == "ekorrkoll" and self.checker_error:
+            parts.append(f"ekorrkollen saknas: {self.checker_error}")
         if self.seconds_per_look:
             parts.append(f"{self.seconds_per_look:.1f} s per bild")
         parts.append(f"nötter i dag {self.fed_today} av {self.device.get('guard_max_per_day', 20)}")
@@ -163,6 +168,18 @@ class Guard:
             print(f"Vakten: modellen kunde inte laddas: {self.error}", flush=True)
             return False
 
+    def _checker(self):
+        """Klassificeraren för metoden ekorrkoll. Saknas den gäller resten av metoden ändå."""
+        if self.checker is None and not self.checker_error:
+            try:
+                from detect import SquirrelCheck
+                self.checker = SquirrelCheck(threads=2)
+                print("Vakten: ekorrkollen är laddad", flush=True)
+            except Exception as e:
+                self.checker_error = f"{type(e).__name__}: {e}"[:150]
+                print(f"Vakten: ekorrkollen kunde inte laddas: {self.checker_error}", flush=True)
+        return self.checker
+
     def _run(self) -> None:
         while True:
             started = time.monotonic()
@@ -181,6 +198,17 @@ class Guard:
                 self.error = f"{type(e).__name__}: {e}"[:150]
                 time.sleep(5)
                 continue
+            # Ekorrkoll: en andra bedömning av djurrutorna, hela bilden och mitten (detect.py).
+            frame_check = 0.0
+            if self.device.get("recog_method") == "ekorrkoll":
+                from detect import as_squirrels
+                checker = self._checker()
+                if checker is not None:
+                    try:
+                        frame_check = checker.check(frame, found)
+                    except Exception as e:
+                        print(f"Vakten: ekorrkollen misslyckades: {type(e).__name__}: {e}", flush=True)
+                as_squirrels(found, self.device)
             self.error = ""
             self.seconds_per_look = time.monotonic() - started
             if self.on_look:
@@ -194,7 +222,7 @@ class Guard:
                 time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
                 continue
             from detect import judge
-            j = judge(found, self.device)       # metoden väljs i adminvyn (recog_method)
+            j = judge(found, self.device, frame_check)       # metoden väljs i adminvyn (recog_method)
             squirrel, squirrel_ok = j["squirrel"], j["squirrel_ok"]
             other_group, other, other_ok = j["other_group"], j["other"], j["other_ok"]
             # Rutorna till loggen på lennart.cam: den troligaste ekorren och det säkraste andra djuret.
@@ -203,6 +231,12 @@ class Guard:
             if sq:
                 top = max(sq, key=lambda d: d.get("squirrel", d["score"]))
                 best_item["ekorre"] = {**top, "class": "Squirrel", "group": "ekorre", "score": squirrel}
+            if "ekorre" not in best_item and squirrel_ok:
+                # Ekorrkollen såg en ekorre i bildens mitt utan att YOLO ritade någon ruta: mitten blir rutan.
+                h, w = frame.shape[:2]
+                side = min(w, h) * 0.75
+                best_item["ekorre"] = {"class": "Squirrel", "group": "ekorre", "score": squirrel,
+                                       "box": [(w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2]}
             others = [d for d in found if d["group"] == other_group]
             if others:
                 best_item[other_group] = max(others, key=lambda d: d["score"])
