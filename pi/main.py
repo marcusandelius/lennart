@@ -283,6 +283,7 @@ def main() -> int:
                 flash(cmd.get("screen"), cmd.get("seconds", FLASH_S))
             elif action == "give_nut":
                 # Översikten i adminvyn: ACCESS GRANTED, luckan upp och en nöt. Servona tar ett steg i taget.
+                # Äldre form av kommandot. Servern skickar numera simulate_visit, som också stänger luckan.
                 flash("granted", cmd.get("seconds", FLASH_S))
                 servo.submit(cmd["lucka"])
                 servo.submit(cmd["dispense"])

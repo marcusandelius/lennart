@@ -64,7 +64,7 @@ Byggt i `pi/guard.py`. Slås på genom att välja skärmläget **Igenkänning** 
 
 | Kameran ser | Två gånger i rad, över tröskeln | Vad händer |
 |---|---|---|
-| Ekorre | 50 % som standard | ACCESS GRANTED, luckan öppnas, en nöt matas ut, luckan stängs efter 30 s (inställbart, 15 s före 2026-11-29), sedan VÄNTAR PÅ BESÖKARE… |
+| Ekorre | 50 % som standard | ACCESS GRANTED, luckan öppnas, en nöt matas ut, luckan stängs efter 20 s (inställbart, 15 s före 2026-11-29), sedan VÄNTAR PÅ BESÖKARE… |
 | Fågel eller annat djur | 45 % som standard | ACCESS DENIED i 15 s (inställbart), sedan VÄNTAR PÅ BESÖKARE… |
 | Människa | 45 % | Ingenting, och aldrig ACCESS DENIED. Syns en ekorre samtidigt räknas det som en ekorre (Marcus beslut 2026-11-28). |
 

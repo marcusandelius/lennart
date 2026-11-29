@@ -90,8 +90,8 @@ DEFAULTS = {
     # Fågel och andra djur ger ACCESS DENIED. Människor ignoreras. Se pi/guard.py.
     "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, två gånger i rad
     "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, två gånger i rad
-    "guard_open_s": 30,        # så länge luckan står öppen efter en nöt (30 s sedan 2026-11-29, förut 15)
-    "settings_rev": 1,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
+    "guard_open_s": 20,        # så länge luckan står öppen efter en nöt (20 s sedan 2026-11-29, förut 15)
+    "settings_rev": 2,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
     "guard_denied_s": 15,      # så länge ACCESS DENIED visas
     "guard_cooldown_s": 60,    # spärrtid mellan två nötter [provas fram]
     "guard_max_per_day": 20,   # högst så många nötter per dygn [provas fram]
@@ -151,7 +151,6 @@ SERVOS = ("doser", "lucka")
 TEST_S = 3                      # så länge servona rör sig vid ett test från statussidan
 FLASH_SCREENS = ("granted", "denied")
 FLASH_S = (2, 30)               # så länge ACCESS-bilden får visas, i sekunder
-GIVE_NUT_FLASH_S = 8            # ACCESS GRANTED när admin ger en nöt från översikten
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 MAX_ADMIN_VIEWERS = 3       # adminvyns kamerabild räknas för sig och fungerar även när livebilden är av
 COMMAND_MAX_AGE_S = 20      # äldre kommandon kastas, så att inget servo rör sig långt senare
@@ -223,10 +222,10 @@ def tolerant(saved: dict) -> tuple[dict, list[str]]:
             reset.extend(keys)
     # Engångsändringar av sparade inställningar, en gång per installation. settings_rev saknas i äldre filer.
     rev = saved.get("settings_rev", 0) if isinstance(saved.get("settings_rev", 0), int) else 0
-    if rev < 1 and result["guard_open_s"] == 15:
-        # 2026-11-29: luckan öppen dubbelt så länge efter en nöt (Marcus). Bara om det gamla standardvärdet
-        # gällde, så att en egen inställning aldrig skrivs över.
-        result["guard_open_s"] = 30
+    if rev < 2 and result["guard_open_s"] in (15, 30):
+        # 2026-11-29: luckan öppen 20 s efter en nöt (Marcus). Bara om ett tidigare standardvärde gällde
+        # (15 s, eller 30 s som gällde en kort stund samma dag), så att en egen inställning aldrig skrivs över.
+        result["guard_open_s"] = 20
     result["settings_rev"] = DEFAULTS["settings_rev"]
     return result, reset
 
@@ -314,21 +313,15 @@ def validate_command(cmd: dict, values: dict) -> dict:
                 raise ValueError(f"Tiden ska vara ett heltal mellan {FLASH_S[0]} och {FLASH_S[1]} sekunder")
             out["seconds"] = seconds
         return out
-    if action == "give_nut":
-        # Översikten: ACCESS GRANTED, luckan öppnas långsamt och en nöt matas ut. Luckan stängs med en egen knapp.
-        if values["lucka_open_angle"] == values["lucka_closed_angle"]:
-            raise ValueError("Spara luckans stängda och öppna läge först (fliken Luckan).")
-        return {"action": "give_nut", "seconds": GIVE_NUT_FLASH_S,
-                "lucka": validate_command({"action": "move", "servo": "lucka",
-                                           "angle": values["lucka_open_angle"], "slow": True}, values),
-                "dispense": validate_command({"action": "test_dispense"}, values)}
-    if action == "simulate_visit":
-        # "Simulera besök av Lennart" (testpanelen på startsidan): som när vakten släpper in en ekorre.
+    if action in ("simulate_visit", "give_nut"):
+        # "Simulera besök av Lennart" (testpanelen på startsidan) och "Ge nöt" (adminvyns Kontrollrum):
+        # som när vakten släpper in en ekorre.
         # ACCESS GRANTED, luckan öppnas, en nöt matas ut och luckan stängs efter guard_open_s sekunder.
         if values["lucka_open_angle"] == values["lucka_closed_angle"]:
             raise ValueError("Spara luckans stängda och öppna läge först (fliken Luckan).")
         cmds = guard_commands(values)
         open_s = values["guard_open_s"]
+        # Skickas som simulate_visit även för Ge nöt, så att luckan alltid stängs efteråt.
         return {"action": "simulate_visit", "seconds": open_s + 4, "open": cmds["open"], "dispense": cmds["dispense"],
                 "close": cmds["close"], "close_after_s": open_s}
     if action == "clips_clear_queue":

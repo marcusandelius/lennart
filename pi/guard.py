@@ -4,7 +4,7 @@ Gäller när skärmläget är "Igenkänning" (display_mode "auto") i adminvyn. S
 VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungefär en gång i sekunden.
 
 - **Ekorre**, två gånger i rad: ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan
-  stängs efter en stund (guard_open_s, 30 s som standard). Sedan VÄNTAR PÅ BESÖKARE… igen.
+  stängs efter en stund (guard_open_s, 20 s som standard). Sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Fågel eller annat djur**, två gånger i rad: ACCESS DENIED en stund (guard_denied_s, 15 s),
   sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Människa:** ingenting händer. Syns en ekorre samtidigt räknas det ändå som en ekorre
@@ -101,7 +101,7 @@ class Guard:
         if today != self.today:
             self.today, self.fed_today = today, 0
         cmds = self.device.get("guard_cmds") or {}
-        open_s = self.device.get("guard_open_s", 30)
+        open_s = self.device.get("guard_open_s", 20)
         clock = time.strftime("%H.%M")
         if now - self.last_feed < self.device.get("guard_cooldown_s", 60):
             # Lennart igen inom spärrtiden: han känns igen, men får ingen ny nöt.
