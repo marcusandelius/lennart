@@ -10,6 +10,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Funktioner i claude.ai | Artifacts (publicerade sidor), Claude Docs (projektdokumentet), webbsökning och webbhämtning, minne, kodkörning i Linux-miljö, visning av bilder | 2026-10-27–11-15 | https://claude.ai |
 | Claude Code (Anthropic), molnsession | Repo-uppsättning, deploy, Pi-guide, flytt av koden från HANDOFF, beslutsunderlag | 2026-11-15– | https://claude.ai/code |
 | Higgsfield, via koppling i claude.ai | 12 demobilder till besöksliggaren med bildmodellen GPT Image 2.5 (`gpt_image_2_5`) | 2026-10-27 | https://higgsfield.ai |
+| Higgsfield, via koppling i Claude Code | Kamerabilderna i delningsbilden och tävlingsbilden (`tools/og/cam1.jpg` och `cam2.jpg`) med bildmodellen GPT Image 2.6 (`gpt_image_2_6`). Referenser: friläggningar av Marcus två foton av Lennart (bara ekorren), Marcus foto av tv-vyn från uteplatsen och en rendering av 3D-modellen. Fyra bilder genererades och två användes. Bilderna är alltså AI-genererade, inte riktiga bilder från stationen. | 2026-11-29 | https://higgsfield.ai |
 | Externt bildverktyg för konceptskisserna | Marcus genererade konceptbilder av huset. Claude skrev promptarna. Verktyg [osäkert vilket]. | 2026-10-27 | [osäkert] |
 | ChatGPT (OpenAI) | Marcus genererade logotypen "Lennart.cam". Vilken bildmodell [osäkert]. | 2026-11-15 [verifiera] | https://chatgpt.com |
 | Kopplingar i claude.ai: Notion och Gmail | Notion: tillfällig sida för att föra över demobilderna | 2026-10-27 | – |
@@ -28,6 +29,8 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | matplotlib | Matplotlib-licens (PSF-baserad) [verifiera] | TextPath för text i 3D, t.ex. "LENNART" och toleranstestets etiketter | https://matplotlib.org |
 | Pillow | MIT-CMU (HPND) [verifiera] | Bilder | https://python-pillow.org |
 | playwright med Chromium och SwiftShader | Apache-2.0 [verifiera] | Skärmdumpar och test av sidorna | https://playwright.dev |
+| rembg med modellen isnet-general-use | rembg: MIT [verifiera]. Modellen (DIS/IS-Net): Apache-2.0 [verifiera] | Friläggning av Lennart och 3D-huset inför bildgenereringen. Kördes bara i Claude Codes arbetsmiljö, ligger inte i repot. | https://github.com/danielgatis/rembg |
+| OpenCV (`opencv-python-headless`) | Apache-2.0 [verifiera] | Kantrensning av friläggningarna och retusch av tv-bilden inför bildgenereringen. Kördes bara i Claude Codes arbetsmiljö. | https://opencv.org |
 | markdown (Python) | BSD-3-Clause [verifiera] | Projektdokumentet i förhandsgranskningen | https://github.com/Python-Markdown/markdown |
 | pyflakes | MIT [verifiera] | Kontroll av Python-koden före commit, bland annat odefinierade namn. Används i Claude Code-sessionen, inte på Pi:n. Infört 2026-11-28 efter att Pi-programmet kraschat av en borttagen funktion. | https://github.com/PyCQA/pyflakes |
 | pymeshfix | MIT [verifiera] | Provades 2026-11-13, förstörde geometrin och **användes inte** | https://github.com/pyvista/pymeshfix |
@@ -109,6 +112,9 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 |---|---|---|
 | Logotypen "Lennart.cam" (pixelhus med ekorre och ACCESS GRANTED) | `server/static/logo.webp` | Genererad av Marcus med ChatGPT (OpenAI), 2026-11-15 [verifiera datum]. Bakgrunden gjordes genomskinlig och bilden beskars med `tools/logo_transparent.py`. |
 | 12 demobilder till besöksliggaren | `server/static/demo/` | AI-genererade med Higgsfield (se ovan), tagna ur artefakten https://claude.ai/artifact/3Pf1zaveQGaKdFKwVuLrTc. Inga personer syns. |
+| Delningsbilden och tävlingsbilden | `server/static/og/lennart-sv.jpg` och `lennart-en.jpg`, underlag i `tools/og/` | Text, rutor och skärm ritas av `tools/og/og.html`. Kamerabilderna är AI-genererade med Higgsfield (se ovan) utifrån Marcus egna foton. Inga personer syns. |
+| Två foton av Lennart (inomhus, framifrån och i profil) | Används bara som referens, finns inte i repot | Tagna av Marcus. Datum [verifiera]. Om de togs före 16 okt 2026 ska de även stå i FORE-TAVLINGEN.md. I originalen syns Marcus ben, men bara ekorren frilades och användes. |
+| Foto av tv-vyn med livebilden från uteplatsen | Används bara som referens, finns inte i repot | Taget av Marcus när stationen var live, november 2026 [verifiera datum]. Inga personer syns. |
 
 ## Hjälp från personer och AI-sessioner
 
@@ -120,6 +126,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Claude Code, molnsession | Livebild, adminvy, rotation, servostyrning | 2026-11-15 |
 | Claude Code, molnsession | Inspelning vid rörelse på Pi:n, klipparkiv med märkning i adminvyn | 2026-11-18 |
 | Claude Code, molnsession | Felsökning av plockskivan: utfallet och vinkeln analyserade i modellen, plockskiva med hål Ø 28 mm (`tools/plockskiva_hal28.py`), ny standardvinkel | 2026-11-27 |
+| Claude Code, molnsession | Klipp till varje händelse, förbättringar av sajten, vakten två av tre, Ekorrkoll som standard, ny delningsbild och tävlingsbild | 2026-11-29 |
 | Behörig elektriker | *Planerat: elsäkerheten för utomhusström ska kontrolleras av en behörig person* | [osäkert] |
 
 ## Samtycke för bilder med personer

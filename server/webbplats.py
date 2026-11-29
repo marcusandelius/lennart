@@ -53,7 +53,7 @@ STRINGS = {
         "footer_server": "Version på servern",
         # Live
         "live_title": "Lennart.cam – live från matstationen",
-        "og_alt": "Lennart.cam: Lennarts faluröda matstation i 3D och en skärm som visar ACCESS GRANTED",
+        "og_alt": "Lennart.cam: ekorren Lennart tittar in i kameran på uteplatsen med en nöt i tassarna, en grön AI-ruta runt honom och skärmen ACCESS GRANTED. Uppe till höger syns matstationen i CAM 02.",
         "live_desc": "Ekorren Lennart har en egen matstation. Kameran känner igen honom och släpper ut en hasselnöt. Fåglar, katter och andra objudna gäster nekas.",
         "cam_label": "CAM 01 · UTEPLATSEN", "cam2_label": "Kamera 2, en annan vinkel",
         "pip_hint": "Kamera 2. Klicka för att byta vinkel.", "pip_motion": "RÖRELSE", "js_auto": "AUTO", "pip_close": "Dölj kamera 2", "pip_back": "Tillbaka till kamera 1",
@@ -204,7 +204,7 @@ STRINGS = {
         "footer_contest": "Entry in the SweClockers/ASUS contest “Gick inte. Nu går det.” (It didn't work. Now it does.)",
         "footer_server": "Server version",
         "live_title": "Lennart.cam – live from the feeding station",
-        "og_alt": "Lennart.cam: Lennart's Falu-red feeding station in 3D and a screen showing ACCESS GRANTED",
+        "og_alt": "Lennart.cam: Lennart the squirrel looks into the camera on the patio holding a nut, with a green AI box around him and the screen showing ACCESS GRANTED. The feeding station is seen in CAM 02 in the top right.",
         "live_desc": "Lennart the squirrel has his own feeding station. The camera recognises him and releases a hazelnut. Birds, cats and other uninvited guests are denied.",
         "cam_label": "CAM 01 · PATIO", "cam2_label": "Camera 2, another angle",
         "pip_hint": "Camera 2. Click to switch angle.", "pip_motion": "MOTION", "js_auto": "AUTO", "pip_close": "Hide camera 2", "pip_back": "Back to camera 1",
@@ -381,7 +381,7 @@ def render(page: str, lang: str, *, title: str, description: str, alt_path: str,
             '<meta property="og:type" content="website">',
             f'<meta property="og:locale" content="{"sv_SE" if lang == "sv" else "en_GB"}">',
             # Delningsbilden: rapportens eget kort, annars sajtens bild på rätt språk (tools/og/).
-            f'<meta property="og:image" content="{html.escape(base + (og_image or f"/static/og/lennart-{lang}.jpg"))}">',
+            f'<meta property="og:image" content="{html.escape(base + (og_image or f"/static/og/lennart-{lang}.jpg?v=20261129"))}">',
             '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
             f'<meta property="og:image:alt" content="{html.escape(STRINGS[lang]["og_alt"])}">',
             '<meta name="twitter:card" content="summary_large_image">']

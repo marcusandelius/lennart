@@ -1,4 +1,4 @@
-// Gör delningsbilderna för lennart.cam ur tools/og/og.html: server/static/og/lennart-sv.jpg och lennart-en.jpg.
+// Gör delningsbilderna (även tävlingsbilden) för lennart.cam ur tools/og/og.html: server/static/og/lennart-sv.jpg och lennart-en.jpg.
 // Kräver Playwright med Chromium. Kör: node tools/og/make.js
 const path = require("path");
 const fs = require("fs");
