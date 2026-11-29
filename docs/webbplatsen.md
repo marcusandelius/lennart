@@ -61,7 +61,11 @@ Sidorna är statiska mallar med korta JSON-svar, så att en rusning av besökare
 
 ## Trailern
 
-Om Lennart har ett avsnitt för trailern som visas när länken finns. Lägg in den i `TRAILER_URL` i `server/webbplats.py` [länken saknas än].
+Om Lennart börjar med **trailern**. Utan länk visas en platshållare i monitorstil: TRAILER · KOMMER SNART. När filmen är klar läggs länken in i `TRAILER_URL` i `server/webbplats.py`, och rutan blir då en uppspelningsknapp.
+
+**Delningsbilden** (1200 × 630) för alla sidor utom rapporterna ligger i `server/static/og/lennart-sv.jpg` och `lennart-en.jpg`: rubriken, huset i 3D och skärmen med ACCESS GRANTED. Den görs med `node tools/og/make.js` ur `tools/og/og.html`. Rapporterna använder händelsens eget delningskort.
+
+**Testhändelserna** från 2026-11-28 (två ekorrbilder i mobilen som modellen trodde var katter) tas bort av servern när den startar (`REMOVED` i `server/events.py`), och räknarna börjar om, så att första riktiga ärendet blir nr 0001.
 
 ## Adminvyn (kontrollrummet)
 
