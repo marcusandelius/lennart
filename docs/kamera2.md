@@ -43,12 +43,13 @@ Inställningen **Sudda människor** (på från början). Servern packar upp kame
 
 ## Testklipp från båda kamerorna
 
-Kontrollrum → **Testklipp**: välj 1, 5, 15, 30 eller 60 minuter och tryck **Spela in**. Stationen spelar in den tiden oavsett rörelse och om inspelningen är på (`record_test` i `pi/recorder.py`, högst 60 min), och kamera 2 spelar in samma tid. **Stoppa** avslutar i förtid.
+Kontrollrum → **Testklipp**: välj 1, 5, 15, 30 eller 60 minuter och tryck **Spela in**. 1 minut ger ett klipp per kamera (inte ett nytt klipp varje minut). Stationen spelar in den tiden oavsett rörelse och om inspelningen är på (`record_test` i `pi/recorder.py`, högst 60 min), och kamera 2 spelar in samma tid. **Stoppa** avslutar i förtid.
 
 - **Delar om 5 minuter.** Långa testinspelningar delas upp i klipp på högst 5 minuter, på båda kamerorna. Går något fel förloras högst en del, och klippen blir lagom stora att ladda upp och spela.
 - **Klarar uppdateringar.** Sluttiden sparas i en fil (`testinspelning.json`) både på stationen och på servern. Startar programmet om, till exempel vid en deploy, fortsätter inspelningen med en ny del direkt.
 - **Avbrutna delar går att spela.** Stationen spelar in fragmenterad MP4. Stoppas ffmpeg mitt i en del sparas det som hann spelas in.
 - Delarna paras ihop med kamera 2:s del som startade inom en minut, och märks testklipp i klippbiblioteket.
+- **Servern håller sluttiden.** Adminvyn räknar ner från serverns tid och visar vad varje kamera gör (stationen ur sin rapport). **Stoppa** avslutar den pågående delen direkt på båda kamerorna, och en ny start mitt i en inspelning avslutar delen och börjar en ny.
 
 ## Rörelsemätare i Kontrollrum
 

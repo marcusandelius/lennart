@@ -255,6 +255,7 @@ class Recorder:
             return
         seconds = min(max(seconds, 5), MANUAL_MAX_S)
         self.manual_until = time.monotonic() + seconds
+        self.manual_split = True      # pågår en del redan: avsluta den och börja en ny
         try:
             TEST_STATE.parent.mkdir(parents=True, exist_ok=True)
             TEST_STATE.write_text(json.dumps({"until": time.time() + seconds}))
@@ -317,7 +318,8 @@ class Recorder:
 
     def _feed_manual(self, rgb: np.ndarray, now: float) -> None:
         frame = self._scale(rgb)
-        if self.clip is not None and (not self.clip.manual or frame.shape != self.clip.shape):
+        split, self.manual_split = getattr(self, "manual_split", False), False
+        if self.clip is not None and (split or not self.clip.manual or frame.shape != self.clip.shape):
             self._end_clip()          # ett rörelseklipp pågick: avsluta det och börja testklippet
         if self.clip is None:
             self.pre_roll.clear()

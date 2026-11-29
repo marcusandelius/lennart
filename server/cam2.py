@@ -74,7 +74,7 @@ class Cam2:
             self.test_until = json.loads((self.dir / "testinspelning.json").read_text())["until"]
         except (OSError, ValueError, KeyError):
             self.test_until = 0.0
-        self.test_part_end = 0.0
+        self.test_current: dict | None = None   # delen som spelas in nu: {"start", "end", "id", "pair"}
         threading.Thread(target=self._test_loop, name="kamera2-test", daemon=True).start()
         self.get_detector = get_detector   # ger modellen (samma som klipptestet), för suddningen
         self.blur = False              # suddar den pågående omkodningen människor?
@@ -390,13 +390,11 @@ class Cam2:
         """Testinspelning från adminvyn: från nu, i klipp på högst 5 minuter. 0 stoppar.
         Varje del paras ihop med stationens del som började ungefär samtidigt."""
         now = time.time()
-        if seconds <= 0:
-            self.test_until = 0.0
-            if self.test_part_end > now:
-                self.test_part_end = now
-        else:
-            self.test_until = now + seconds
-            self.test_part_end = 0.0
+        # Pågår en del avslutas den nu, både vid stopp och vid en ny start (då börjar en ny del direkt).
+        current = self.test_current
+        if current is not None and current["end"] > now:
+            current["end"] = now
+        self.test_until = now + seconds if seconds > 0 else 0.0
         try:
             (self.dir / "testinspelning.json").write_text(json.dumps({"until": self.test_until}))
         except OSError:
@@ -406,13 +404,20 @@ class Cam2:
         while True:
             time.sleep(1)
             now = time.time()
-            if now >= self.test_until or now < self.test_part_end or not self.connected():
+            current = self.test_current
+            if now >= self.test_until or (current is not None and current["end"] > now) or not self.connected():
                 continue
-            end = min(now + PART_S, self.test_until)
-            self.test_part_end = end
-            entry = {"start": now, "id": None, "pair": None}
+            entry = {"start": now, "end": min(now + PART_S, self.test_until), "id": None, "pair": None}
+            self.test_current = entry
             self.tests = [t for t in self.tests if now - t["start"] < 7200] + [entry]
-            self.record(now, end, "testklipp", test=entry)
+            self.record(now, entry["end"], "testklipp", test=entry)
+
+    def test_info(self) -> dict:
+        """Testinspelningens läge för adminvyn. Servern håller sluttiden, så att knapparna svarar direkt."""
+        now = time.time()
+        current = self.test_current
+        return {"left_s": max(0, round(self.test_until - now)), "cam2_connected": self.connected(),
+                "cam2_recording": current is not None and current["end"] > now}
 
     def pair_test(self, station_id: str, station_start: float) -> bool:
         """Stationens testklipp kom: para ihop med kamera 2:s testklipp som började ungefär samtidigt."""
@@ -427,7 +432,13 @@ class Cam2:
 
     def _record(self, start: float, end: float, trigger: str, pair: str | None, test: dict | None = None) -> None:
         # Vänta tills bitarna som täcker slutet har skrivits.
-        time.sleep(max(0.0, end + POST_S + 3 - time.time()))
+        if test is not None:
+            # Testdelar kan avslutas i förtid (Stoppa i adminvyn): vänta på den sluttid som gäller.
+            while time.time() < test["end"] + POST_S + 3:
+                time.sleep(1)
+            end = min(end, test["end"])
+        else:
+            time.sleep(max(0.0, end + POST_S + 3 - time.time()))
         segs = [s for s in self.segments() if s["start"] + s["dur"] > start - PRE_S and s["start"] < end + POST_S]
         if not segs:
             print(f"Kamera 2: inget att klippa ut för {iso(start)} ({trigger}), bufferten räcker inte bakåt", flush=True)

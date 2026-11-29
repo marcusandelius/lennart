@@ -325,10 +325,10 @@
                 <label><input type="radio" name="testlen" value="3600"><span>60 min</span></label>
               </div>
               <div class="buttons" style="margin:0">
-                <button type="button" class="secondary" id="rec-test">Spela in testklipp</button>
+                <button type="button" class="secondary" id="rec-test">Spela in</button>
                 <button type="button" class="secondary" id="rec-stop" hidden>Stoppa</button>
               </div>
-              <p class="hint" id="rec-status">Stationen och kamera 2 spelar in samtidigt, oavsett rörelse, i klipp på högst 5 minuter som paras ihop i Klipp. Fortsätter efter en uppdatering.</p>
+              <p class="hint" id="rec-status"></p>
             </div>
           </div>
         </div>
@@ -1873,19 +1873,35 @@
   }, 1000);
 
   // ---------- testinspelning från båda kamerorna (i klipp på högst 5 minuter) ----------
-  // Läget visas från stationens status, så att det syns även efter att sidan laddats om.
-  function showTestState(rep, on) {
-    const m = on && /Testinspelning, (\d+:\d+) kvar/.exec(rep.recording_info || "");
-    $("rec-test").hidden = !!m; $("rec-stop").hidden = !m;
-    if (m) $("rec-status").textContent = `Spelar in … ${m[1]} kvar. Klippen delas var 5:e minut och dyker upp i Klipp efter hand.`;
+  // Servern håller sluttiden (svarar direkt på Spela in och Stoppa). Stationens del syns i dess rapport.
+  // En inspelning på 1 min ger ett klipp per kamera. Längre delas i klipp på högst 5 minuter.
+  const TEST_IDLE = 'Ett klipp per kamera (stationen och kamera 2), oavsett rörelse. Längre än 5 min delas i flera klipp. Klippen paras ihop i <a href="/admin/klipp">Klipp</a>. Fortsätter efter en uppdatering.';
+  let testEnd = 0, testCams = "", testStopped = 0;
+  function showTestState(t, rep, on) {
+    const left = t ? t.left_s : 0;
+    testEnd = left > 0 ? Date.now() + left * 1000 : 0;
+    const station = !on ? "hörs inte av" : /Testinspelning/.test(rep.recording_info || "") ? "spelar in" : "väntar på kommandot";
+    const cam2 = !t || !t.cam2_connected ? "inte ansluten" : t.cam2_recording ? "spelar in" : "väntar";
+    testCams = `Stationen: ${station} · Kamera 2: ${cam2}`;
+    if (!testEnd && on && /Testinspelning/.test(rep.recording_info || "") && Date.now() - testStopped < 60000) testCams = "Stationen avslutar klippet …";
+    testTick();
   }
+  function testTick() {
+    const left = Math.max(0, Math.round((testEnd - Date.now()) / 1000));
+    $("rec-test").hidden = left > 0; $("rec-stop").hidden = !(left > 0);
+    if (left > 0) $("rec-status").textContent = `Spelar in … ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} kvar. ${testCams}.`;
+    else if (testStopped && Date.now() - testStopped < 120000) $("rec-status").innerHTML = `Klar. Klippen dyker upp i <a href="/admin/klipp">Klipp</a> när de har laddats upp (oftast inom en minut). ${testCams.startsWith("Stationen avslutar") ? testCams : ""}`;
+    else $("rec-status").innerHTML = TEST_IDLE;
+  }
+  setInterval(() => { if (testEnd) { if (Date.now() >= testEnd) { testEnd = 0; testStopped = Date.now(); } testTick(); } }, 1000);
   $("rec-test").addEventListener("click", async () => {
     const seconds = parseInt(document.querySelector('[name="testlen"]:checked').value, 10);
+    testEnd = Date.now() + seconds * 1000; testStopped = 0; testCams = "Skickar till stationen"; testTick();
     await command({ action: "record_test", seconds }, `Testinspelning ${seconds / 60} min`);
   });
   $("rec-stop").addEventListener("click", async () => {
+    testEnd = 0; testStopped = Date.now(); testCams = "Stationen avslutar klippet …"; testTick();
     await command({ action: "record_test", seconds: 0 }, "Stoppa testinspelningen");
-    $("rec-status").innerHTML = 'Stoppad. Klippen dyker upp i <a href="/admin/klipp">Klipp</a> när stationen har laddat upp dem.';
   });
 
   // ---------- kamera 2 som bild i bilden i Kontrollrum ----------
@@ -2117,7 +2133,7 @@
     wifiAge = s.wifi ? s.wifi.age_s : null;
     renderWifi(s.wifi, rep, on);
     renderProblems(s, rep, on);
-    showTestState(rep, on);
+    showTestState(s.test, rep, on);
   }
 
   load();

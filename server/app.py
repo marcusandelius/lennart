@@ -526,6 +526,7 @@ class Handler(BaseHTTPRequestHandler):
                 "status": status_payload(),
                 "clips": clips.summary(),
                 "wifi": wifi_payload(),
+                "test": cam2.test_info(),
             })
         elif path == "/admin/klipp":
             if self._admin_ok():
