@@ -128,7 +128,8 @@ button { font:inherit; color:inherit; }
 .iconbtn[aria-pressed="true"] .off { display:none; }
 .monitor:fullscreen { border:0; border-radius:0; aspect-ratio:auto; }
 .monitor:fullscreen video, .monitor:fullscreen img.feed { object-fit:contain; }
-.monnote { margin:.45rem 0 0; color:var(--dim); font-size:.8rem; font-family:var(--mono); min-height:1.2em; }
+.monnote { margin:.45rem 0 0; color:var(--dim); font-size:.8rem; font-family:var(--mono); }
+.monnote:empty { display:none; }
 
 /* ---------- skärmen på huset (samma som stationens skärm) ----------
    Stationen ritar texten centrerad på en yta på 336 × 248 (trailerns mått) och skalar ned den till

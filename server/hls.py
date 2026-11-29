@@ -94,7 +94,7 @@ class HlsRelay:
         return None
 
     def seen(self, sid: str | None) -> bool:
-        """Spelaren med det här id:t hämtade spellistan. Svarar True första gången (en ny tittning)."""
+        """Spelaren med det här id:t hämtade spellistan. Svarar True första gången (en ny visning)."""
         if not sid:
             return False
         with self.lock:

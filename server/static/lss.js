@@ -297,9 +297,7 @@
       startMain();
     }
     function note() {
-      $("livenote").textContent = !live.enabled || !stationOnline ? ""
-        : mode === "hls" && live.hls ? fmt(L.note_hls, { level: live.hls.level ? ` · ${live.hls.level}` : "" })
-        : mode === "mjpeg" ? L.note_mjpeg : "";
+      $("livenote").textContent = live.enabled && stationOnline && mode === "mjpeg" ? L.note_mjpeg : "";
     }
     function showStats() {
       const st = live.stats || {};

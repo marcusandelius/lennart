@@ -1,7 +1,7 @@
-"""Tittarsiffror för startsidan: tittar nu, tittningar totalt och rekord samtidigt.
+"""Tittarsiffror för startsidan: tittar nu, visningar totalt och rekord samtidigt.
 
 Ingen spårning: inget sparas om besökaren, ingen cookie och ingen IP-adress.
-En tittning är en sidvisning där livebilden startade. Sidan skickar med ett slumpat
+En visning är en sidvisning där livebilden startade. Sidan skickar med ett slumpat
 id som bara finns i sidans minne (inte i webbläsarens lagring), så att bilden kan
 pausas och startas igen i samma flik utan att räknas två gånger. Id:t sparas inte på
 disk och glöms efter några timmar.
@@ -58,7 +58,7 @@ class ViewerStats:
             pass
 
     def session(self, sid: str | None) -> None:
-        """Räkna en tittning, en gång per sid-id."""
+        """Räkna en visning, en gång per sid-id."""
         if not sid or not SESSION_RE.match(sid):
             return
         with self.lock:
