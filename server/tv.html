@@ -15,6 +15,8 @@
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:#000; color:var(--text); font-family:var(--mono); overflow:hidden; }
   body.idle { cursor:none; }
+  [hidden] { display:none !important; }
+  .pip, #thumb { cursor:pointer; }
   #stage { position:fixed; inset:0; background:#000; }
   #stage > video, #stage > img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
   #boxes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
@@ -84,6 +86,8 @@
   const THREAT = { lag: "LÅG", mattlig: "MÅTTLIG", forhojd: "FÖRHÖJD", hog: "HÖG", kritisk: "KRITISK" };
   const getJSON = async url => (await fetch(url, { cache: "no-store" })).json();
   const stage = $("stage"), video = $("main"), img = $("mainimg"), pip = $("pip"), pipVideo = $("pipvideo");
+  let hlsBroken = false, hlsTimer = null, hlsFails = 0, manualUntil = 0;
+  function giveUpHls() { hlsBroken = true; setTimeout(() => { hlsBroken = false; hlsFails = 0; }, 600000); }   // prova videon igen om tio minuter
   let mode = null, player = null, pipPlayer = null, pipOn = false, swapped = false, live = {}, looks = [], lastLook = 0, clockOffset = 0;
 
   function loadHls() {
@@ -97,10 +101,10 @@
   }
   async function startMain() {
     stopMain();
-    if (live.hls && live.hls.available) {
+    if ((oneVideo && swapped) || (live.hls && live.hls.available && !hlsBroken)) {
       mode = "hls";
       await loadHls().catch(() => {});
-      video.onplaying = () => { video.hidden = false; playing(); };
+      video.onplaying = () => { video.hidden = false; hlsFails = 0; playing(); };
       // I envideoläget visar huvudbilden kamera 2 när den är vald (se nedan).
       const url = oneVideo && swapped ? "/cam2/live.m3u8" : `/hls/live.m3u8?s=${sid}`;
       if (window.Hls && Hls.isSupported()) {
@@ -108,11 +112,19 @@
         player.on(Hls.Events.ERROR, (_e, d) => {
           if (!d.fatal) return;
           if (oneVideo && swapped) { setSwap(false); return; }
+          if (++hlsFails >= 2) giveUpHls();      // två fel i rad: visa bilder i stället
           mode = null; setTimeout(startMain, 3000);
         });
         player.loadSource(url); player.attachMedia(video);
       } else video.src = url;
       video.play().catch(() => {});
+      // Har videon inte börjat inom 12 s (vissa TV-apparater klarar inte strömmen): visa bilder i stället.
+      clearTimeout(hlsTimer);
+      hlsTimer = setTimeout(() => {
+        if (mode !== "hls" || video.currentTime > 0) return;
+        if (oneVideo && swapped) { setSwap(false); return; }
+        giveUpHls(); startMain();
+      }, 12000);
     } else {
       mode = "mjpeg";
       img.onload = () => { img.hidden = false; playing(); };
@@ -139,7 +151,7 @@
     $("camname").textContent = on ? "CAM 02 · ANNAN VINKEL" : "CAM 01 · UTEPLATSEN";
     if (oneVideo) {
       pip.querySelector(".lbl").textContent = on ? "CAM 01" : "CAM 02";
-      if (changed && mode === "hls") { $("msg").hidden = false; startMain(); }
+      if (changed && mode) { $("msg").hidden = false; startMain(); }
       if (pipOn) stillLoad();
     }
   }
@@ -178,6 +190,7 @@
     if (!pipOn) return;
     const mainBusy = looks.some(lk => lk.items.length && lk.t > Date.now() / 1000 + clockOffset - 8);
     cam2Quiet = live.cam2_motion ? 0 : cam2Quiet + 1;
+    if (Date.now() < manualUntil) return;      // någon har klickat: byt inte själv på två minuter
     if (!swapped && live.cam2_motion && !mainBusy) setSwap(true);
     else if (swapped && (cam2Quiet >= 3 || mainBusy)) setSwap(false);
   }
@@ -211,7 +224,7 @@
         if (VERSION !== "okänd" && st.server_version && st.server_version !== VERSION) { location.reload(); return; }
       }
       if (!st.online || !live.enabled) { stopMain(); $("msg").hidden = false; $("msg").textContent = "SIGNAL SAKNAS"; $("rec").hidden = true; }
-      else if (!mode || (mode === "mjpeg" && live.hls && live.hls.available) || (mode === "hls" && !(live.hls && live.hls.available))) startMain();
+      else if (!mode || (mode === "mjpeg" && live.hls && live.hls.available && !hlsBroken) || (mode === "hls" && !(live.hls && live.hls.available))) startMain();
       pipTick();
     } catch (e) { /* nästa gång */ }
   }
@@ -267,6 +280,13 @@
     } catch (e) {}
   }
   today(); setInterval(today, 4000);
+
+  // ---------- klick på den lilla bilden byter kamera ----------
+  pip.addEventListener("click", e => {
+    manualUntil = Date.now() + 120000;
+    if (e.target.id === "thumb") setSwap(false);          // tillbaka till kamera 1
+    else if (oneVideo || !swapped) setSwap(!swapped);     // envideoläget: den lilla bilden är alltid den andra kameran
+  });
 
   // ---------- skärmen: helskärm vid klick, muspekaren göms ----------
   document.addEventListener("click", () => { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); });

@@ -76,7 +76,7 @@
   function livePage() {
     const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
     let live = { enabled: false }, stationOnline = false, watching = false, startedAt = 0;
-    let mode = null, player = null;
+    let mode = null, player = null, hlsBroken = false, hlsTimer = null;
     const img = $("liveimg"), video = $("livevideo"), msg = $("livemsg"), monitor = $("monitor");
 
     function playing() { msg.hidden = true; $("osdrec").hidden = false; }
@@ -129,6 +129,18 @@
         video.src = url;
       } else { fallback(); return; }
       video.play().catch(() => {});
+      // Har videon inte börjat inom 12 s (vissa TV-apparater klarar inte strömmen): visa bilder i stället.
+      clearTimeout(hlsTimer);
+      hlsTimer = setTimeout(() => {
+        if (!watching || mode !== "hls" || video.currentTime > 0) return;
+        if (oneVideo && swapped) { setSwap(false); return; }
+        hlsBroken = true; fallback();
+        setTimeout(() => { hlsBroken = false; }, 600000);   // prova videon igen om tio minuter
+      }, 12000);
+    }
+    function startMain() {
+      if (oneVideo && swapped) startHls();
+      else if (live.hls && live.hls.available && !hlsBroken) startHls(); else startMjpeg();
     }
     // ---------- kamera 2: bild i bilden (PiP) ----------
     // Syns när kamera 2 sänder och admin har slagit på Visa kamera 2 publikt. Klick byter vinkel:
@@ -158,7 +170,7 @@
       $("camlabel").textContent = on ? `${L.cam2}${auto ? ` · ${L.auto}` : ""}` : L.cam1;
       if (oneVideo) {
         pipLabel.textContent = on ? "CAM 01" : "CAM 02";
-        if (changed && watching && mode === "hls") { stopMedia(); showMsg(L.waking, ""); watching = true; startHls(); }
+        if (changed && watching && mode) { showMsg(L.waking, ""); startMain(); }
         if (pipOn) stillLoad();
       }
     }
@@ -216,7 +228,7 @@
       if (stuck < 3) return;
       oneVideo = true; stuck = 0;
       try { localStorage.setItem("lennart-envideo", "1"); } catch (e) { /* gäller bara den här gången */ }
-      pipStop(); stopMedia(); showMsg(L.waking, ""); watching = true; startHls(); pipUpdate();
+      pipStop(); showMsg(L.waking, ""); startMain(); pipUpdate();
     }, 2000);
     thumb.addEventListener("click", e => { e.stopPropagation(); userChose = true; setSwap(false); });
     // Rörelse på kamera 2: hämtas ofta medan den lilla bilden syns.
@@ -246,7 +258,7 @@
       if (watching || document.hidden || !live.enabled || !stationOnline) return;
       watching = true; startedAt = Date.now();
       showMsg(L.waking, "");
-      if (live.hls && live.hls.available) startHls(); else startMjpeg();
+      startMain();
     }
     function note() {
       $("livenote").textContent = !live.enabled || !stationOnline ? ""
@@ -267,8 +279,8 @@
         live = info; stationOnline = st.online;
         if (watching && !live.enabled) stopLive(L.nosignal, L.off);
         else if (watching && !stationOnline) stopLive(L.nosignal, L.offline);
-        else if (watching && mode === "mjpeg" && live.hls && live.hls.available) { watching = false; stopMedia(); startLive(); }
-        else if (watching && mode === "hls" && live.hls && !live.hls.available) { watching = false; stopMedia(); startLive(); }
+        else if (watching && mode === "mjpeg" && live.hls && live.hls.available && !hlsBroken) { watching = false; stopMedia(); startLive(); }
+        else if (watching && mode === "hls" && live.hls && !live.hls.available && !(oneVideo && swapped)) { watching = false; stopMedia(); startLive(); }
         else if (watching && mode === "mjpeg" && Date.now() - startedAt > 30000 && live.last_frame_age_s != null
                  && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { watching = false; stopMedia(); startLive(); }
         if (!watching && !document.hidden) {
