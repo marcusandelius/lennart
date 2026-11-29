@@ -62,7 +62,9 @@ Sidorna är statiska mallar med korta JSON-svar, så att en rusning av besökare
 
 ## Trailern
 
-Om Lennart börjar med **trailern**. Utan länk visas en platshållare i monitorstil: TRAILER · KOMMER SNART. När filmen är klar läggs länken in i `TRAILER_URL` i `server/webbplats.py`, och rutan blir då en uppspelningsknapp.
+Om Lennart börjar med **trailern och huset i 3D bredvid varandra** (under varandra på mobilen). Utan länk visas trailern som en platshållare i monitorstil: TRAILER · KOMMER SNART. När filmen är klar läggs länken in i `TRAILER_URL` i `server/webbplats.py`. Är det en videofil (.mp4, .webm) visas den i en videospelare med fullskärmsknapp, annars blir rutan en länk.
+
+**Inga länkar till GitHub** på sajten sedan 2026-11-29 (sidfoten, Byggt med AI och Integritet). Repot, tokenloggen och källorna skickas till juryn på begäran.
 
 **Delningsbilden** (1200 × 630) för alla sidor utom rapporterna ligger i `server/static/og/lennart-sv.jpg` och `lennart-en.jpg`: rubriken, huset i 3D och skärmen med ACCESS GRANTED. Den görs med `node tools/og/make.js` ur `tools/og/og.html`. Rapporterna använder händelsens eget delningskort.
 
