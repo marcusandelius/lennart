@@ -120,3 +120,27 @@ Byggt 2026-11-28. I klippbiblioteket (lennart.cam/admin/klipp) har klippets spel
 ## Loggen på lennart.cam
 
 Byggd 2026-11-28. När vakten bestämmer sig skickar `pi/events.py` händelsen till servern: insläppt eller nekad, djur, säkerhet, ruta, om det blev en nöt, bilden och ett delningskort. Syns en människa skickas händelsen utan bild. Samma djur som nekas om och om igen blir en händelse högst varannan minut, men varje utmatad nöt blir alltid en egen händelse. Med metoden "ekorrpoang" räknas en ruta där ekorrens poäng räckte som ekorre i loggen, även om modellens högsta klass var något annat. Se [webbplatsen.md](webbplatsen.md).
+
+## Ekorrkoll: en andra bedömning (sedan 2026-11-29)
+
+Metoden **Ekorrkoll** väljs i adminvyn (Igenkänning → Metod). Den byggdes för att YOLO ofta tar en ekorre för en katt eller missar den helt, till exempel en ekorrbild i mobilen som blev "katt 61 %".
+
+- En liten bildklassificerare (MobileNetV2 från ONNX Model Zoo, ImageNet, Apache-2.0, `pi/models/mobilenetv2-12.onnx`) bedömer varje djurruta från YOLO, hela bilden och bildens mitt (75 %). Ekorrpoängen är sannolikheten för ImageNets klasser *fox squirrel* (335) och *wood rabbit* (330), som klassificeraren ofta blandar ihop med ekorrar.
+- **Katt, hund och allmänna djurrutor räknas som ekorre.** Det har aldrig kommit några katter eller hundar till stationen (Marcus 2026-11-29), så tror modellen att det är en katt är det nog Lennart.
+- En ruta räknas som ekorre om den högsta av YOLO:s ekorrpoäng, klassificerarens poäng och katt/hund-poängen når **Ekorrpoäng minst** (25 % från början). Hela bilden eller mitten räknas bara om klassificeraren är minst 50 % säker, så att en tom bild aldrig släpps in.
+- Rutor som räknas som ekorre visas som LENNART · EKORRE på lennart.cam och i loggen. Fåglar nekas som förut.
+- Varje bedömning tog 5–8 ms här i molnet. På Pi:n är den inte mätt [verifiera], men den läggs till varje titt (två till fyra bedömningar).
+- Klipptestet på servern jämför nu tre metoder: Toppklass, Ekorrpoäng 25 % och Ekorrkoll 25 %.
+
+Prov 2026-11-29 med yolov8n-oiv7 på demobilderna (AI-genererade), Marcus ekorrbild i mobilen och bilder utan djur:
+
+| Bild | Toppklass | Ekorrpoäng 25 % | Ekorrkoll 25 % |
+|---|---|---|---|
+| Fem ekorrar | 1 av 5 insläppta | 2 av 5 | 5 av 5 (0,53–0,94) |
+| Ekorrbild i mobilen (YOLO: katt 61 %) | nekad | nekad | insläppt |
+| Katt | nekad | nekad | insläppt (enligt regeln ovan) |
+| Fyra fåglar och en igelkott | nekade eller inget | samma | samma |
+| Fyra bilder utan djur, grått och brus | inget | inget | inget |
+
+Demobilderna är AI-genererade, inte riktiga besök. Gränserna behöver provas på riktiga klipp med Lennart [verifiera].
+
