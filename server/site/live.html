@@ -5,10 +5,16 @@
       <img class="feed" id="liveimg" alt="{{t:monitor_label}}" hidden>
       <canvas id="boxes" aria-hidden="true"></canvas>
       <div class="scan" aria-hidden="true"></div>
-      <span class="osd tl" aria-hidden="true">{{t:cam_label}}</span>
+      <span class="osd tl" id="camlabel" aria-hidden="true">{{t:cam_label}}</span>
       <span class="osd tr" id="osdclock" aria-hidden="true">--:--:--</span>
       <span class="osd bl" id="osdrec" aria-hidden="true" hidden>REC</span>
       <span class="osd ai" id="osdai" aria-hidden="true" hidden></span>
+      <div class="pip" id="pip" hidden title="{{t:pip_hint}}">
+        <video id="pipvideo" muted autoplay playsinline disablepictureinpicture aria-label="{{t:cam2_label}}"></video>
+        <span class="piplabel" aria-hidden="true">CAM 02</span>
+        <button type="button" class="pipclose" id="pipclose" aria-label="{{t:pip_close}}">×</button>
+        <canvas id="pipthumb" width="320" height="180" title="{{t:pip_back}}"></canvas>
+      </div>
       <div class="msg" id="livemsg"><b id="livemsgtitle">{{t:js_waking}}</b><span id="livemsgtext"></span></div>
       <div class="monbtns">
         <button type="button" class="iconbtn" id="boxbtn" aria-pressed="true" title="{{t:boxes_help}}">

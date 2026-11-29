@@ -17,7 +17,7 @@ Sidan kommer ihåg kopplingen och kameran. Den startar själv igen när den ladd
 - Webbläsaren filmar med `MediaRecorder` (WebM, helst VP8) och skickar en bit varannan sekund till `/api/cam2/chunk`. Bitarna hör ihop till en obruten ström.
 - Servern skickar dem i ordning till ffmpeg, som vrider bilden (inställningen **Vridning**), kodar om till H.264 med 10 bilder per sekund och skriver HLS-bitar på 2 s, samma sorts video som huvudkameran (`server/cam2.py`). De senaste tio minuterna sparas i `/data/cam2/hls`.
 - Byts vridningen ber servern sidan börja om strömmen, eftersom ffmpeg behöver strömmens början.
-- **Visas bara i adminvyn** (Video → Kamera 2 → Visa kamera 2). Inställningen för att visa den publikt finns men är inte byggd.
+- **Bild i bilden (PiP):** i Kontrollrum och, när inställningen **Visa kamera 2 publikt** är på, på startsidan. Kamera 2 syns som en liten bild uppe till höger när den sänder. Ett klick byter vinkel: kamera 2 blir stor och kamera 1 visas som en liten bild som ritas av från huvudbilden. AI-rutorna gäller bara kamera 1 och döljs när kamera 2 är stor. Besökare kan dölja den lilla bilden.
 
 ## Klipp
 

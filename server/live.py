@@ -59,7 +59,7 @@ DEFAULTS = {
     "cam2_motion": True,           # spela in när kamera 2 själv ser rörelse
     "cam2_motion_sensitivity": 15, # promille av bilden som måste ändras (lägre = känsligare)
     "cam2_rotation": 0,            # vrid bilden medsols
-    "cam2_public": False,          # visa kamera 2 på webbplatsen (inte byggt än, bara i admin)
+    "cam2_public": False,          # visa kamera 2 som bild i bilden på startsidan (av tills admin slår på det)
     "blur_people": True,       # sudda människor i videoströmmen och de enskilda bilderna (pi/sightings.py)
     "camera_rotation": 0,   # vrid kamerabilden, t.ex. om kameran sitter på sidan
     "display_mode": "camera",  # kamerabilden, VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED, ACCESS DENIED eller demoläget

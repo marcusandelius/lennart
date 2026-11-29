@@ -203,6 +203,14 @@
   #toast.show { opacity:1; transform:translate(-50%, 0); }
   #toast.ok { background:var(--granted); color:#fff; } #toast.no { background:var(--denied); color:#fff; }
   /* Nya delar i kontrollrummet */
+  .apip { position:absolute; top:8px; right:8px; width:32%; aspect-ratio:16/9; z-index:3; border:1px solid var(--line-2); border-radius:6px; overflow:hidden; background:#000; cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.55); }
+  .apip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .apiplabel { position:absolute; left:4px; top:4px; font-family:var(--mono); font-weight:700; font-size:.62rem; color:var(--bright); background:rgba(6,18,11,.72); padding:1px 5px; pointer-events:none; }
+  .apip #apipthumb { display:none; }
+  .camwrap.swapped .apip { top:0; right:0; width:100%; height:100%; border:0; border-radius:10px; cursor:default; box-shadow:none; }
+  .camwrap.swapped .apiplabel { left:8px; top:8px; font-size:.7rem; }
+  .camwrap.swapped #apipthumb { display:block; position:absolute; inset:auto; top:8px; right:8px; width:32%; height:auto; aspect-ratio:16/9; z-index:4; pointer-events:auto; border:1px solid var(--line-2); border-radius:6px; cursor:pointer; background:#000; }
+  .camwrap.swapped #ovboxes { display:none; }
   .cam2view { position:relative; margin:.2rem 0 .2rem; }
   .cam2view video { width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; display:block; object-fit:contain; }
   .cam2link { display:grid; gap:.4rem; margin-top:.6rem; }
@@ -271,6 +279,11 @@
             <div class="camwrap">
               <img id="ovcam" alt="Livebild från kameran vid matstationen" hidden>
               <canvas id="ovboxes" aria-hidden="true"></canvas>
+              <div class="apip" id="apip" hidden title="Kamera 2. Klicka för att byta vinkel.">
+                <video id="apipvideo" muted autoplay playsinline aria-label="Kamera 2"></video>
+                <span class="apiplabel">CAM 02</span>
+                <canvas id="apipthumb" width="320" height="180" title="Tillbaka till kamera 1"></canvas>
+              </div>
               <div class="camoff" id="ovcamoff">Kameran visas inte just nu.</div>
             </div>
             <div class="seen" aria-live="polite"><b>Igenkänningen ser</b><ul id="ovseen"><li>–</li></ul><p class="hint" id="ovseenhint"></p></div>
@@ -433,6 +446,7 @@
           </div>
           <p class="hint">Vrider bilden medsols. 180° om kameran sitter upp och ner. Strömmen börjar om av sig själv, och den nya vridningen syns efter några sekunder.</p></div>
         </div>
+        <label class="switch"><div><b>Visa kamera 2 publikt</b><span>Kamera 2 visas som en liten bild i bilden på startsidan när den sänder. Besökarna kan klicka för att byta vinkel. Kamera 2 suddar inte människor än.</span></div><input type="checkbox" data-key="cam2_public"></label>
         <label class="switch"><div><b>Spela in med stationen</b><span>När stationen spelar in ett klipp sparas samma tid från kamera 2, och klippen paras ihop i klippbiblioteket.</span></div><input type="checkbox" data-key="cam2_with_station"></label>
         <label class="switch"><div><b>Spela in vid egen rörelse</b><span>Kamera 2 letar själv efter rörelse i webbläsaren och spelar in, även när stationen inte ser något.</span></div><input type="checkbox" data-key="cam2_motion"></label>
         <div class="field">
@@ -1723,7 +1737,7 @@
     if (name === "kontrollrum" && ovCamWanted()) ovCamStart(); else ovCamStop();
     // Systemfliken ber stationen om en färsk wifilista om den senaste är äldre än en minut.
     if (name === "system" && (wifiAge === null || wifiAge > 60)) wifiCommand({ action: "wifi_refresh" }, "Hämta wifi");
-    if (name === "kontrollrum") loadToday();
+    if (name === "kontrollrum") { loadToday(); setTimeout(apipPoll, 500); } else apipStop();
     if (name === "video") pollCam2(); else cam2Stop();
     if (scrollTo) setTimeout(() => $(scrollTo).scrollIntoView({ block: "start" }), 50);
   }
@@ -1789,6 +1803,44 @@
     const { ok } = await post("/api/admin/cam2/revoke", {});
     if (ok) { $("cam2linkbox").hidden = true; cam2Stop(); toast("Kopplingen är återkallad.", "ok"); pollCam2(); }
   });
+
+  // ---------- kamera 2 som bild i bilden i Kontrollrum ----------
+  let apipPlayer = null, apipOn = false;
+  function apipSwap(on) { $("apip").closest(".camwrap").classList.toggle("swapped", on); }
+  function apipStop() {
+    apipOn = false;
+    if (apipPlayer) { apipPlayer.destroy(); apipPlayer = null; }
+    const v = $("apipvideo"); v.onplaying = null; v.removeAttribute("src"); v.load(); $("apip").hidden = true; apipSwap(false);
+  }
+  async function apipStart() {
+    apipOn = true;
+    const v = $("apipvideo");
+    if (!window.Hls) { try { await new Promise((ok, fail) => { const el = document.createElement("script"); el.src = "/static/hls.light.min.js"; el.onload = ok; el.onerror = fail; document.head.append(el); }); } catch (e) {} }
+    if (!apipOn) return;
+    v.onplaying = () => { if (apipOn) $("apip").hidden = false; };
+    if (window.Hls && Hls.isSupported()) {
+      apipPlayer = new Hls({ liveSyncDurationCount: 2, maxBufferLength: 10 });
+      apipPlayer.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) apipStop(); });
+      apipPlayer.loadSource("/cam2/live.m3u8"); apipPlayer.attachMedia(v);
+    } else v.src = "/cam2/live.m3u8";
+    v.play().catch(() => {});
+  }
+  async function apipPoll() {
+    const want = currentTab === "kontrollrum" && !document.hidden && !$("ovcam").hidden;
+    if (!want) { if (apipOn) apipStop(); return; }
+    try {
+      const c = await (await fetch("/api/admin/cam2", { cache: "no-store" })).json();
+      if (c.connected && !apipOn) apipStart(); else if (!c.connected && apipOn) apipStop();
+    } catch (e) { /* nästa gång */ }
+  }
+  setInterval(apipPoll, 5000);
+  $("apip").addEventListener("click", e => { if (e.target.id !== "apipthumb") apipSwap(true); });
+  $("apipthumb").addEventListener("click", e => { e.stopPropagation(); apipSwap(false); });
+  setInterval(() => {   // den lilla bilden av kamera 1 medan kamera 2 är stor
+    const img = $("ovcam");
+    if (!$("apip").closest(".camwrap").classList.contains("swapped") || !img.naturalWidth) return;
+    try { $("apipthumb").getContext("2d").drawImage(img, 0, 0, 320, 180); } catch (e) {}
+  }, 200);
 
   // ---------- i dag: loggen från webbplatsen ----------
   const hhmm = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });

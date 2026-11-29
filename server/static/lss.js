@@ -125,6 +125,48 @@
       } else { fallback(); return; }
       video.play().catch(() => {});
     }
+    // ---------- kamera 2: bild i bilden (PiP) ----------
+    // Syns när kamera 2 sänder och admin har slagit på Visa kamera 2 publikt. Klick byter vinkel:
+    // kamera 2 blir stor, och kamera 1 visas som en liten bild som ritas av från huvudbilden.
+    const pip = $("pip"), pipVideo = $("pipvideo"), thumb = $("pipthumb");
+    let pipPlayer = null, pipOn = false, swapped = false, pipClosed = false;
+    function setSwap(on) {
+      swapped = on; monitor.classList.toggle("swapped", on);
+      $("camlabel").textContent = on ? L.cam2 : L.cam1;
+    }
+    function pipStop() {
+      pipOn = false;
+      if (pipPlayer) { pipPlayer.destroy(); pipPlayer = null; }
+      pipVideo.onplaying = null; pipVideo.removeAttribute("src"); pipVideo.load();
+      pip.hidden = true; setSwap(false);
+    }
+    async function pipStart() {
+      pipOn = true;
+      try { await loadHls(); } catch (e) { /* prova webbläsarens egen */ }
+      if (!pipOn) return;
+      pipVideo.onplaying = () => { if (pipOn && !pipClosed) pip.hidden = false; };
+      if (window.Hls && Hls.isSupported()) {
+        pipPlayer = new Hls({ liveSyncDurationCount: 2, maxBufferLength: 10, backBufferLength: 10 });
+        pipPlayer.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) pipStop(); });
+        pipPlayer.loadSource("/cam2/live.m3u8"); pipPlayer.attachMedia(pipVideo);
+      } else if (pipVideo.canPlayType("application/vnd.apple.mpegurl")) pipVideo.src = "/cam2/live.m3u8";
+      else { pipOn = false; return; }
+      pipVideo.play().catch(() => {});
+    }
+    function pipUpdate() {
+      const want = !!(live.cam2 && watching && !document.hidden && !pipClosed);
+      if (want && !pipOn) pipStart(); else if (!want && pipOn) pipStop();
+    }
+    pip.addEventListener("click", e => { if (!e.target.closest("#pipclose, #pipthumb") && !swapped) setSwap(true); });
+    thumb.addEventListener("click", e => { e.stopPropagation(); setSwap(false); });
+    $("pipclose").addEventListener("click", e => { e.stopPropagation(); pipClosed = true; pipStop(); });
+    setInterval(() => {   // den lilla bilden av kamera 1 medan kamera 2 är stor
+      if (!swapped) return;
+      const el = mode === "hls" ? video : img;
+      if (!(el.videoWidth || el.naturalWidth)) return;
+      try { thumb.getContext("2d").drawImage(el, 0, 0, thumb.width, thumb.height); } catch (e) { /* nästa gång */ }
+    }, 200);
+
     function startLive() {
       if (watching || document.hidden || !live.enabled || !stationOnline) return;
       watching = true; startedAt = Date.now();
@@ -159,7 +201,7 @@
           else if (!stationOnline) showMsg(L.nosignal, L.offline);
           else startLive();
         }
-        note(); showStats();
+        note(); showStats(); pipUpdate();
       } catch (e) { /* försök igen */ }
     }
 
@@ -291,7 +333,7 @@
     setInterval(() => { if (!document.hidden) refreshToday(); }, 5000);
 
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && watching) stopLive(L.nosignal, L.paused);
+      if (document.hidden && watching) { stopLive(L.nosignal, L.paused); pipUpdate(); }
       else if (!document.hidden) { refreshLive(); refreshToday(); }
     });
     refreshLive();

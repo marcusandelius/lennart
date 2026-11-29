@@ -386,3 +386,20 @@ a.trailer .soon-tag { background:var(--green); }
 a.trailer:hover { border-color:var(--green); }
 .trailer.soon .soon-tag { animation:puls 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .trailer.soon .soon-tag { animation:none; } }
+
+/* Kamera 2 som bild i bilden uppe till höger. Klick byter: kamera 2 blir stor och kamera 1 en liten bild. */
+.pip { position:absolute; top:34px; right:8px; width:32%; aspect-ratio:16/9; z-index:3; border:1px solid var(--green-line);
+       border-radius:6px; overflow:hidden; background:#020604; cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.55); }
+.pip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.pip .piplabel { position:absolute; left:4px; top:4px; font-family:var(--mono); font-weight:700; font-size:.62rem; letter-spacing:.06em;
+       color:var(--bright); background:rgba(6,18,11,.72); padding:1px 5px; pointer-events:none; }
+.pip .pipclose { position:absolute; right:3px; top:3px; width:24px; height:24px; border-radius:6px; border:0; background:rgba(6,18,11,.72);
+       color:var(--bright); font-size:1rem; line-height:1; cursor:pointer; }
+.pip #pipthumb { display:none; }
+.monitor.swapped .pip { top:0; right:0; width:100%; height:100%; border:0; border-radius:0; cursor:default; z-index:2; box-shadow:none; }
+.monitor.swapped .pip .piplabel, .monitor.swapped .pip .pipclose { display:none; }
+.monitor.swapped #pipthumb { display:block; position:absolute; inset:auto; top:34px; right:8px; width:32%; height:auto; aspect-ratio:16/9; z-index:4; pointer-events:auto;
+       border:1px solid var(--green-line); border-radius:6px; cursor:pointer; background:#020604; box-shadow:0 4px 18px rgba(0,0,0,.55); }
+.monitor.swapped #boxes, .monitor.swapped #osdai { display:none; }
+.monitor .osd, .monitor .msg, .monbtns { z-index:5; }
+@media (max-width:600px) { .pip, .monitor.swapped #pipthumb { width:40%; } }

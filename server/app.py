@@ -195,7 +195,9 @@ def live_info() -> dict:
     """Livebildens läge och tittarsiffrorna, för startsidan. Inget om enskilda besökare."""
     info = relay.info()
     # Tittar nu: de som ser HLS-strömmen plus de som ser reservbilden (MJPEG).
-    return {**info, "viewers": info["viewers"] + hls.viewer_count(), "hls": hls.info(), "stats": stats.snapshot()}
+    return {**info, "viewers": info["viewers"] + hls.viewer_count(), "hls": hls.info(), "stats": stats.snapshot(),
+            # Kamera 2 visas som bild i bilden på startsidan när den sänder och admin har slagit på det.
+            "cam2": bool(settings.values["cam2_public"] and cam2.connected())}
 
 
 def device_reply() -> dict:
@@ -468,8 +470,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(200, cam2.info())
         elif path == "/cam2/live.m3u8" or (path.startswith("/cam2/") and path.endswith(".ts")):
-            # Kamera 2 syns bara i adminvyn tills vidare (inställningen cam2_public är inte byggd än).
-            if not self._admin_ok():
+            # Kamera 2 syns i adminvyn, och på startsidan när inställningen Visa kamera 2 publikt är på.
+            if not settings.values["cam2_public"] and not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})
                 return
             if path.endswith(".m3u8"):
@@ -483,7 +485,8 @@ class Handler(BaseHTTPRequestHandler):
                 if seg is None:
                     self._json(404, {"fel": "Biten finns inte längre"})
                 else:
-                    self._send(200, seg.read_bytes(), "video/mp2t", "private, max-age=60")
+                    self._send(200, seg.read_bytes(), "video/mp2t",
+                               "public, max-age=60" if settings.values["cam2_public"] else "private, max-age=60")
         elif path == "/api/admin/state":
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})
