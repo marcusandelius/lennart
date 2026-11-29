@@ -5,21 +5,26 @@
 # Kor:  blender -b -P akt_utskrift.py -- <ut-mapp (absolut)> <bredd> [tider i sekunder ...]
 # Klippen ligger i film/timelapse/rutor/<1-8>/%04d.jpg (uppdelade med ffmpeg, 1280 px). Varje ruta spelar sitt klipp fran borjan
 # nar den dyker fram och den fardiga delen (KLAR) landar nar alla blir klara (DONE), sa korta klipp gar langsammare och langa fortare.
+# Sedan 29/11: rutorna tas ut och graderas med verktyg/timelapse_rutor.py. Den stora rutan uppe till vanster ar Marcus film vid
+# skrivaren (rutor/9, 1000008083), som rullar vidare i normal fart fran 5.1. Den roda huskroppen ligger nere till vanster, och
+# elektroniklådan (klipp 1) ar borttagen. Eftersom klippen redan ar graderade visas de som de ar (Standard i stallet for AgX).
+# LENNART_CYCLES=1 renderar med Cycles (EEVEE startar inte i molnsessionen, som saknar libEGL).
 import bpy, sys, os, math, random
 from mathutils import Vector, Euler, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__))
 a = sys.argv[sys.argv.index('--') + 1:]; OUT, WIDTH, TIMES = os.path.abspath(a[0]), int(a[1]), [float(x) for x in a[2:]]
 os.makedirs(OUT, exist_ok=True); FPS, END, DONE = 25, 10.0, 9.1   # 5.2 = 0-4 s, 5.3 = 4-10 s. Alla blir klara pa slutet av repliken i 5.3
 RUTOR = os.path.join(HERE, 'timelapse', 'rutor')
-NF = {k: len([f for f in os.listdir(os.path.join(RUTOR, str(k))) if f.endswith('.jpg')]) for k in range(1, 9)}
+NF = {k: len([f for f in os.listdir(os.path.join(RUTOR, str(k))) if f.endswith('.jpg')]) for k in (2, 3, 4, 5, 6, 7, 8, 9)}
 
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 for eng in ('BLENDER_EEVEE', 'BLENDER_EEVEE_NEXT'):
     try: sc.render.engine = eng; break
     except Exception: pass
+if os.environ.get('LENNART_CYCLES') == '1':
+    sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 32; sc.cycles.use_denoising = True; sc.render.film_transparent = False
 sc.render.resolution_x = WIDTH; sc.render.resolution_y = WIDTH * 9 // 16; sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 95
-try: sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
-except Exception as e: print('look', e)
+sc.view_settings.view_transform = 'Standard'   # klippen ar redan graderade (gradering.py), sa de visas som de ar
 try: sc.eevee.taa_render_samples = 32
 except Exception: pass
 
@@ -36,17 +41,18 @@ LAYOUT = [  # (kolumn, rad, bredd, hojd)
 # klipp och beskarning. Klippen ar numrerade i datumordning (se film/timelapse). Beskarningen ar i pixlar i klippets 1280 x 720-bilder:
 # (andel av utskriften, vanster, overkant, bredd) - hojden foljer rutans form. Med flera nycklar foljer beskarningen delarna,
 # som flyttar sig i bild nar byggplattan sanks under utskriften.
-CROP = [(3, [(0, 90, 76, 1101)]),                     # A stugans roda kropp
+CROP = [(9, [(0, 0, 0, 1280)]),                       # A Marcus film vid skrivaren, rullar vidare fran 5.1 (sedan 29/11)
         (6, [(0, 64, 41, 1216)]),                     # taket, hoger halva
         (8, [(0, 784, 28, 224), (0.12, 784, 28, 224), (0.5, 784, 150, 224), (0.75, 784, 205, 240), (1, 784, 262, 240)]),   # blomladan och blommorna, utan filamenttornet till vanster
         (4, [(0, 186, 9, 1088)]),                     # vita fonsterdelar
-        (1, [(0, 170, 0, 840), (0.15, 170, 0, 840), (0.5, 262, 0, 857), (1, 185, 65, 780)]),   # elektroniklada och monteringsplatta
+        (3, [(0, 212, 0, 857)]),                      # stugans roda kropp (sedan 29/11 har; forut elektroniklada och monteringsplatta, klipp 1)
         (5, [(0, 51, 34, 1178)]),                     # taket, vanster halva
         (7, [(0, 256, 74, 768)]),                     # munstycket och de svarta smadelarna
         (2, [(0, 373, 0, 463)])]                      # skarmram och skarmklamma, med skrivhuvudet ovanfor
 # rutan dar utskriften ser fardig ut (matt mot klippets sista bild). Efter den star bilden still, sa klippet spelas bara dit:
 # alla blir da klara samtidigt i stallet for att de korta klippen star fardiga en stor del av tiden
 KLAR = {1: 479, 2: 58, 3: 1202, 4: 67, 5: 51, 6: 51, 7: 242, 8: 343}
+LIVE = {9}   # rutor som spelar i normal fart (25 rutor/s) i stallet for fram till KLAR
 
 def crop_at(keys, p, at):
     # beskarningen vid andelen p, som (skala u, skala v, forskjutning u, forskjutning v) i UV
@@ -91,6 +97,7 @@ cam_d = bpy.data.cameras.new('cam'); cam_d.lens = 50; CAM = link(bpy.data.object
 def sm(t, a, b): x = min(1, max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x)
 def ease_out(x): x = min(1, max(0, x)); return 1 - (1 - x) ** 3
 TF = math.tan(math.atan(18 / 50))       # halva bildvinkeln
+D0 = (2 * CH - 2 * G) / 2 / (TF * 9 / 16)   # avstandet dar huvudrutans hojd fyller bilden (10,77)
 
 def state(t):
     flat = sm(t, 5.2, 8.4); door = sm(t, 9.3, 10.25) ** 1.6   # door: rutorna glider isar som dorrar och kameran aker in genom oppningen (overgang till sprangskissen)
@@ -100,13 +107,15 @@ def state(t):
         sx_ = 1 if T['home'].x > 0 else -1; T['ob'].location = T['home'] + Vector((sx_ * door * (9 + 0.5 * abs(T['home'].x)), 0, -7 * (1 - u) + T['dz'] * (1 - flat) + 4 * door)); T['ob'].rotation_euler = (0, -sx_ * 0.9 * door, 0)
         s = 0.86 + 0.14 * u; T['ob'].scale = (s, s, 1); T['em'].inputs['Strength'].default_value = 1.0 * u
         p = min(1, max(0, (t - T['t0']) / (DONE - T['t0']))) if vis else 0; T['bar'].scale = (max(p * T['w'], 0.001), 1, 1)
-        T['tx'].image = frame_img(T['k'], round(p * KLAR[T['k']]))   # klippet gar fran tom platta till fardig del medan linjen fylls
+        T['tx'].image = frame_img(T['k'], round(t * FPS) if T['k'] in LIVE else round(p * KLAR[T['k']]))   # klippet gar fran tom platta till fardig del medan linjen fylls
         k = T['push'] * min(t, DONE) / DONE; sw, sh, ou, ov = crop_at(T['keys'], p, T['at'])       # beskarningen foljer delarna, plus en langsam inzoomning i varje ruta
         T['mp'].inputs['Scale'].default_value = (sw * (1 - k), sh * (1 - k), 1); T['mp'].inputs['Location'].default_value = (ou + sw * k / 2, ov + sh * k / 2, 0)
     # kameran: helbild pa huvudrutan -> backar och vrids till en sned vy av vaggen -> glider tillbaka rakt fram nar vaggen planas ut
     back = sm(t, 1.7, 5.0); home = sm(t, 5.0, 8.6)
     tgt = Vector((-4, 2.25, 0)).lerp(Vector((0, 0, 0)), back)
-    dist = (4.0 / TF) * (1 - back) + 25.5 * back - 1.2 * home + 0.35 * (1 - back) * (1 - t / 1.7 if t < 1.7 else 0) - 19 * door
+    # sedan 29/11: huvudrutan fyller bilden exakt i hojdled fran forsta rutan (D0), sa att Marcus film fortsatter utan hopp fran 5.1,
+    # och kameran glider sakta narmare tills den backar. 5.1 ar beskuret till samma utsnitt (skrivaren_51.py).
+    dist = (D0 - 0.3 * min(t / 1.7, 1)) * (1 - back) + 25.5 * back - 1.2 * home - 19 * door
     yaw = math.radians(-22 * back + 22 * home); pitch = math.radians(9 * back - 9 * home)
     off = Vector((math.sin(yaw) * math.cos(pitch), -math.sin(pitch), math.cos(yaw) * math.cos(pitch))) * dist
     CAM.location = tgt + off; fw_ = (tgt - CAM.location).normalized(); rt = fw_.cross(Vector((0, 1, 0))).normalized(); up = rt.cross(fw_)   # vaggen ar uppratt i XY-planet: Y ar upp
