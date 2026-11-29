@@ -3,23 +3,26 @@
 Gäller när skärmläget är "Igenkänning" (display_mode "auto") i adminvyn. Skärmen visar då
 VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungefär en gång i sekunden.
 
-- **Ekorre**, två gånger i rad: ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan
+- **Ekorre** i två av de tre senaste tittarna: ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan
   stängs efter en stund (guard_open_s, 20 s som standard). Sedan VÄNTAR PÅ BESÖKARE… igen.
-- **Fågel eller annat djur**, två gånger i rad: ACCESS DENIED en stund (guard_denied_s, 15 s),
+- **Fågel eller annat djur** i två av de tre senaste tittarna: ACCESS DENIED en stund (guard_denied_s, 15 s),
   sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Människa:** ingenting händer. Syns en ekorre samtidigt räknas det ändå som en ekorre
   (Marcus beslut 2026-11-28). En människa ger aldrig ACCESS DENIED.
 
-Två gånger i rad gör att en enstaka felbedömning inte räcker. Spärrtiden och dygnets
+Två av tre gör att en enstaka felbedömning inte räcker, men en enstaka missad titt mitt i ett
+besök stoppar inte heller beslutet (sedan 2026-11-29, förut två gånger i rad). Spärrtiden och dygnets
 maxantal skyddar mot för många nötter. Kommandona för luckan och utmatningen byggs av
 servern (guard_commands i server/live.py), så de följer inställningarna i adminvyn.
 """
 
 import threading
 import time
+from collections import deque
 
 INTERVAL_S = 1.0    # så ofta modellen tittar
-CONFIRM = 2         # så många gånger i rad som krävs
+CONFIRM = 2         # så många av de senaste WINDOW tittarna som måste se samma sak
+WINDOW = 3          # två av tre (Marcus 2026-11-29). Förut två i rad.
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
 CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRANTED efter att den börjat stängas
 # Händelser till loggen på lennart.cam (events.py): samma djur som nekas om och om igen, eller en
@@ -44,7 +47,7 @@ class Guard:
         self._logged: dict[tuple, float] = {}   # (typ, klass) -> när den senast loggades
         self.detector = None
         self.error = ""
-        self.streak = {"ekorre": 0, "nekad": 0}
+        self.recent: deque = deque(maxlen=WINDOW)   # de senaste tittarna: "ekorre", "nekad" eller None
         self.busy_until = 0.0         # under en pågående visning tittar vakten inte
         self.last_feed = -1e9
         self.fed_today = 0
@@ -74,8 +77,8 @@ class Guard:
         if self.detector is None:
             return "Igenkänningen startar"
         parts = [f"Igenkänningen är på ({self.model_name}"
-                 + (" + ekorrkoll" if self.device.get("recog_method") == "ekorrkoll" and self.checker else "") + ")"]
-        if self.device.get("recog_method") == "ekorrkoll" and self.checker_error:
+                 + (" + ekorrkoll" if self.device.get("recog_method", "ekorrkoll") == "ekorrkoll" and self.checker else "") + ")"]
+        if self.device.get("recog_method", "ekorrkoll") == "ekorrkoll" and self.checker_error:
             parts.append(f"ekorrkollen saknas: {self.checker_error}")
         if self.seconds_per_look:
             parts.append(f"{self.seconds_per_look:.1f} s per bild")
@@ -186,7 +189,7 @@ class Guard:
             frame, frame_t = self.frame, self.frame_t
             deciding = self.active and started >= self.busy_until
             if frame is None or not (deciding or self.look_always()):
-                self.streak = {"ekorre": 0, "nekad": 0}
+                self.recent.clear()
                 time.sleep(0.3)
                 continue
             if not self._load():
@@ -200,7 +203,7 @@ class Guard:
                 continue
             # Ekorrkoll: en andra bedömning av djurrutorna, hela bilden och mitten (detect.py).
             frame_check = 0.0
-            if self.device.get("recog_method") == "ekorrkoll":
+            if self.device.get("recog_method", "ekorrkoll") == "ekorrkoll":
                 from detect import as_squirrels
                 checker = self._checker()
                 if checker is not None:
@@ -218,7 +221,7 @@ class Guard:
                     print(f"Vakten: rutorna kunde inte skickas vidare: {type(e).__name__}: {e}", flush=True)
             if not deciding:
                 # Bara rutor: under en pågående visning, eller när skärmläget inte är Igenkänning.
-                self.streak = {"ekorre": 0, "nekad": 0}
+                self.recent.clear()
                 time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
                 continue
             from detect import judge
@@ -240,13 +243,12 @@ class Guard:
             others = [d for d in found if d["group"] == other_group]
             if others:
                 best_item[other_group] = max(others, key=lambda d: d["score"])
-            self.streak["ekorre"] = self.streak["ekorre"] + 1 if squirrel_ok else 0
-            self.streak["nekad"] = self.streak["nekad"] + 1 if other_ok and not squirrel_ok else 0
-            if self.streak["ekorre"] >= CONFIRM:
-                self.streak = {"ekorre": 0, "nekad": 0}
+            self.recent.append("ekorre" if squirrel_ok else "nekad" if other_ok else None)
+            if self.recent.count("ekorre") >= CONFIRM:
+                self.recent.clear()
                 self._granted(squirrel, best_item.get("ekorre"), (found, frame, frame_t))
-            elif self.streak["nekad"] >= CONFIRM:
-                self.streak = {"ekorre": 0, "nekad": 0}
+            elif self.recent.count("nekad") >= CONFIRM:
+                self.recent.clear()
                 self._denied(other_group, other, best_item.get(other_group), (found, frame, frame_t))
             spare = INTERVAL_S - (time.monotonic() - started)
             if spare > 0:

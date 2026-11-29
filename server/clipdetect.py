@@ -207,5 +207,5 @@ class ClipDetector:
                 job["progress"] = min(0.99, (i + 1) * EVERY_S / duration)
         job["progress"] = 1.0
         job["seconds_per_frame"] = round(sum(times) / len(times), 3) if times else None
-        # Vad vakten hade beslutat med varje metod: två bilder i rad, som på stationen (där tittar den en gång i sekunden).
+        # Vad vakten hade beslutat med varje metod: två av tre bilder i följd, som på stationen (där tittar den en gång i sekunden).
         job["verdicts"] = {name: clip_verdict(v[::2]) for name, v in verdicts.items()}

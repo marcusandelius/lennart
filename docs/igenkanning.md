@@ -62,13 +62,13 @@ ONNX Runtime installeras automatiskt vid deploy, i den virtuella miljön `~/lenn
 
 Byggt i `pi/guard.py`. Slås på genom att välja skärmläget **Igenkänning** i adminvyn (fliken Skärmen). Skärmen visar då VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden.
 
-| Kameran ser | Två gånger i rad, över tröskeln | Vad händer |
+| Kameran ser | I två av de tre senaste tittarna, över tröskeln | Vad händer |
 |---|---|---|
 | Ekorre | 50 % som standard | ACCESS GRANTED, luckan öppnas, en nöt matas ut, luckan stängs efter 20 s (inställbart, 15 s före 2026-11-29), sedan VÄNTAR PÅ BESÖKARE… |
 | Fågel eller annat djur | 45 % som standard | ACCESS DENIED i 15 s (inställbart), sedan VÄNTAR PÅ BESÖKARE… |
 | Människa | 45 % | Ingenting, och aldrig ACCESS DENIED. Syns en ekorre samtidigt räknas det som en ekorre (Marcus beslut 2026-11-28). |
 
-- **Två gånger i rad** gör att en enstaka felbedömning inte räcker.
+- **Två av tre** (sedan 2026-11-29, förut två gånger i rad) gör att en enstaka felbedömning inte räcker. Samtidigt stoppar en enstaka missad titt mitt i ett besök inte längre beslutet. Marcus testade med ett ekorrklipp på mobilen framför kameran: två gröna tittar inom tio sekunder gav ingenting, eftersom de inte kom i rad.
 - **Spärrtid** (60 s som standard) och **högst 20 nötter per dygn** skyddar mot för mycket mat. Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut. Standardvärdena är gissningar [provas fram].
 - **Kommandona** för luckan och utmatningen byggs av servern (`guard_commands` i `server/live.py`) med samma kod som knapparna i adminvyn, och skickas till stationen tillsammans med inställningarna. Luckan rörs bara om dess lägen är sparade i fliken Luckan.
 - **Status** syns i adminvyn under Igenkänning: hur lång tid modellen tar per bild, nötter i dag och det senaste beslutet.
@@ -99,7 +99,7 @@ Byggt 2026-11-28, efter att modellen ofta trott att Lennart är en katt.
 
 - **Ekorrens poäng i varje ruta.** Modellen ger en sannolikhet för alla 601 klasser i varje ruta. `detect.py` sparar nu även ekorrens (`squirrel`), också när till exempel Cat vann. Översikten i adminvyn visar det som "Katt 82 % · ekorre 34 %".
 - **Metod** (adminvyn, Skärmen → Igenkänning): *Toppklass* är som från början. Med *Ekorrpoäng* räknas en ruta som ekorre när ekorrens poäng är minst `recog_squirrel_min_pct`, och då ger den aldrig ACCESS DENIED. Standard är Toppklass tills utvärderingen visar något bättre.
-- **Utvärdering:** `detect.py --eval` kör metoderna på stationens klipp som är märkta i klipparkivet (märkningarna hämtas från servern med enhetsnyckeln). Den visar per metod hur många klipp som blev rätt, hur många ekorrar som hittades och hur många fel nötter det hade blivit. Beslutsregeln är densamma som vaktens (`judge` i `detect.py`): två bilder i rad.
+- **Utvärdering:** `detect.py --eval` kör metoderna på stationens klipp som är märkta i klipparkivet (märkningarna hämtas från servern med enhetsnyckeln). Den visar per metod hur många klipp som blev rätt, hur många ekorrar som hittades och hur många fel nötter det hade blivit. Beslutsregeln är densamma som vaktens (`judge` och `clip_verdict` i `detect.py`): två av tre bilder i följd.
 
 ```bash
 set -a; . ~/.config/lennart/.env; set +a; ~/lennart-app/.venv/bin/python ~/lennart-app/detect.py --eval
@@ -109,7 +109,7 @@ Nästa steg enligt råd från Fable (2026-11-28): SpeciesNet på servern i skugg
 
 ## Testa igenkänningen på ett klipp (på servern)
 
-Byggt 2026-11-28. I klippbiblioteket (lennart.cam/admin/klipp) har klippets spelare rutan **Testa igenkänningen**: välj modell och tryck **Kör igenkänning**. Servern plockar ut två bilder per sekund ur klippet med ffmpeg och kör modellen med fyra trådar. Rutorna ritas ovanpå videon medan den spelar, även medan resten räknas, och listan under videon visar vad modellen ser i bilden som visas. Under listan står vad vakten hade beslutat med metoderna Toppklass och Ekorrpoäng 25 % (två bilder i rad, en per sekund som på stationen).
+Byggt 2026-11-28. I klippbiblioteket (lennart.cam/admin/klipp) har klippets spelare rutan **Testa igenkänningen**: välj modell och tryck **Kör igenkänning**. Servern plockar ut två bilder per sekund ur klippet med ffmpeg och kör modellen med fyra trådar. Rutorna ritas ovanpå videon medan den spelar, även medan resten räknas, och listan under videon visar vad modellen ser i bilden som visas. Under listan står vad vakten hade beslutat med metoderna Toppklass och Ekorrpoäng 25 % (två av tre bilder i följd, en per sekund som på stationen).
 
 - Koden är samma som på stationen: `server/detect.py` är en kopia av `pi/detect.py` och ska hållas lika.
 - Modellfilerna hämtas från det publika repot första gången de behövs och kontrolleras med SHA-256 (`server/clipdetect.py`). De sparas i `/data/models`.
@@ -144,3 +144,7 @@ Prov 2026-11-29 med yolov8n-oiv7 på demobilderna (AI-genererade), Marcus ekorrb
 
 Demobilderna är AI-genererade, inte riktiga besök. Gränserna behöver provas på riktiga klipp med Lennart [verifiera].
 
+
+## Ekorrkoll som standard (2026-11-29)
+
+Metoden **Ekorrkoll** är standard sedan 2026-11-29 (Marcus). Server och station som startar utan sparad metod använder den. En sparad inställning med Toppklass, det förra standardvärdet, byts en gång till Ekorrkoll (`settings_rev` 3 i `server/live.py`). Väljer man Toppklass i adminvyn efter det står den kvar.

@@ -389,7 +389,7 @@
     <section role="tabpanel" id="p-igenkanning" aria-labelledby="tab-igenkanning" hidden>
       <div class="card" id="guardcard">
         <h2>Igenkänning</h2>
-        <p class="lead">Gäller när läget är <b>Igenkänning</b> (Kontrollrum). Då visar skärmen VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden. Ett djur måste kännas igen två gånger i rad, så att en enstaka felbedömning inte räcker.</p>
+        <p class="lead">Gäller när läget är <b>Igenkänning</b> (Kontrollrum). Då visar skärmen VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden. Ett djur måste kännas igen i två av de tre senaste tittarna, så att en enstaka felbedömning inte räcker.</p>
         <div class="status" id="guardstatus"><span class="dot"></span><p>–</p></div>
         <ul class="guard-rules">
           <li><b class="text-granted">Ekorre:</b> ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan stängs efter tiden nedan. Sedan VÄNTAR PÅ BESÖKARE… igen.</li>
@@ -414,7 +414,7 @@
             <div><select id="recog_method" data-key="recog_method" style="max-width:17rem">
               <option value="topp">Toppklass</option>
               <option value="ekorrpoang">Ekorrpoäng</option>
-              <option value="ekorrkoll">Ekorrkoll (andra bedömning)</option>
+              <option value="ekorrkoll">Ekorrkoll (andra bedömning, standard)</option>
             </select>
             <p class="hint"><b>Toppklass:</b> en ruta räknas som ekorre bara när modellens säkraste gissning är ekorre. <b>Ekorrpoäng:</b> ekorrens egen poäng räknas även när modellen gissar på något annat, till exempel katt. En sådan ruta ger då aldrig ACCESS DENIED. <b>Ekorrkoll:</b> som Ekorrpoäng, men en liten bildklassificerare bedömer också djurens rutor, hela bilden och mitten, och katt och hund räknas som ekorre (det har aldrig kommit några till stationen). Snällast mot Lennart. Jämför metoderna på märkta klipp med <code>detect.py --eval</code> på stationen.</p></div>
           </div>

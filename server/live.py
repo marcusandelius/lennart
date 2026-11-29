@@ -95,16 +95,17 @@ DEFAULTS = {
     "doser_pause_ms": 0,       # stopp vid utfallet. 0 = ett jämnt varv utan stopp
     # Igenkänningen (skärmläget "auto"): ekorre ger ACCESS GRANTED, luckan och en nöt.
     # Fågel och andra djur ger ACCESS DENIED. Människor ignoreras. Se pi/guard.py.
-    "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, två gånger i rad
-    "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, två gånger i rad
+    "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, i två av tre tittar
+    "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, i två av tre tittar
     "guard_open_s": 20,        # så länge luckan står öppen efter en nöt (20 s sedan 2026-11-29, förut 15)
-    "settings_rev": 2,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
+    "settings_rev": 3,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
     "guard_denied_s": 15,      # så länge ACCESS DENIED visas
     "guard_cooldown_s": 60,    # spärrtid mellan två nötter [provas fram]
     "guard_max_per_day": 20,   # högst så många nötter per dygn [provas fram]
     # Hur ekorren känns igen (pi/guard.py, pi/detect.py). "topp": bara modellens högsta klass i varje ruta
     # räknas, som från början. "ekorrpoang": ekorrens egen poäng räknas även när en annan klass (ofta katt) vinner.
-    "recog_method": "topp",
+    # "ekorrkoll": som ekorrpoäng, plus en andra bedömning med MobileNetV2. Standard sedan 2026-11-29 (Marcus).
+    "recog_method": "ekorrkoll",
     "recog_model": "yolov8n-oiv7",  # liten och snabb, eller yolov8s-oiv7: större, bättre och ungefär dubbelt så långsam
     "recog_squirrel_min_pct": 25,   # ekorrpoäng som krävs med metoden ekorrpoang [provas fram med detect.py --eval]
     "doser_reverse": False,    # vänd riktningen om skivan snurrar åt fel håll
@@ -233,6 +234,10 @@ def tolerant(saved: dict) -> tuple[dict, list[str]]:
         # 2026-11-29: luckan öppen 20 s efter en nöt (Marcus). Bara om ett tidigare standardvärde gällde
         # (15 s, eller 30 s som gällde en kort stund samma dag), så att en egen inställning aldrig skrivs över.
         result["guard_open_s"] = 20
+    if rev < 3 and result["recog_method"] == "topp":
+        # 2026-11-29: Ekorrkoll är standard (Marcus). Toppklass var standardvärdet förut, så den byts en gång.
+        # Väljs Toppklass igen i adminvyn efter det står den kvar.
+        result["recog_method"] = "ekorrkoll"
     result["settings_rev"] = DEFAULTS["settings_rev"]
     return result, reset
 

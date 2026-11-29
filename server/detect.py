@@ -191,7 +191,7 @@ def squirrel_score(d: dict, method: str) -> float:
 def as_squirrels(found: list[dict], cfg: dict) -> None:
     """Med ekorrkoll: rutor som räknas som ekorre visas som ekorre (LENNART · EKORRE) på lennart.cam
     och i loggen, med den poäng som avgjorde. Modellens egen gissning sparas i "seen_as"."""
-    if cfg.get("recog_method") != "ekorrkoll":
+    if cfg.get("recog_method", "ekorrkoll") != "ekorrkoll":
         return
     least = cfg.get("recog_squirrel_min_pct", 25) / 100
     for d in found:
@@ -212,7 +212,7 @@ def judge(found: list[dict], cfg: dict, frame_check: float = 0.0) -> dict:
     - "ekorrkoll": som ekorrpoäng, men även klassificerarens poäng (SquirrelCheck, frame_check för hela
       bilden och mitten) räknas, och katt, hund och allmänna djurrutor räknas som ekorre.
     """
-    method = cfg.get("recog_method", "topp")
+    method = cfg.get("recog_method", "ekorrkoll")
     squirrel_min = (cfg.get("recog_squirrel_min_pct", 25) if method in ("ekorrpoang", "ekorrkoll")
                     else cfg.get("guard_squirrel_pct", 50)) / 100
     best: dict[str, float] = {}
@@ -304,10 +304,10 @@ def frame_verdict(j: dict) -> str:
     return "människa" if j["person"] else "tomt"
 
 
-def clip_verdict(frames: list[str]) -> str:
-    """Som vakten: två bilder i rad krävs. Ekorre går före allt annat."""
+def clip_verdict(frames: list[str], need: int = 2, window: int = 3) -> str:
+    """Som vakten: samma sak i två av tre bilder i följd (guard.py). Ekorre går före allt annat."""
     for wanted in ("ekorre", "fågel", "annat djur", "människa"):
-        if any(a == b == wanted for a, b in zip(frames, frames[1:])):
+        if any(frames[max(0, i - window + 1):i + 1].count(wanted) >= need for i in range(len(frames))):
             return wanted
     return "tomt"
 
