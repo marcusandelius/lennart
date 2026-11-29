@@ -106,27 +106,27 @@ def daily_threat(denied: int) -> str:
 REPORTS = {
     "sv": {
         "denied": [
-            "Kl. {time} landade {a} på plattformen och inspekterade luckan med tydlig avsikt. Kameran identifierade {a} med {pct} % säkerhet. Stationen förhandlar inte. Tillträde nekades.",
-            "Kl. {time} närmade sig {a} matskålen. Igenkänningen var {pct} % säker: inte Lennart. Luckan förblev stängd och individen avvek utan hasselnöt.",
-            "Kl. {time} försökte {a} ta sig förbi säkerhetskontrollen. Försöket registrerades, bedömdes och avslogs inom några sekunder. Säkerhet i bedömningen: {pct} %.",
+            "Kl. {time} landade {a} på plattformen och inspekterade luckan med tydlig avsikt. Kameran identifierade {a}. Stationen förhandlar inte. Tillträde nekades.",
+            "Kl. {time} närmade sig {a} matskålen. Igenkänningen var tydlig: inte Lennart. Luckan förblev stängd och individen avvek utan hasselnöt.",
+            "Kl. {time} försökte {a} ta sig förbi säkerhetskontrollen. Försöket registrerades, bedömdes och avslogs inom några sekunder.",
             "Kl. {time} uppträdde {a} vid stationen utan giltig behörighet. Ärendet hanterades enligt protokollet: ACCESS DENIED. Inga nötter lämnade förrådet.",
         ],
-        "granted": "Kl. {time} identifierades Lennart med {pct} % säkerhet. Luckan öppnades och en hasselnöt delades ut. Allt enligt protokollet.",
-        "cooldown": "Kl. {time} identifierades Lennart med {pct} % säkerhet, bara en kort stund efter förra nöten. Han släpptes in, men spärrtiden gäller även honom. Ingen ny nöt.",
-        "daylimit": "Kl. {time} identifierades Lennart med {pct} % säkerhet. Dagens nötter är slut. ACCESS GRANTED, men ingen nöt. Ett hårt men rättvist beslut.",
-        "no_dispense": "Kl. {time} identifierades Lennart med {pct} % säkerhet. Utmatningen var inte inställd, så ingen nöt kom ut. Teknikavdelningen är underrättad.",
+        "granted": "Kl. {time} identifierades Lennart. Luckan öppnades och en hasselnöt delades ut. Allt enligt protokollet.",
+        "cooldown": "Kl. {time} identifierades Lennart, bara en kort stund efter förra nöten. Han släpptes in, men spärrtiden gäller även honom. Ingen ny nöt.",
+        "daylimit": "Kl. {time} identifierades Lennart. Dagens nötter är slut. ACCESS GRANTED, men ingen nöt. Ett hårt men rättvist beslut.",
+        "no_dispense": "Kl. {time} identifierades Lennart. Utmatningen var inte inställd, så ingen nöt kom ut. Teknikavdelningen är underrättad.",
     },
     "en": {
         "denied": [
-            "At {time}, {a} landed on the platform and inspected the hatch with clear intent. The camera identified {a} with {pct}% confidence. The station does not negotiate. Access denied.",
-            "At {time}, {a} approached the food bowl. Recognition was {pct}% certain: not Lennart. The hatch stayed shut and the individual left without a hazelnut.",
-            "At {time}, {a} attempted to get past security. The attempt was registered, assessed and rejected within seconds. Confidence: {pct}%.",
+            "At {time}, {a} landed on the platform and inspected the hatch with clear intent. The camera identified {a}. The station does not negotiate. Access denied.",
+            "At {time}, {a} approached the food bowl. Recognition was clear: not Lennart. The hatch stayed shut and the individual left without a hazelnut.",
+            "At {time}, {a} attempted to get past security. The attempt was registered, assessed and rejected within seconds.",
             "At {time}, {a} appeared at the station without valid clearance. The case was handled by the book: ACCESS DENIED. No nuts left the vault.",
         ],
-        "granted": "At {time}, Lennart was identified with {pct}% confidence. The hatch opened and one hazelnut was dispensed. All according to protocol.",
-        "cooldown": "At {time}, Lennart was identified with {pct}% confidence, shortly after his last nut. He was let in, but the cooldown applies to him too. No new nut.",
-        "daylimit": "At {time}, Lennart was identified with {pct}% confidence. Today's nuts are gone. ACCESS GRANTED, but no nut. Harsh but fair.",
-        "no_dispense": "At {time}, Lennart was identified with {pct}% confidence. The dispenser was not set up, so no nut came out. Engineering has been notified.",
+        "granted": "At {time}, Lennart was identified. The hatch opened and one hazelnut was dispensed. All according to protocol.",
+        "cooldown": "At {time}, Lennart was identified, shortly after his last nut. He was let in, but the cooldown applies to him too. No new nut.",
+        "daylimit": "At {time}, Lennart was identified. Today's nuts are gone. ACCESS GRANTED, but no nut. Harsh but fair.",
+        "no_dispense": "At {time}, Lennart was identified. The dispenser was not set up, so no nut came out. Engineering has been notified.",
     },
 }
 

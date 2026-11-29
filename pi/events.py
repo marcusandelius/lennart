@@ -99,7 +99,7 @@ def card_jpeg(rgb: np.ndarray, kind: str, box: list[float], score: float, squirr
     y1, y2 = max(3, y1), min(photo_h - 3, y2)
     if x2 - x1 > 10 and y2 - y1 > 10:
         draw.rectangle((x1, y1, x2, y2), outline=colors["fg"], width=5)
-        label = f"LENNART · {round(score * 100)} %" if squirrel else f"{round(score * 100)} %"
+        label = "LENNART" if squirrel else "OKÄND"   # utan procent, som i loggen på lennart.cam
         font = _font(30)
         tw = draw.textlength(label, font=font)
         ly = y1 - 44 if y1 >= 46 else y1 + 5

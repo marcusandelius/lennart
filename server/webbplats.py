@@ -87,7 +87,7 @@ STRINGS = {
         # Rapporten
         "report_denied": "INCIDENTRAPPORT", "report_granted": "BESÖKSRAPPORT",
         "confidential": "KONFIDENTIELLT*", "confidential_note": "*Inte konfidentiellt alls. Dela gärna.",
-        "f_date": "Datum", "f_time": "Tid", "f_who": "Individ", "f_conf": "Säkerhet", "f_action": "Åtgärd",
+        "f_date": "Datum", "f_time": "Tid", "f_who": "Individ", "f_action": "Åtgärd",
         "f_threat": "Hotnivå", "f_history": "Historik",
         "action_denied": "Tillträde nekat, luckan stängd",
         "action_nut": "Luckan öppnad, 1 hasselnöt utdelad",
@@ -225,7 +225,7 @@ STRINGS = {
         "log_more": "Show older",
         "report_denied": "INCIDENT REPORT", "report_granted": "VISIT REPORT",
         "confidential": "CONFIDENTIAL*", "confidential_note": "*Not confidential at all. Feel free to share.",
-        "f_date": "Date", "f_time": "Time", "f_who": "Individual", "f_conf": "Confidence", "f_action": "Action",
+        "f_date": "Date", "f_time": "Time", "f_who": "Individual", "f_action": "Action",
         "f_threat": "Threat level", "f_history": "History",
         "action_denied": "Access denied, hatch closed",
         "action_nut": "Hatch opened, 1 hazelnut dispensed",
@@ -420,10 +420,6 @@ def trailer_section(lang: str) -> str:
             f'<p>{html.escape(s["d_trailer_text"])}</p></a></section>')
 
 
-def _pct(score: float, lang: str) -> str:
-    return f"{round(score * 100)} %" if lang == "sv" else f"{round(score * 100)}%"
-
-
 def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
     """Titel, beskrivning och värden till rapportsidan för en händelse (events.EventStore.get)."""
     import events                                  # här, så att webbplats.py går att läsa in ensam
@@ -441,8 +437,8 @@ def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
     threat = events.THREAT[lang][e["threat"]] if denied else s["threat_none"]
     if e["img"]:
         x1, y1, x2, y2 = (v * 100 for v in e["box"])
-        label = (f"LENNART · {s['js_squirrel']} {_pct(e['score'], lang)}" if not denied
-                 else f"{s['js_unknown']} · {name.upper()} {_pct(e['score'], lang)}")
+        # Utan procent: modellens säkerhet är sällan hög och säger besökarna lite (Marcus 2026-11-29).
+        label = f"LENNART · {s['js_squirrel']}" if not denied else f"{s['js_unknown']} · {name.upper()}"
         alt = s["photo_alt"].format(who=who, time=events.clock(e["t"], lang))
         photo = (f'<img src="{html.escape(e["img"])}" alt="{html.escape(alt)}" width="960" height="540">'
                  f'<div class="detbox{" denied" if denied else ""}{" low" if y1 < 9 else ""}" '
@@ -461,7 +457,7 @@ def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
     values = {"id": e["id"], "log": ROUTES["log"][lang], "report_kind": s["report_denied" if denied else "report_granted"],
               "heading": heading, "photo": photo, "date": events.date_text(e["t"], lang),
               "time": events.clock(e["t"], lang), "who": who,
-              "confidence": f"{_pct(e['score'], lang)} {e['species'][lang].lower()}", "action": action,
+              "action": action,
               "threat": threat, "threat_class": "hot" if denied and e["threat"] in ("forhojd", "hog") else "",
               "history": history, "report": report, "save": save,
               "share_title": f"{stamp} · {who}", "share_text": report}
