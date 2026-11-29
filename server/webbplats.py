@@ -54,6 +54,7 @@ STRINGS = {
         "footer_server": "Version på servern",
         # Live
         "live_title": "Lennart.cam – live från matstationen",
+        "og_alt": "Lennart.cam: Lennarts faluröda matstation i 3D och en skärm som visar ACCESS GRANTED",
         "live_desc": "Ekorren Lennart har en egen säkerhetsstation. Kameran känner igen honom och släpper ut en hasselnöt. Alla andra nekas.",
         "cam_label": "CAM 01 · UTEPLATSEN",
         "monitor_label": "Livebild från kameran vid matstationen",
@@ -135,6 +136,7 @@ STRINGS = {
         "d_ai_text": "Stationen och webbplatsen har byggts tillsammans med AI (Claude från Anthropic) sedan 16 oktober 2026, för SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.” Hela historiken finns i repot: varje commit, varje beslut och tokenförbrukningen.",
         "d_repo": "Repot", "d_tokens": "Tokenlogg", "d_sources": "Källor och licenser",
         "d_trailer": "Trailern", "d_trailer_text": "Se filmen där allt började.", "d_trailer_link": "Se trailern",
+        "d_trailer_soon": "KOMMER SNART", "d_trailer_soon_text": "Filmen om Lennart och hans säkerhetsstation är inte riktigt klar än.",
         "d_status_h": "Teknisk status",
         "s_seen": "Senast hörd av", "s_camera": "Kamera", "s_display": "Skärm", "s_fps": "Bilder per sekund",
         "s_temp": "Temperatur", "s_net": "Uppkoppling", "s_uptime": "Igång sedan", "s_throttle": "Strypning",
@@ -189,6 +191,7 @@ STRINGS = {
         "footer_source": "Source code on GitHub",
         "footer_server": "Server version",
         "live_title": "Lennart.cam – live from the feeding station",
+        "og_alt": "Lennart.cam: Lennart's Falu-red feeding station in 3D and a screen showing ACCESS GRANTED",
         "live_desc": "Lennart the squirrel has his own security station. The camera recognises him and releases a hazelnut. Everyone else is denied.",
         "cam_label": "CAM 01 · PATIO",
         "monitor_label": "Live picture from the camera at the feeding station",
@@ -266,6 +269,7 @@ STRINGS = {
         "d_ai_text": "The station and this website have been built together with AI (Claude by Anthropic) since 16 October 2026, for the SweClockers/ASUS contest “Gick inte. Nu går det.” The full history is in the repository: every commit, every decision and the token usage.",
         "d_repo": "Repository", "d_tokens": "Token log", "d_sources": "Sources and licences",
         "d_trailer": "The trailer", "d_trailer_text": "Watch the film where it all started.", "d_trailer_link": "Watch the trailer",
+        "d_trailer_soon": "COMING SOON", "d_trailer_soon_text": "The film about Lennart and his security station isn't quite finished yet.",
         "d_status_h": "Technical status",
         "s_seen": "Last heard from", "s_camera": "Camera", "s_display": "Screen", "s_fps": "Frames per second",
         "s_temp": "Temperature", "s_net": "Connection", "s_uptime": "Running for", "s_throttle": "Throttling",
@@ -348,8 +352,11 @@ def render(page: str, lang: str, *, title: str, description: str, alt_path: str,
             f'<meta property="og:url" content="{html.escape(base + canonical)}">',
             '<meta property="og:type" content="website">',
             f'<meta property="og:locale" content="{"sv_SE" if lang == "sv" else "en_GB"}">',
-            f'<meta property="og:image" content="{html.escape(base + (og_image or "/static/logo.webp"))}">',
-            f'<meta name="twitter:card" content="{"summary_large_image" if og_image else "summary"}">']
+            # Delningsbilden: rapportens eget kort, annars sajtens bild på rätt språk (tools/og/).
+            f'<meta property="og:image" content="{html.escape(base + (og_image or f"/static/og/lennart-{lang}.jpg"))}">',
+            '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
+            f'<meta property="og:image:alt" content="{html.escape(STRINGS[lang]["og_alt"])}">',
+            '<meta name="twitter:card" content="summary_large_image">']
     js = {k[3:]: v for k, v in STRINGS[lang].items() if k.startswith("js_")}
     js.update({"lang": lang, "routes": {p: r[lang] for p, r in ROUTES.items()}, "caseurl": CASE_PREFIX[lang]})
     current = "log" if page == "case" else page
@@ -379,13 +386,21 @@ def hw_list(lang: str) -> str:
     return "".join(f"<li>{html.escape(item)}</li>" for item in STRINGS[lang]["d_hw_list"].split("|"))
 
 
+PLAY_ICON = ('<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
+             'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M10 8.2v7.6l6-3.8z"/></svg>')
+
+
 def trailer_section(lang: str) -> str:
-    if not TRAILER_URL:
-        return ""
+    """Trailern på Om Lennart. Utan länk (TRAILER_URL) visas en platshållare: KOMMER SNART."""
     s = STRINGS[lang]
-    return (f'<section class="panel wide" aria-labelledby="dTrailer"><h2 id="dTrailer">{html.escape(s["d_trailer"])}</h2>'
-            f'<p>{html.escape(s["d_trailer_text"])}</p><div class="linkrow"><a class="btn primary" '
-            f'href="{html.escape(TRAILER_URL)}">{html.escape(s["d_trailer_link"])}</a></div></section>')
+    head = (f'<section class="panel wide" id="trailer" aria-labelledby="dTrailer"><h2 id="dTrailer">{html.escape(s["d_trailer"])}</h2>')
+    if not TRAILER_URL:
+        return (head + f'<div class="trailer soon"><div class="scan" aria-hidden="true"></div>{PLAY_ICON}'
+                f'<b>TRAILER</b><span class="soon-tag">{html.escape(s["d_trailer_soon"])}</span>'
+                f'<p>{html.escape(s["d_trailer_soon_text"])}</p></div></section>')
+    return (head + f'<a class="trailer" href="{html.escape(TRAILER_URL)}"><div class="scan" aria-hidden="true"></div>{PLAY_ICON}'
+            f'<b>TRAILER</b><span class="soon-tag">{html.escape(s["d_trailer_link"])}</span>'
+            f'<p>{html.escape(s["d_trailer_text"])}</p></a></section>')
 
 
 def _pct(score: float, lang: str) -> str:

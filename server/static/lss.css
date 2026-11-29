@@ -369,3 +369,20 @@ button { font:inherit; color:inherit; }
 @media (max-width:599px) { .house3d { aspect-ratio:4 / 5; } }
 .testgrid .wide { grid-column:1 / -1; }
 .testgrid .wide b { color:var(--green); }
+
+/* ---------- trailern (Om Lennart) ---------- */
+.trailer { position:relative; aspect-ratio:16 / 9; max-height:70vh; border-radius:8px; overflow:hidden; border:1px solid var(--line-2);
+  background:radial-gradient(ellipse at center, #0D2416 0%, #040C07 75%); display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:.5rem; text-align:center; padding:1rem; color:var(--dim); text-decoration:none; }
+.trailer .scan { position:absolute; inset:0; pointer-events:none;
+  background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0, rgba(0,0,0,.22) 1px, transparent 1px, transparent 3px); }
+.trailer svg { color:var(--line-2); }
+.trailer b { font-family:var(--mono); font-size:clamp(1.6rem, 6vw, 2.8rem); letter-spacing:.3em; color:var(--green); margin-right:-.3em; }
+.trailer .soon-tag { font-family:var(--mono); font-weight:700; font-size:.8rem; letter-spacing:.18em; color:var(--bg); background:var(--dim);
+  padding:.25rem .6rem; border-radius:4px; }
+.trailer p { margin:.4rem 0 0; max-width:30rem; font-size:.92rem; color:var(--text); }
+a.trailer svg { color:var(--green); }
+a.trailer .soon-tag { background:var(--green); }
+a.trailer:hover { border-color:var(--green); }
+.trailer.soon .soon-tag { animation:puls 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .trailer.soon .soon-tag { animation:none; } }
