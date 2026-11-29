@@ -24,6 +24,7 @@ import subprocess
 import threading
 import time
 import uuid
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -34,6 +35,14 @@ STALE_S = 15                   # ingen bit på så här länge = kamera 2 räkna
 PRE_S, POST_S = 4.0, 3.0       # extra tid före och efter ett klipp (se ovan)
 MAX_CLIP_S = 120
 SESSION_RE = re.compile(r"^[0-9a-f]{8,32}$")
+# Suddning av människor (inställningen cam2_blur): bilderna packas upp, modellen tittar en gång i
+# sekunden, och människor pixlas bort innan videon kodas. Samma marginal och eftersläp som stationen.
+BLUR_W, BLUR_H = 1280, 720     # bilderna skalas och fylls ut till den här storleken
+LOOK_EVERY_S = 1.0
+PERSON_MIN = 0.35
+BLUR_HOLD_S = 3.0
+BLUR_MARGIN = 0.15
+BLOCK = 24
 
 
 def iso(t: float) -> str:
@@ -41,7 +50,7 @@ def iso(t: float) -> str:
 
 
 class Cam2:
-    def __init__(self, data_dir: str, clips) -> None:
+    def __init__(self, data_dir: str, clips, get_detector=None) -> None:
         self.dir = Path(data_dir) / "cam2"
         self.hls = self.dir / "hls"
         self.clips = clips
@@ -57,6 +66,13 @@ class Cam2:
         self.motion_since: float | None = None
         self.motion_level = 0
         self.recent_clips: list[str] = []
+        self.get_detector = get_detector   # ger modellen (samma som klipptestet), för suddningen
+        self.blur = False              # suddar den pågående omkodningen människor?
+        self.decoder: subprocess.Popen | None = None
+        self.people: deque = deque(maxlen=50)   # (tid, ruta i andelar) för människor som modellen sett
+        self.blur_info = ""
+        self._latest_frame = None
+        self._look_wake = threading.Event()
         self.rotation = 0              # vridningen som den pågående omkodningen använder
         self.restart_wanted = False    # inställningarna ändrades: sidan ska börja om strömmen
         try:
@@ -102,36 +118,139 @@ class Cam2:
 
     def configure(self, cfg: dict) -> None:
         """Ny vridning från adminvyn: strömmen börjar om med den (ffmpeg behöver strömmens början)."""
-        rotation = cfg.get("cam2_rotation", 0)
-        if rotation != self.rotation and self.proc is not None:
+        rotation, blur = cfg.get("cam2_rotation", 0), bool(cfg.get("cam2_blur", True))
+        if (rotation != self.rotation or blur != self.blur) and self.proc is not None:
             self.restart_wanted = True
-        self.wanted_rotation = rotation
+        self.wanted_rotation, self.wanted_blur = rotation, blur
 
     def _start_ffmpeg(self, session: str) -> None:
         self.stop()
         self.rotation = getattr(self, "wanted_rotation", 0)
+        self.blur = getattr(self, "wanted_blur", True) and self.get_detector is not None
         self.restart_wanted = False
-        vf = f"fps=10,{self.ROTATE.get(self.rotation, '')}scale=-2:'min(720,ih)',format=yuv420p"
-        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-fflags", "+genpts", "-i", "pipe:0", "-an",
+        rotate = self.ROTATE.get(self.rotation, "")
+        log = open(self.dir / "ffmpeg.log", "ab")
+        if self.blur:
+            # Två steg: avkodaren ger råa bilder (vridna, 1280 × 720), Python suddar, kodaren gör HLS.
+            dec = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-fflags", "+genpts", "-i", "pipe:0", "-an",
+                   "-vf", f"fps=10,{rotate}scale={BLUR_W}:{BLUR_H}:force_original_aspect_ratio=decrease,"
+                          f"pad={BLUR_W}:{BLUR_H}:(ow-iw)/2:(oh-ih)/2",
+                   "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
+            self.decoder = subprocess.Popen(dec, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log)
+            source = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{BLUR_W}x{BLUR_H}", "-r", "10", "-i", "pipe:0"]
+            vf = "format=yuv420p"
+        else:
+            self.decoder = None
+            source = ["-fflags", "+genpts", "-i", "pipe:0", "-an"]
+            vf = f"fps=10,{rotate}scale=-2:'min(720,ih)',format=yuv420p"
+        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", *source,
                "-vf", vf,
                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-crf", "28",
                "-maxrate", "2000k", "-bufsize", "4000k", "-g", "20", "-keyint_min", "20", "-sc_threshold", "0",
                "-f", "hls", "-hls_time", "2", "-hls_list_size", str(KEEP_SEGMENTS),
                "-hls_flags", "delete_segments+program_date_time+independent_segments+omit_endlist",
                "-hls_segment_filename", str(self.hls / f"{session}_%05d.ts"), str(self.hls / "full.m3u8")]
-        log = open(self.dir / "ffmpeg.log", "ab")
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=log)
+        encoder = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=log)
+        if self.decoder is not None:
+            self.encoder = encoder
+            self.proc = self.decoder        # bitarna från webbläsaren går till avkodaren
+            threading.Thread(target=self._blur_loop, args=(self.decoder, encoder), name="kamera2-suddning", daemon=True).start()
+            threading.Thread(target=self._look_loop, args=(self.decoder,), name="kamera2-modell", daemon=True).start()
+        else:
+            self.encoder = None
+            self.proc = encoder
         self.session, self.next_seq, self.pending = session, 0, {}
-        print(f"Kamera 2: ny ström {session}", flush=True)
+        print(f"Kamera 2: ny ström {session}{' med suddning av människor' if self.blur else ''}", flush=True)
 
     def stop(self) -> None:
         proc, self.proc = self.proc, None
-        if proc is not None:
+        encoder, self.encoder = getattr(self, "encoder", None), None
+        for p in (proc, encoder):
+            if p is None:
+                continue
             try:
-                proc.stdin.close()
-                proc.wait(timeout=10)
+                p.stdin.close()
+                p.wait(timeout=10)
             except (OSError, subprocess.TimeoutExpired):
-                proc.kill()
+                p.kill()
+
+    # ---------- suddning ----------
+
+    def _blur_loop(self, decoder: subprocess.Popen, encoder: subprocess.Popen) -> None:
+        """Läs råa bilder från avkodaren, sudda människor och skicka vidare till kodaren."""
+        size = BLUR_W * BLUR_H * 3
+        try:
+            import numpy as np
+        except ImportError:
+            np = None
+        try:
+            while True:
+                buf = decoder.stdout.read(size)
+                if not buf or len(buf) < size:
+                    break
+                if np is not None:
+                    frame = np.frombuffer(buf, np.uint8).reshape(BLUR_H, BLUR_W, 3)
+                    self._latest_frame = frame
+                    self._look_wake.set()
+                    buf = self._pixelate(frame, np)
+                encoder.stdin.write(buf)
+        except (BrokenPipeError, OSError, ValueError):
+            pass
+        finally:
+            try:
+                encoder.stdin.close()
+            except OSError:
+                pass
+            if decoder.poll() is None:
+                decoder.kill()      # kodaren stannade: stoppa avkodaren också, så att inget fastnar
+
+    def _pixelate(self, frame, np) -> bytes:
+        now = time.time()
+        boxes = [box for t, box in list(self.people) if now - t < BLUR_HOLD_S]
+        if not boxes:
+            return frame.tobytes()
+        out = frame.copy()
+        for x1, y1, x2, y2 in boxes:
+            mx, my = (x2 - x1) * BLUR_MARGIN, (y2 - y1) * BLUR_MARGIN
+            a, b = int(max(0, (x1 - mx) * BLUR_W)), int(min(BLUR_W, (x2 + mx) * BLUR_W))
+            c, d = int(max(0, (y1 - my) * BLUR_H)), int(min(BLUR_H, (y2 + my) * BLUR_H))
+            if b - a < 2 or d - c < 2:
+                continue
+            small = out[c:d:BLOCK, a:b:BLOCK]
+            out[c:d, a:b] = np.repeat(np.repeat(small, BLOCK, axis=0), BLOCK, axis=1)[:d - c, :b - a]
+        return out.tobytes()
+
+    def _look_loop(self, decoder: subprocess.Popen) -> None:
+        """Modellen tittar på senaste bilden ungefär en gång i sekunden och sparar var människor står."""
+        try:
+            detector = self.get_detector()
+        except Exception as e:
+            self.blur_info = f"Modellen kunde inte laddas: {type(e).__name__}: {e}"[:150]
+            print(f"Kamera 2: {self.blur_info}", flush=True)
+            return
+        seen = deque(maxlen=60)
+        while decoder.poll() is None and self.proc is decoder:
+            self._look_wake.wait(timeout=5)
+            self._look_wake.clear()
+            frame = self._latest_frame
+            if frame is None:
+                continue
+            started = time.time()
+            try:
+                found = detector.detect(frame)
+            except Exception as e:
+                self.blur_info = f"Modellen: {type(e).__name__}: {e}"[:150]
+                time.sleep(5)
+                continue
+            people = [d for d in found if d["group"] == "människa" and d["score"] >= PERSON_MIN]
+            for d in people:
+                x1, y1, x2, y2 = d["box"]
+                self.people.append((started, [x1 / BLUR_W, y1 / BLUR_H, x2 / BLUR_W, y2 / BLUR_H]))
+            seen.append((started, len(people)))
+            took = time.time() - started
+            recent = sum(1 for t, n in seen if n and started - t < 60)
+            self.blur_info = f"Suddning på · modellen {took:.1f} s per bild · människor i {recent} bilder senaste minuten"
+            time.sleep(max(0.0, LOOK_EVERY_S - took))
 
     def chunk(self, session: str, seq: int, data: bytes, info: str) -> None:
         if not SESSION_RE.match(session or "") or seq < 0 or not data:
@@ -232,7 +351,8 @@ class Cam2:
                 "connected": self.connected(), "last_chunk_age_s": round(now - self.last_chunk) if self.last_chunk else None,
                 "kbps_in": round(rate), "client": self.client_info, "error": self.error,
                 "buffer_s": round(sum(s["dur"] for s in segs)), "motion": self.motion_since is not None,
-                "motion_level": self.motion_level, "recent_clips": self.recent_clips[-5:]}
+                "motion_level": self.motion_level, "recent_clips": self.recent_clips[-5:],
+                "blur": self.blur, "blur_info": self.blur_info if self.blur else ""}
 
     # ---------- rörelse och klipp ----------
 

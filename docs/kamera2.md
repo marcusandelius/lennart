@@ -29,10 +29,14 @@ Sidan kommer ihåg kopplingen och kameran. Den startar själv igen när den ladd
 
 - En kamera 2 i taget.
 - Mobiler fungerar sämre: de stänger av kameran när skärmen släcks eller fliken hamnar i bakgrunden.
-- Ingen igenkänning eller suddning av människor på kamera 2 än. Den syns bara i adminvyn, så den visas inte för besökare. **[Juridik/GDPR: behöver granskas innan kamera 2 visas publikt]**
+- Kamera 2 har ingen igenkänning av djur och inga AI-rutor. **[Juridik/GDPR: kamera 2 publikt behöver granskas av Marcus]**
 
 ## Rörelse och automatiskt byte
 
 - Sidan på kamera 2 rapporterar alltid när den ser rörelse. Servern spelar bara in när **Spela in vid egen rörelse** är på.
 - Den lilla bilden får grön kant och **RÖRELSE** när kamera 2 ser rörelse, på startsidan och i Kontrollrum.
 - **Automatiskt byte** (startsidan): ser kamera 2 rörelse medan kamera 1 inte har sett något djur de senaste 8 sekunderna, blir kamera 2 stor (etiketten säger AUTO). Den byter tillbaka efter cirka 9 s utan rörelse, eller när kamera 1 ser ett djur. Klickar besökaren själv byts vinkeln inte automatiskt längre för den besökaren.
+
+## Suddning av människor
+
+Inställningen **Sudda människor** (på från början). Servern packar upp kamera 2:s video till enskilda bilder (1280 × 720, vridna), kör samma modell som stationen (`yolov8n-oiv7`, hämtas som i klipptestet) på senaste bilden ungefär en gång i sekunden, och pixlar bort människor innan videon kodas. Rutan görs 15 % större och ligger kvar 3 s efter att människan senast syntes, som på stationen. Det gäller både livebilden och klippen, eftersom klippen klipps ur samma video. Modellen kan missa, till exempel en människa som bara syns delvis. Med suddningen av går videon direkt till kodningen som förut. Byte startar om strömmen.

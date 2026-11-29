@@ -448,7 +448,8 @@
           </div>
           <p class="hint">Vrider bilden medsols. 180° om kameran sitter upp och ner. Strömmen börjar om av sig själv, och den nya vridningen syns efter några sekunder.</p></div>
         </div>
-        <label class="switch"><div><b>Visa kamera 2 publikt</b><span>Kamera 2 visas som en liten bild i bilden på startsidan när den sänder. Besökarna kan klicka för att byta vinkel. Kamera 2 suddar inte människor än.</span></div><input type="checkbox" data-key="cam2_public"></label>
+        <label class="switch"><div><b>Visa kamera 2 publikt</b><span>Kamera 2 visas som en liten bild i bilden på startsidan när den sänder. Besökarna kan klicka för att byta vinkel.</span></div><input type="checkbox" data-key="cam2_public"></label>
+        <label class="switch"><div><b>Sudda människor</b><span>Servern kör samma modell som stationen på kamera 2:s bild, ungefär en gång i sekunden, och pixlar bort människor innan videon kodas. Gäller livebilden och klippen. Modellen kan missa ibland. Strömmen börjar om när du ändrar.</span></div><input type="checkbox" data-key="cam2_blur"></label>
         <label class="switch"><div><b>Spela in med stationen</b><span>När stationen spelar in ett klipp sparas samma tid från kamera 2, och klippen paras ihop i klippbiblioteket.</span></div><input type="checkbox" data-key="cam2_with_station"></label>
         <label class="switch"><div><b>Spela in vid egen rörelse</b><span>Kamera 2 letar själv efter rörelse i webbläsaren och spelar in, även när stationen inte ser något.</span></div><input type="checkbox" data-key="cam2_motion"></label>
         <div class="field">
@@ -1769,7 +1770,7 @@
         !c.paired ? "Ingen dator kopplad. Skapa en kopplingslänk nedan." : c.connected ? "Kamera 2 sänder." : "Kamera 2 sänder inte just nu.",
         [c.client, c.connected ? `${c.kbps_in} kbit/s in` : (c.last_chunk_age_s != null ? `senaste bit för ${ago(c.last_chunk_age_s)}` : ""),
          c.buffer_s ? `${Math.round(c.buffer_s / 60)} min sparat för klipp` : "", c.motion ? "ser rörelse" : "",
-         c.recent_clips && c.recent_clips.length ? `${c.recent_clips.length} klipp sedan servern startade` : "", c.error].filter(Boolean).join(" · "));
+         c.recent_clips && c.recent_clips.length ? `${c.recent_clips.length} klipp sedan servern startade` : "", c.blur_info, c.error].filter(Boolean).join(" · "));
       $("cam2paired").textContent = c.paired ? `Kopplad sedan ${new Date(c.paired_at).toLocaleString("sv-SE")}.` : "Ingen dator är kopplad.";
       $("cam2revoke").hidden = !c.paired;
     } catch (e) { /* nästa gång */ }

@@ -147,7 +147,7 @@ stats = ViewerStats(DATA_DIR)
 hls = HlsRelay()
 sightings = SightingStore()
 clipdetect = ClipDetector(DATA_DIR, clips.path)
-cam2 = Cam2(DATA_DIR, clips)
+cam2 = Cam2(DATA_DIR, clips, get_detector=lambda: clipdetect._model("yolov8n-oiv7"))
 cam2.configure(settings.values)
 events = EventStore(DATA_DIR)
 _today_cache: dict = {"at": 0.0, "data": None}
