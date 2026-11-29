@@ -88,10 +88,21 @@
       mode = null;
     }
     function showMsg(title, text) {
-      stopMedia(); msg.hidden = false; $("osdrec").hidden = true;
-      $("livemsgtitle").textContent = title; $("livemsgtext").textContent = text || "";
+      stopMedia(); msg.hidden = false; $("osdrec").hidden = true; msg.classList.remove("pause"); monitor.classList.remove("paused");
+      $("livemsgtitle").textContent = title; $("livemsgtext").textContent = text || ""; $("livemsgfoot").textContent = "";
     }
     function stopLive(title, text) { watching = false; showMsg(title, text); }
+    // Paus i sändningen: när kamerorna inte går att visa (stationen hörs inte av, livebilden är av eller
+    // bilden kan inte visas). Lugnt och vänligt, inget som ser ut som ett fel. Bakom texten syns den
+    // senaste bilden från loggen, svagt, eller huset i 3D om loggen är tom.
+    function showPause() {
+      showMsg(L.pause_title, L.pause_text);
+      $("livemsgfoot").textContent = L.pause_foot;
+      const last = typeof today !== "undefined" && today && today.last && today.last.img;
+      $("pausebg").style.backgroundImage = `url("${last || "/static/model/house-poster.jpg"}")`;
+      msg.classList.add("pause"); monitor.classList.add("paused");
+    }
+    function stopPause() { watching = false; showPause(); }
     let hlsLoading = null;
     function loadHls() {
       if (window.Hls) return Promise.resolve();
@@ -103,7 +114,7 @@
     function startMjpeg() {
       mode = "mjpeg";
       img.onload = () => { img.hidden = false; playing(); };
-      img.onerror = () => { if (watching) stopLive(L.nosignal, L.error); };
+      img.onerror = () => { if (watching) stopPause(); };
       img.src = `/live.mjpg?s=${sid}&t=${Date.now()}`;
     }
     function fallback() {
@@ -299,15 +310,15 @@
       try {
         const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
         live = info; liveAt = Date.now(); stationOnline = st.online;
-        if (watching && !live.enabled) stopLive(L.nosignal, L.off);
-        else if (watching && !stationOnline) stopLive(L.nosignal, L.offline);
+        if (watching && !live.enabled) stopPause();
+        else if (watching && !stationOnline) stopPause();
         else if (watching && mode === "mjpeg" && live.hls && live.hls.available && !hlsBroken) { watching = false; stopMedia(); startLive(); }
         else if (watching && mode === "hls" && live.hls && !live.hls.available && !(oneVideo && swapped)) { watching = false; stopMedia(); startLive(); }
         else if (watching && mode === "mjpeg" && Date.now() - startedAt > 30000 && live.last_frame_age_s != null
                  && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { watching = false; stopMedia(); startLive(); }
         if (!watching && !document.hidden) {
-          if (!live.enabled) showMsg(L.nosignal, L.off);
-          else if (!stationOnline) showMsg(L.nosignal, L.offline);
+          if (!live.enabled) showPause();
+          else if (!stationOnline) showPause();
           else startLive();
         }
         note(); showStats(); pipUpdate();

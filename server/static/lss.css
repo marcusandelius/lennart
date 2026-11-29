@@ -434,3 +434,17 @@ a.trailer:hover { border-color:var(--green); }
 .dossier .duo > .trailer, .dossier .duo > .house3d, .dossier .duo > .trailer-video { margin-top:auto; }
 @media (min-width:900px) { .dossier .duo .house3d { aspect-ratio:16 / 9; } }
 .trailer-video { width:100%; aspect-ratio:16 / 9; border-radius:8px; border:1px solid var(--line-2); background:#020604; }
+
+/* Paus i sändningen (lss.js, showPause): lugnt läge när kamerorna inte går att visa. */
+.monitor .msg .pausebg { display:none; position:absolute; inset:0; z-index:-1; background:#020604 center / cover no-repeat;
+  opacity:.3; filter:grayscale(.25) blur(1.5px); }
+.monitor .msg .breath, .monitor .msg small { display:none; }
+.monitor .msg.pause .pausebg { display:block; }
+.monitor .msg.pause .breath { display:block; width:12px; height:12px; border-radius:50%; background:var(--green); margin-bottom:.4rem;
+  box-shadow:0 0 0 0 rgba(92,255,143,.35); animation:andas 3.6s ease-in-out infinite; }
+.monitor .msg.pause b { font-size:clamp(1.05rem, 3.6vw, 1.5rem); letter-spacing:.12em; }
+.monitor .msg.pause span { color:var(--text); font-family:var(--sans); font-size:clamp(.9rem, 2.6vw, 1.05rem); max-width:30rem; }
+.monitor .msg.pause small { display:block; margin-top:.5rem; font-size:.72rem; letter-spacing:.06em; color:var(--dim); }
+@keyframes andas { 0%, 100% { opacity:.45; box-shadow:0 0 0 0 rgba(92,255,143,.3); } 50% { opacity:1; box-shadow:0 0 0 9px rgba(92,255,143,0); } }
+@media (prefers-reduced-motion: reduce) { .monitor .msg.pause .breath { animation:none; opacity:.8; } }
+.monitor.paused .monbtns { display:none; }   /* AI-rutor och helskärm behövs inte utan bild */
