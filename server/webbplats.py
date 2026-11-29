@@ -50,7 +50,6 @@ STRINGS = {
         "lang_label": "In English", "lang_short": "EN",
         "live_badge": "LIVE",
         "footer_contest": "Bidrag till SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.”",
-        "footer_source": "Källkoden på GitHub",
         "footer_server": "Version på servern",
         # Live
         "live_title": "Lennart.cam – live från matstationen",
@@ -133,18 +132,17 @@ STRINGS = {
         "d_hw": "Hårdvara",
         "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ skärm (ST7789, 320 × 240)|PCA9685 servokort|MG90S-servo för luckan|360°-servo för plockskivan|3D-utskrivet falurött hus",
         "d_sw": "Programvara",
-        "d_sw_text": "Python på både stationen och servern. Igenkänningen är YOLOv8n tränad på Open Images V7 (Ultralytics, AGPL-3.0), körd med ONNX Runtime. Videon strömmas som HLS. Alla bibliotek, modeller och licenser finns i KALLOR.md.",
+        "d_sw_text": "Python på både stationen och servern. Igenkänningen är YOLOv8n tränad på Open Images V7 (Ultralytics, AGPL-3.0), körd med ONNX Runtime. Videon strömmas som HLS. Alla bibliotek, modeller och licenser finns förtecknade i projektet.",
         "d_ai": "Byggt med AI",
-        "d_ai_text": "Stationen och webbplatsen har byggts tillsammans med AI (Claude från Anthropic) sedan 16 oktober 2026, för SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.” Hela historiken finns i repot: varje commit, varje beslut och tokenförbrukningen.",
-        "d_repo": "Repot", "d_tokens": "Tokenlogg", "d_sources": "Källor och licenser",
-        "d_trailer": "Trailern", "d_trailer_text": "Se filmen där allt började.", "d_trailer_link": "Se trailern",
-        "d_trailer_soon": "KOMMER SNART", "d_trailer_soon_text": "Filmen om Lennart och hans matstation är inte riktigt klar än.",
+        "d_ai_text": "Stationen och webbplatsen har byggts tillsammans med AI (Claude från Anthropic) sedan 16 oktober 2026, för SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.” Hela historiken är sparad: varje ändring, varje beslut och tokenförbrukningen.",
+        "d_trailer": "Trailern", "d_trailer_lead": "Filmen om Lennart och hans matstation.", "d_trailer_text": "Se filmen där allt började.", "d_trailer_link": "Se trailern",
+        "d_trailer_soon": "KOMMER SNART", "d_trailer_soon_text": "Den är inte riktigt klar än.",
         "d_status_h": "Teknisk status",
         "s_seen": "Senast hörd av", "s_camera": "Kamera", "s_display": "Skärm", "s_fps": "Bilder per sekund",
         "s_temp": "Temperatur", "s_net": "Uppkoppling", "s_uptime": "Igång sedan", "s_throttle": "Strypning",
         "s_version": "Version på stationen", "s_message": "Meddelande",
         "d_privacy": "Integritet",
-        "d_privacy_text": "Människor suddas ut i livevideon. En bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Tittarsiffrorna använder ingen cookie och sparar ingen IP-adress. Vill du att en bild tas bort? Skapa ett ärende på GitHub.",
+        "d_privacy_text": "Människor suddas ut i livevideon. En bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Tittarsiffrorna använder ingen cookie och sparar ingen IP-adress. Bilder tas bort på begäran.",
         # Skripten
         "js_waking": "VÄCKER KAMERAN …",
         "js_ai_none": "AI · INGET I BILD", "js_ai_one": "AI · 1 DJUR", "js_ai_many": "AI · {n} DJUR",
@@ -190,7 +188,6 @@ STRINGS = {
         "lang_label": "På svenska", "lang_short": "SV",
         "live_badge": "LIVE",
         "footer_contest": "Entry in the SweClockers/ASUS contest “Gick inte. Nu går det.” (It didn't work. Now it does.)",
-        "footer_source": "Source code on GitHub",
         "footer_server": "Server version",
         "live_title": "Lennart.cam – live from the feeding station",
         "og_alt": "Lennart.cam: Lennart's Falu-red feeding station in 3D and a screen showing ACCESS GRANTED",
@@ -268,18 +265,17 @@ STRINGS = {
         "d_hw": "Hardware",
         "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ screen (ST7789, 320 × 240)|PCA9685 servo board|MG90S servo for the hatch|360° servo for the pick disc|3D-printed house in Falu red",
         "d_sw": "Software",
-        "d_sw_text": "Python on both the station and the server. Recognition uses YOLOv8n trained on Open Images V7 (Ultralytics, AGPL-3.0), run with ONNX Runtime. The video is streamed as HLS. Every library, model and licence is listed in KALLOR.md.",
+        "d_sw_text": "Python on both the station and the server. Recognition uses YOLOv8n trained on Open Images V7 (Ultralytics, AGPL-3.0), run with ONNX Runtime. The video is streamed as HLS. Every library, model and licence is listed in the project.",
         "d_ai": "Built with AI",
-        "d_ai_text": "The station and this website have been built together with AI (Claude by Anthropic) since 16 October 2026, for the SweClockers/ASUS contest “Gick inte. Nu går det.” The full history is in the repository: every commit, every decision and the token usage.",
-        "d_repo": "Repository", "d_tokens": "Token log", "d_sources": "Sources and licences",
-        "d_trailer": "The trailer", "d_trailer_text": "Watch the film where it all started.", "d_trailer_link": "Watch the trailer",
-        "d_trailer_soon": "COMING SOON", "d_trailer_soon_text": "The film about Lennart and his feeding station isn't quite finished yet.",
+        "d_ai_text": "The station and this website have been built together with AI (Claude by Anthropic) since 16 October 2026, for the SweClockers/ASUS contest “Gick inte. Nu går det.” The full history is kept: every change, every decision and the token usage.",
+        "d_trailer": "The trailer", "d_trailer_lead": "The film about Lennart and his feeding station.", "d_trailer_text": "Watch the film where it all started.", "d_trailer_link": "Watch the trailer",
+        "d_trailer_soon": "COMING SOON", "d_trailer_soon_text": "It isn't quite finished yet.",
         "d_status_h": "Technical status",
         "s_seen": "Last heard from", "s_camera": "Camera", "s_display": "Screen", "s_fps": "Frames per second",
         "s_temp": "Temperature", "s_net": "Connection", "s_uptime": "Running for", "s_throttle": "Throttling",
         "s_version": "Station version", "s_message": "Message",
         "d_privacy": "Privacy",
-        "d_privacy_text": "People are blurred in the live video. A picture showing a person is never published in the log: the event is kept, but the picture is withheld. The viewer counts use no cookie and store no IP address. Want a picture removed? Open an issue on GitHub.",
+        "d_privacy_text": "People are blurred in the live video. A picture showing a person is never published in the log: the event is kept, but the picture is withheld. The viewer counts use no cookie and store no IP address. Pictures are removed on request.",
         "js_waking": "WAKING THE CAMERA …",
         "js_ai_none": "AI · NOTHING IN VIEW", "js_ai_one": "AI · 1 ANIMAL", "js_ai_many": "AI · {n} ANIMALS",
         "js_nosignal": "NO SIGNAL",
@@ -394,14 +390,25 @@ PLAY_ICON = ('<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke
              'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M10 8.2v7.6l6-3.8z"/></svg>')
 
 
+VIDEO_FILE = re.compile(r"\.(mp4|webm|m4v|mov)(\?.*)?$", re.I)
+
+
 def trailer_section(lang: str) -> str:
-    """Trailern på Om Lennart. Utan länk (TRAILER_URL) visas en platshållare: KOMMER SNART."""
+    """Trailern på Om Lennart, bredvid huset i 3D.
+
+    Utan länk (TRAILER_URL) visas en platshållare: KOMMER SNART. Är länken en videofil (.mp4, .webm)
+    visas den i en videospelare med fullskärmsknapp. Annars blir rutan en länk till filmen.
+    """
     s = STRINGS[lang]
-    head = (f'<section class="panel wide" id="trailer" aria-labelledby="dTrailer"><h2 id="dTrailer">{html.escape(s["d_trailer"])}</h2>')
+    head = (f'<section class="panel duo" id="trailer" aria-labelledby="dTrailer"><h2 id="dTrailer">{html.escape(s["d_trailer"])}</h2>'
+            f'<p>{html.escape(s["d_trailer_lead"])}</p>')
     if not TRAILER_URL:
         return (head + f'<div class="trailer soon"><div class="scan" aria-hidden="true"></div>{PLAY_ICON}'
                 f'<b>TRAILER</b><span class="soon-tag">{html.escape(s["d_trailer_soon"])}</span>'
                 f'<p>{html.escape(s["d_trailer_soon_text"])}</p></div></section>')
+    if VIDEO_FILE.search(TRAILER_URL):
+        return (head + f'<video class="trailer-video" src="{html.escape(TRAILER_URL)}" controls playsinline preload="metadata" '
+                f'aria-label="{html.escape(s["d_trailer"])}"></video></section>')
     return (head + f'<a class="trailer" href="{html.escape(TRAILER_URL)}"><div class="scan" aria-hidden="true"></div>{PLAY_ICON}'
             f'<b>TRAILER</b><span class="soon-tag">{html.escape(s["d_trailer_link"])}</span>'
             f'<p>{html.escape(s["d_trailer_text"])}</p></a></section>')
