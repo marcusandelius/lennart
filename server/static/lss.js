@@ -71,7 +71,11 @@
     return adminCheck ||= fetch("/api/admin/session", { cache: "no-store" }).then(r => r.json()).then(s => !!s.admin).catch(() => false);
   }
   // Inloggad admin får en tydlig väg tillbaka till kontrollrummet. Andra ser bara låset i sidfoten.
-  isAdmin().then(admin => { const chip = document.getElementById("adminchip"); if (chip && admin) chip.hidden = false; });
+  isAdmin().then(admin => {
+    if (!admin) return;
+    const chip = document.getElementById("adminchip"); if (chip) chip.hidden = false;
+    const ver = document.getElementById("srvver"); if (ver) ver.hidden = false;   // versionen säger bara admin något
+  });
 
   // =====================================================================
   // Live
@@ -305,6 +309,7 @@
       $("st-total").textContent = num(st.sessions);
       $("st-peak").textContent = num(st.peak);
       $("st-note").textContent = st.since ? fmt(L.st_note, { since: fDateY.format(new Date(st.since)) }) : "";
+      $("viewerspanel").hidden = !(st.sessions > 0);   // nollor överallt ser tomt ut
       header(live, stationOnline);
     }
     async function refreshLive() {
@@ -413,7 +418,7 @@
       } else {
         key = "waiting"; cls = "waiting";
         big = `<span>${esc(L.waiting1)}</span><span>${esc(L.waiting2)}</span>`;
-        sub = e ? `${L.latest} ${clock(e.t)} · ${eventText(e)}` : L.none_yet;
+        sub = e ? `${L.latest} ${ago(now - e.t, e.t)} · ${eventText(e)}` : L.none_yet;
       }
       const stamp = $("stamp");
       if (key !== stampKey) {
@@ -426,6 +431,37 @@
       if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;
     }
     setInterval(tick, 500);
+    // "för 12 min sedan" den första timmen, sedan klockslaget.
+    function ago(s, t) {
+      if (s < 60) return L.rel_now;
+      if (s < 3600) return fmt(L.rel_min, { n: Math.floor(s / 60) });
+      return fmt(L.rel_clock, { t: clock(t) });
+    }
+
+    // ---------- Lennart är här! ----------
+    // När Lennart blir insläppt medan sidan är öppen: en rad överst och en prick i flikens titel.
+    const baseTitle = document.title;
+    let knownLast = undefined, arrivalTimer = 0;
+    function arrival(e) {
+      const bar = $("arrival");
+      $("arrivallink").href = caseUrl(e.id);
+      bar.hidden = false;
+      document.title = `${L.arrival_title} · ${baseTitle}`;
+      clearTimeout(arrivalTimer);
+      if (!document.hidden) arrivalTimer = setTimeout(endArrival, 30000);
+    }
+    function endArrival() { $("arrival").hidden = true; document.title = baseTitle; }
+    $("arrivalclose").addEventListener("click", endArrival);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !$("arrival").hidden) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(endArrival, 30000); }
+    });
+    function checkArrival() {
+      const e = today.last;
+      const id = e ? e.id : null;
+      if (knownLast !== undefined && id && id !== knownLast && e.kind === "granted"
+          && Date.now() / 1000 + clockOffset - e.t < 120) arrival(e);
+      knownLast = id;
+    }
     // Ibland glitchar skärmen av sig själv medan den väntar på besökare, som en äldre skärm ute i kylan.
     const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     function idleGlitch() {
@@ -447,11 +483,14 @@
         const list = $("todaylog");
         list.innerHTML = today.recent.length ? today.recent.map(e => rowHtml(e, true)).join("")
           : `<li><p class="empty">${esc(L.empty_today)}</p></li>`;
+        checkArrival();
         tick();
       } catch (e) { /* nästa gång */ }
     }
     refreshToday();
-    setInterval(() => { if (!document.hidden) refreshToday(); }, 5000);
+    // Var 5:e sekund när fliken syns, var 30:e annars, så att titeln hinner säga till om Lennart.
+    let hiddenPolls = 0;
+    setInterval(() => { if (!document.hidden || ++hiddenPolls % 6 === 0) refreshToday(); }, 5000);
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && watching) { stopLive(L.nosignal, L.paused); pipUpdate(); }
@@ -499,9 +538,10 @@
       loading = true;
       if (reset) { list.innerHTML = `<p class="empty">${esc(L.loading)}</p>`; groups.clear(); oldest = null; }
       try {
-        const r = await getJSON(`/api/events?limit=40${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
+        const r = kind === "wrong" ? { ...(await getJSON("/api/admin/wrong")), more: false }
+          : await getJSON(`/api/events?limit=40${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
         if (reset) list.innerHTML = "";
-        if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(L.empty)}</p>`;
+        if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : L.empty)}</p>`;
         for (const e of r.events) {
           const k = dayKey(e.t);
           let ul = groups.get(k);
@@ -526,6 +566,7 @@
       kind = b.dataset.kind; load(true);
     }));
     more.addEventListener("click", () => load(false));
+    isAdmin().then(ok => { if (ok) $("filterwrong").hidden = false; });
     load(true);
     headerOnly();
   }
@@ -547,6 +588,7 @@
     eventVideo(box.dataset.id);
     isAdmin().then(ok => {
       if (!ok || !box.dataset.id) return;
+      wrongMark(box.dataset.id);
       const del = $("delete");
       del.hidden = false;
       del.addEventListener("click", async () => {
@@ -556,6 +598,29 @@
       });
     });
     headerOnly();
+  }
+
+  // ---------- admin: markera fel beslut (testmaterial för igenkänningen) ----------
+  async function wrongMark(id) {
+    $("adminbox").hidden = false;
+    const btn = $("wrongbtn"), state = $("wrongstate"), note = $("wrongnote");
+    let wrong = null;
+    try { wrong = ((await getJSON("/api/admin/wrong")).events.find(e => e.id === id) || {}).wrong || null; } catch (e) {}
+    function show() {
+      btn.textContent = wrong ? L.admin_wrong_undo : L.admin_wrong;
+      state.textContent = wrong ? fmt(L.admin_wrong_marked, { date: `${fDateY.format(new Date(wrong.t * 1000))}, ${clock(wrong.t)}` })
+        + (wrong.note ? ` ”${wrong.note}”` : "") : "";
+      note.hidden = !!wrong;
+    }
+    btn.addEventListener("click", async () => {
+      const want = !wrong;
+      const r = await fetch(`/api/admin/events/${id}/wrong`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wrong: want, note: note.value.trim() }) });
+      if (!r.ok) return;
+      wrong = want ? { t: Date.now() / 1000, note: note.value.trim() } : null;
+      show();
+    });
+    show();
   }
 
   // ---------- videoklippen till händelsen (server/eventvideo.py) ----------
@@ -579,6 +644,14 @@
       return;
     }
     if (note) note.remove();
+    isAdmin().then(ok => {
+      if (!ok) return;
+      $("cliplinks").innerHTML = cams.map(c => `<a class="btn" href="${esc(v[c].url)}" download="lennart-${esc(id)}-${c}.mp4">`
+        + `${esc(fmt(L.admin_download, { cam: (L[c] || c).split(" · ")[0] }))}</a>`).join("");
+    });
+    const still = (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
+      || (navigator.connection && navigator.connection.saveData);
+    if (!still) { startPlayer(photo, v, cams); return; }
     const btn = document.createElement("button");
     btn.type = "button"; btn.className = "playclip";
     btn.innerHTML = `${PLAY_SVG}<span>${esc(L.play_clip)}</span>`;
@@ -705,7 +778,24 @@
       $("d-visits").textContent = num(today.totals.visits);
       $("d-nuts").textContent = num(today.totals.nuts);
       $("d-since").textContent = today.totals.since ? fDateY.format(new Date(today.totals.since * 1000)) : "–";
+      habits(today.habits);
     } catch (e) { /* lämna strecken */ }
+  }
+
+  // Lennarts vanor: dagar i rad, vanligaste timmen och ett stapeldiagram per timme (events.habits).
+  function habits(h) {
+    if (!h || !h.days) return;
+    const hh = n => String(n).padStart(2, "0");
+    $("d-streak").textContent = h.streak === 1 ? L.days_one : fmt(L.days, { n: num(h.streak) });
+    $("d-usual").textContent = h.best_hour != null ? fmt(L.usual, { h: hh(h.best_hour) }) : "–";
+    const max = Math.max(...h.hours);
+    const bars = $("hourbars");
+    bars.setAttribute("aria-label", fmt(L.hours_aria, { h: hh(h.best_hour) }));
+    bars.innerHTML = h.hours.map((n, i) => {
+      const tip = esc(fmt(L.hour_tip, { h: hh(i), n: num(n) }));
+      return `<span class="hb" title="${tip}" data-tip="${tip}"><i style="height:${n ? Math.max(4, Math.round(n / max * 100)) : 0}%"></i></span>`;
+    }).join("");
+    $("d-hours").hidden = false;
   }
 
   ({ live: livePage, log: logPage, case: casePage, wanted: wantedPage, about: aboutPage, missing: headerOnly }[page] || headerOnly)();

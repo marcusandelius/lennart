@@ -1,3 +1,4 @@
+<div class="arrival" id="arrival" role="status" hidden><b>{{t:js_arrival}}</b> <span>{{t:js_arrival_text}}</span> <a id="arrivallink" href="#">{{t:js_arrival_report}}</a><button type="button" id="arrivalclose" aria-label="×">×</button></div>
 <div class="wrap live-grid">
   <section class="mainc" aria-label="{{t:monitor_label}}">
     <div class="monitor" id="monitor">
@@ -65,7 +66,7 @@
   </div>
 
   <div class="extra">
-    <section class="panel" aria-labelledby="tittRubrik">
+    <section class="panel" id="viewerspanel" aria-labelledby="tittRubrik" hidden>
       <h2 class="label" id="tittRubrik">{{t:viewers_title}}</h2>
       <div class="stats3" style="margin-top:.5rem">
         <div class="stat"><span class="label">{{t:st_now}}</span><b id="st-now">–</b></div>

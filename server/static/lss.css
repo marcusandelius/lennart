@@ -474,3 +474,39 @@ a.trailer:hover { border-color:var(--green); }
 .thumbplay { position:absolute; right:3px; bottom:3px; width:18px; height:18px; border-radius:50%; display:grid; place-items:center;
   background:rgba(6,18,11,.8); color:var(--green); }
 .thumbplay svg { width:9px; height:9px; margin-left:1px; }
+
+/* Lennart är här! (startsidan, när han blir insläppt medan sidan är öppen) */
+.arrival { position:sticky; top:0; z-index:30; display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .7rem;
+  margin:0 auto; padding:.7rem 2.6rem .7rem 1rem; background:var(--green-bg); border-bottom:2px solid var(--green);
+  color:var(--text, #DFF5E6); font-size:.95rem; }
+.arrival[hidden] { display:none; }
+.arrival b { color:var(--green); font-family:var(--mono); letter-spacing:.08em; animation:arrivalblink 1s steps(2) 6; }
+.arrival a { font-family:var(--mono); }
+.arrival button { position:absolute; right:.5rem; top:50%; transform:translateY(-50%); background:none; border:0;
+  color:var(--green); font-size:1.4rem; line-height:1; padding:.3rem .5rem; cursor:pointer; }
+@keyframes arrivalblink { 50% { opacity:.35; } }
+@media (prefers-reduced-motion: reduce) { .arrival b { animation:none; } }
+
+/* Lennarts vanor på Om Lennart: besök per timme */
+.hours { margin:1rem 0 0; }
+.hours figcaption { margin-bottom:.5rem; }
+.hourbars { display:grid; grid-template-columns:repeat(24, 1fr); gap:2px; height:88px; align-items:end;
+  border-bottom:1px solid var(--line-2); }
+.hb { position:relative; height:100%; display:flex; align-items:flex-end; cursor:default; }
+.hb i { display:block; width:100%; background:var(--green); border-radius:4px 4px 0 0; }
+.hb:hover i { background:var(--bright); }
+.hb:hover::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 4px); left:50%; transform:translateX(-50%);
+  white-space:nowrap; background:var(--deep); border:1px solid var(--line-2); color:var(--text); padding:.2rem .45rem;
+  font:700 .72rem var(--mono); z-index:2; pointer-events:none; }
+.hb:first-child:hover::after { left:0; transform:none; }
+.hb:last-child:hover::after { left:auto; right:0; transform:none; }
+.houraxis { display:flex; justify-content:space-between; color:var(--dim); font:.72rem var(--mono); margin-top:.25rem; }
+
+/* Rapporten: adminrutan */
+.adminbox { margin-top:1rem; display:grid; gap:.6rem; }
+.adminbox .cliplinks { display:flex; flex-wrap:wrap; gap:.5rem; }
+.adminbox .cliplinks:empty, .adminbox .wrongstate:empty { display:none; }
+.adminbox .wrongstate { margin:0; color:var(--red-text); font-family:var(--mono); font-size:.85rem; }
+.wrongform { display:flex; flex-wrap:wrap; gap:.5rem; }
+.wrongform input { flex:1 1 14rem; min-width:0; padding:.6rem .7rem; background:var(--deep); color:var(--text);
+  border:1px solid var(--line-2); border-radius:6px; font:inherit; }

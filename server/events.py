@@ -273,6 +273,25 @@ class EventStore:
             if old:
                 self._save()
 
+    def set_wrong(self, eid: str, wrong: bool, note: str = "") -> bool:
+        """Admin markerar att stationen beslutade fel (falsk ekorre, missad Lennart med mera).
+        Markeringen syns bara för admin och används som testmaterial för igenkänningen."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return False
+            if wrong:
+                e["wrong"] = {"t": round(time.time(), 3), "note": note[:200]}
+            else:
+                e.pop("wrong", None)
+            self._save()
+            return True
+
+    def wrong_list(self) -> list[dict]:
+        """Händelser som admin har markerat som fel beslut, nyast först."""
+        with self.lock:
+            return [{**self.public(e), "wrong": e["wrong"]} for e in reversed(self.events) if e.get("wrong")]
+
     def video_path(self, eid: str, cam: str) -> Path | None:
         e = self.by_id.get(eid) if ID.match(eid) else None
         if e is None or cam not in (e.get("videos") or {}):
@@ -348,7 +367,28 @@ class EventStore:
                 "last": last, "recent": recent, "first_lennart": granted[0]["t"] if granted else None,
                 "briefing": {lang: briefing(night, granted, now, lang) for lang in ("sv", "en")},
                 "sun": sun_info(now),
-                "totals": totals}
+                "totals": totals, "habits": self.habits(now)}
+
+    def habits(self, now: float) -> dict:
+        """Lennarts vanor ur loggen: besök per timme (svensk tid) och hur många dagar i rad han kommit."""
+        hours = [0] * 24
+        days: set = set()
+        with self.lock:
+            for e in self.events:
+                if e["kind"] != "granted":
+                    continue
+                lt = local(e["t"])
+                hours[lt.hour] += 1
+                days.add(lt.date())
+        streak = 0
+        day = local(now).date()
+        if day not in days:                 # i dag räknas inte bort förrän dagen är slut
+            day -= timedelta(days=1)
+        while day in days:
+            streak += 1
+            day -= timedelta(days=1)
+        return {"hours": hours, "days": len(days), "streak": streak,
+                "best_hour": hours.index(max(hours)) if any(hours) else None}
 
     def wanted(self) -> list[dict]:
         by_class: dict[str, dict] = {}

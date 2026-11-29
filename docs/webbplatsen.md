@@ -116,3 +116,17 @@ Sedan 2026-11-29 (Marcus önskemål) har varje händelse i loggen ett **klipp** 
 - Klippen sparas för de **150 senaste händelserna**, ungefär 5–10 MB per kamera och händelse [uppskattat utifrån testklipp i 720p]. Äldre händelser behåller bilden. Klippen försvinner när händelsen tas bort.
 - Människor är suddade i klippen på samma sätt som i livebilden. Om igenkänningen missar en människa kan admin ta bort händelsen och dess klipp. **[Juridik/GDPR: behöver granskas av Marcus]**
 - Bara händelser som kommer in efter driftsättningen får klipp.
+
+## Förbättringar 2026-11-29
+
+Marcus valde förslag 1–4 och 6–10 (inte 5, att visa Lennarts senaste klipp vid paus).
+
+- **Beslutet på Om Lennart** beskriver regeln som stationen faktiskt kör. Står igenkänningen på Ekorrkoll i adminvyn nämns dubbelkollen med MobileNetV2 och att katter och hundar räknas som Lennart. Programvaran nämner båda modellerna.
+- **Serverversionen** i sidfoten visas bara för inloggad admin.
+- **Tittarrutan** döljs tills någon har startat livebilden (alla siffror noll ser tomt ut).
+- **"Senast för 12 min sedan"** under skärmen den första timmen efter ett besök, sedan klockslaget.
+- **Klippet startar direkt** på rapportsidan, utan ljud. Har besökaren valt minskad rörelse eller datasparläge visas knappen SPELA KLIPPET i stället.
+- **"Lennart är här!"** När Lennart blir insläppt medan startsidan är öppen visas en rad överst med länk till rapporten, och fliken får titeln "● Lennart är här!". Raden försvinner efter 30 sekunder eller med ×. När fliken är dold frågar sidan efter nya besök var 30:e sekund i stället för var 5:e, så att titeln hinner säga till.
+- **Fel beslut** (admin). På rapportsidan kan admin markera en händelse som fel beslut, med en kort notering. Markeringen syns bara för admin. Loggen får då filtret **Fel beslut**, så att bilderna och klippen går att samla som testmaterial för igenkänningen (`POST /api/admin/events/<id>/wrong`, `GET /api/admin/wrong`).
+- **Ladda ner klippet** (admin). Rapportsidan har en nedladdningsknapp per kamera.
+- **Lennarts vanor** på Om Lennart: dagar i rad med minst ett besök, timmen han oftast kommer och ett stapeldiagram över besök per timme i svensk tid. Allt räknas ur loggen (`habits` i `/api/today`).

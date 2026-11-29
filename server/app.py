@@ -11,6 +11,8 @@ Adresser:
   GET  /media/e/<id>.jpg Bilden till en händelse (och -card.jpg, delningskortet).
   POST /api/device/event Stationen skickar en händelse med bild (kräver enhetsnyckel).
   POST /api/admin/events/<id>/delete  Ta bort en händelse och dess bilder (kräver inloggning).
+  POST /api/admin/events/<id>/wrong   Markera eller avmarkera fel beslut ({"wrong": bool, "note": text}).
+  GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
   GET  /api/live/info    Om livebilden är på, antal tittare med mera.
@@ -160,6 +162,7 @@ MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card)?\.jpg$")
 MEDIA_VIDEO = re.compile(r"^/media/e/([0-9a-f]{8,32})-(cam1|cam2)\.mp4$")
 EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
+EVENT_WRONG = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/wrong$")
 HOST_OK = re.compile(r"^[a-z0-9.-]+(:[0-9]+)?$")
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
@@ -269,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
         if page == "about":
             values["hw"] = webbplats.hw_list(lang)
             values["trailer"] = webbplats.trailer_section(lang)
+            # Beskriv regeln som faktiskt används: med Ekorrkoll nämns dubbelkollen (detect.judge).
+            values["how3"] = S["d_how3_check"] if settings.values.get("recog_method") == "ekorrkoll" else S["d_how3"]
         self._page(page, lang, title=title, description=desc, alt_path=alt, canonical=routes[page], body_values=values)
 
     def _case(self, eid: str, lang: str) -> None:
@@ -367,6 +372,11 @@ class Handler(BaseHTTPRequestHandler):
             found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None)
             self._send(200, json.dumps({"events": found[:limit], "more": len(found) > limit}, ensure_ascii=False).encode(),
                        "application/json; charset=utf-8", "public, max-age=10")
+        elif path == "/api/admin/wrong":
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            self._json(200, {"events": events.wrong_list()})
         elif path == "/api/today":
             now = time.time()
             if _today_cache["data"] is None or now - _today_cache["at"] > 2:
@@ -742,6 +752,21 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(404, {"fel": "Händelsen finns inte"})
                 return
             _today_cache["data"] = None
+            self._json(200, {"ok": True})
+        elif EVENT_WRONG.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(4096)
+            if data is None:
+                return
+            note = data.get("note", "")
+            if not events.set_wrong(EVENT_WRONG.match(path).group(1), bool(data.get("wrong")), note if isinstance(note, str) else ""):
+                self._json(404, {"fel": "Händelsen finns inte"})
+                return
             self._json(200, {"ok": True})
         elif path == "/api/cam2/chunk":
             if not cam2.check(self.headers.get("Authorization", "")):
