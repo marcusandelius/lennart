@@ -17,7 +17,7 @@ from collections import deque
 import species
 
 KEEP_S = 30
-PUBLIC_MIN = 0.40         # så säker måste modellen vara för att en ruta ska synas för besökarna
+PUBLIC_MIN = 0.25         # alla djur som modellen hittar (Marcus 2026-11-29). Under 50 % ritas rutan streckad.
 PUBLIC_GROUPS = ("ekorre", "fågel", "annat djur")
 
 # Svenska namn för klasser som är troliga vid matstationen. Andra får gruppens namn.

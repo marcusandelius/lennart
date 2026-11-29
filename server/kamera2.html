@@ -201,8 +201,7 @@
     for (let i = 0; i < gray.length; i++) { if (Math.abs(gray[i] - background[i]) > 25) changed++; background[i] += (gray[i] - background[i]) * 0.05; }
     const level = Math.round(changed / gray.length * 1000);
     $("s-meter").style.width = `${Math.min(100, level / 2)}%`;
-    $("s-motion").textContent = `${level} ‰ (gräns ${cfg.motion_sensitivity} ‰)${inMotion ? " · spelar in" : ""}`;
-    if (!cfg.motion) { if (inMotion) { inMotion = false; postMotion("end", level); } return; }
+    $("s-motion").textContent = `${level} ‰ (gräns ${cfg.motion_sensitivity} ‰)${inMotion ? (cfg.motion ? " · rörelse, spelar in" : " · rörelse") : ""}`;
     if (level >= cfg.motion_sensitivity) { moving++; still = 0; } else { still++; moving = 0; }
     if (!inMotion && moving >= 2) { inMotion = true; postMotion("start", level); }
     else if (inMotion && still >= 20) { inMotion = false; postMotion("end", level); }   // 5 s utan rörelse

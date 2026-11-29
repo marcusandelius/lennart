@@ -130,9 +130,10 @@
     // kamera 2 blir stor, och kamera 1 visas som en liten bild som ritas av från huvudbilden.
     const pip = $("pip"), pipVideo = $("pipvideo"), thumb = $("pipthumb");
     let pipPlayer = null, pipOn = false, swapped = false, pipClosed = false;
-    function setSwap(on) {
-      swapped = on; monitor.classList.toggle("swapped", on);
-      $("camlabel").textContent = on ? L.cam2 : L.cam1;
+    let autoSwapped = false, userChose = false, cam2Quiet = 0, cam2Motion = false;
+    function setSwap(on, auto = false) {
+      swapped = on; autoSwapped = on && auto; monitor.classList.toggle("swapped", on);
+      $("camlabel").textContent = on ? `${L.cam2}${auto ? ` · ${L.auto}` : ""}` : L.cam1;
     }
     function pipStop() {
       pipOn = false;
@@ -157,8 +158,24 @@
       const want = !!(live.cam2 && watching && !document.hidden && !pipClosed);
       if (want && !pipOn) pipStart(); else if (!want && pipOn) pipStop();
     }
-    pip.addEventListener("click", e => { if (!e.target.closest("#pipclose, #pipthumb") && !swapped) setSwap(true); });
-    thumb.addEventListener("click", e => { e.stopPropagation(); setSwap(false); });
+    // Ett eget klick vinner: då byter sidan inte vinkel automatiskt längre för den här besökaren.
+    pip.addEventListener("click", e => { if (!e.target.closest("#pipclose, #pipthumb") && !swapped) { userChose = true; setSwap(true); } });
+    thumb.addEventListener("click", e => { e.stopPropagation(); userChose = true; setSwap(false); });
+    // Rörelse på kamera 2: hämtas ofta medan den lilla bilden syns.
+    setInterval(async () => {
+      if (!pipOn || document.hidden) return;
+      try {
+        const info = await getJSON("/api/live/info");
+        cam2Motion = !!info.cam2_motion; live.cam2 = info.cam2;
+        pip.classList.toggle("moving", cam2Motion);
+        if (!info.cam2) { pipUpdate(); return; }
+        // Byt till kamera 2 när den ser rörelse och kamera 1 inte ser något djur, och tillbaka när det lugnat sig.
+        const mainBusy = looks.some(lk => lk.items.length && lk.t > Date.now() / 1000 + clockOffset - 8);
+        cam2Quiet = cam2Motion ? 0 : cam2Quiet + 1;
+        if (!userChose && !swapped && cam2Motion && !mainBusy) setSwap(true, true);
+        else if (!userChose && autoSwapped && (cam2Quiet >= 3 || mainBusy)) setSwap(false);
+      } catch (e) { /* nästa gång */ }
+    }, 3000);
     $("pipclose").addEventListener("click", e => { e.stopPropagation(); pipClosed = true; pipStop(); });
     setInterval(() => {   // den lilla bilden av kamera 1 medan kamera 2 är stor
       if (!swapped) return;

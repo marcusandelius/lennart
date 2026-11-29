@@ -37,6 +37,7 @@ Rutorna har samma stil överallt: en tunn ram och en ifylld etikett i Liberation
 - Andra djur: röd, `OKÄND · SKATA 91 %`.
 - Människa: blå, `MÄNNISKA 88 %`. Syns bara i adminvyn, aldrig publikt.
 - Under 50 % är modellen osäker, och då är ramen streckad.
+- Startsidan visar alla djur som modellen är minst 25 % säker på (Marcus 2026-11-29), aldrig människor. Kontrollrummet visar allt.
 
 ## Loggen
 

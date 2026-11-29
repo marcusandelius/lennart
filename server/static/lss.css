@@ -403,3 +403,12 @@ a.trailer:hover { border-color:var(--green); }
 .monitor.swapped #boxes, .monitor.swapped #osdai { display:none; }
 .monitor .osd, .monitor .msg, .monbtns { z-index:5; }
 @media (max-width:600px) { .pip, .monitor.swapped #pipthumb { width:40%; } }
+
+/* Kamera 2 ser rörelse: grön kant och RÖRELSE på den lilla bilden */
+.pip .pipmotion { display:none; position:absolute; left:4px; bottom:4px; font-family:var(--mono); font-weight:700; font-size:.62rem;
+       letter-spacing:.08em; color:var(--bg); background:var(--green); padding:1px 5px; pointer-events:none; }
+.pip.moving { border-color:var(--green); box-shadow:0 0 0 2px var(--green), 0 4px 18px rgba(0,0,0,.55); }
+.pip.moving .pipmotion { display:block; animation:puls 1.2s ease-in-out infinite; }
+.monitor.swapped .pip.moving { box-shadow:none; }
+.monitor.swapped .pip .pipmotion { display:none; }
+@media (prefers-reduced-motion: reduce) { .pip.moving .pipmotion { animation:none; } }

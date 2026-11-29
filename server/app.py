@@ -197,7 +197,8 @@ def live_info() -> dict:
     # Tittar nu: de som ser HLS-strömmen plus de som ser reservbilden (MJPEG).
     return {**info, "viewers": info["viewers"] + hls.viewer_count(), "hls": hls.info(), "stats": stats.snapshot(),
             # Kamera 2 visas som bild i bilden på startsidan när den sänder och admin har slagit på det.
-            "cam2": bool(settings.values["cam2_public"] and cam2.connected())}
+            "cam2": bool(settings.values["cam2_public"] and cam2.connected()),
+            "cam2_motion": bool(settings.values["cam2_public"] and cam2.connected() and cam2.motion_since is not None)}
 
 
 def device_reply() -> dict:
