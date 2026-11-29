@@ -195,11 +195,12 @@ execFileSync(PYX, [join(HERE, 'effekter.py'), HAND, EFX, TOT.toFixed(2), FXD], {
 const rumRa = join(LJ, 'rumston_ra.wav');
 ff(['-f', 'lavfi', '-i', `anoisesrc=color=brown:amplitude=0.05:sample_rate=48000:seed=7:duration=${TOT.toFixed(3)}`, '-af', 'highpass=f=110,lowpass=f=2600', '-c:a', 'pcm_s24le', rumRa]);
 const RUMNIVA = +spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', rumRa, '-af', 'astats', '-f', 'null', '-'], { encoding: 'utf8' }).stderr.match(/RMS level dB: (-?[0-9.]+)/)[1];
-// 4. mixen: musiken ligger lagt och dackas ytterligare nar rosten talar, effekterna laggs ovanpa. Slutniva cirka -16 LUFS, toppar under -1,2 dB.
+// 4. mixen: musiken ligger lagt och dackas ytterligare nar rosten talar, effekterna laggs ovanpa. Slutniva cirka -14 LUFS (uppmatt -13,8 i filmen 29/11).
+//    Limitern tar -2 dB med fyrfaldig oversampling (192 kHz), sa att topparna ligger under -1 dB aven efter AAC-kodningen i filmen (forut -1,2 dB, som blev -0,5 dB efter kodningen).
 const MIX = join(LJ, 'mix.wav');
 ff(['-i', VO, '-i', MU, '-i', EFX, '-i', rumRa, '-filter_complex',
   // Rosten far en mycket svag, kort rumsklang (samma tre reflexer som effekterna, 23/41/67 ms). Musiken delas i tre band: mellanregistret (700-4500 Hz, dar rosten ligger) viker tydligt nar rosten talar, bas och diskant bara lite.
-  `[0:a]aecho=1:1:23|41|67:0.06|0.045|0.03,asplit=4[v][s1][s2][s3];[1:a]volume=-7dB,acrossover=split=700 4500:order=4th[ml][mm][mh];[mm][s1]sidechaincompress=threshold=0.012:ratio=5:attack=25:release=600:knee=4[mmd];[ml][s2]sidechaincompress=threshold=0.015:ratio=1.6:attack=40:release=800:knee=4[mld];[mh][s3]sidechaincompress=threshold=0.015:ratio=1.6:attack=40:release=800:knee=4[mhd];[mld][mmd][mhd]amix=inputs=3:normalize=0[md];[3:a]volume=${(-58 - RUMNIVA).toFixed(2)}dB,afade=t=in:d=1,afade=t=out:st=${(TOT - 2).toFixed(3)}:d=2,pan=stereo|c0=c0|c1=c0[rt];[v]pan=stereo|c0=c0|c1=c0[vs];[vs][md][2:a][rt]amix=inputs=4:normalize=0,volume=1.9dB,alimiter=limit=-1.2dB:attack=3:release=80:level=disabled[o]`,
+  `[0:a]aecho=1:1:23|41|67:0.06|0.045|0.03,asplit=4[v][s1][s2][s3];[1:a]volume=-7dB,acrossover=split=700 4500:order=4th[ml][mm][mh];[mm][s1]sidechaincompress=threshold=0.012:ratio=5:attack=25:release=600:knee=4[mmd];[ml][s2]sidechaincompress=threshold=0.015:ratio=1.6:attack=40:release=800:knee=4[mld];[mh][s3]sidechaincompress=threshold=0.015:ratio=1.6:attack=40:release=800:knee=4[mhd];[mld][mmd][mhd]amix=inputs=3:normalize=0[md];[3:a]volume=${(-58 - RUMNIVA).toFixed(2)}dB,afade=t=in:d=1,afade=t=out:st=${(TOT - 2).toFixed(3)}:d=2,pan=stereo|c0=c0|c1=c0[rt];[v]pan=stereo|c0=c0|c1=c0[vs];[vs][md][2:a][rt]amix=inputs=4:normalize=0,volume=1.9dB,aresample=192000,alimiter=limit=-2dB:attack=3:release=80:level=disabled,aresample=48000[o]`,
   '-map', '[o]', '-t', TOT.toFixed(3), '-c:a', 'pcm_s16le', MIX]);
 
 // 5. mixen laggs pa arbetskopian och pa varje klipp i storyboarden
