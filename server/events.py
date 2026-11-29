@@ -27,6 +27,9 @@ KINDS = ("granted", "denied")
 REASONS = ("", "cooldown", "daylimit", "no_dispense")
 GROUPS = ("ekorre", "fågel", "annat djur", "människa")
 ID = re.compile(r"^[0-9a-f]{8,32}$")
+# Händelser som tas bort när servern startar: Marcus tester med en ekorrbild i mobilen 2026-11-28
+# (modellen gissade katt). Bort med bilder, och räknarna räknas om, så att loggen börjar på nr 0001.
+REMOVED = {"e90ef91ed491a972", "b08554cd031b9fbc"}
 
 try:
     from zoneinfo import ZoneInfo
@@ -155,6 +158,16 @@ class EventStore:
         except (OSError, ValueError) as e:
             print(f"Loggen kunde inte läsas, börjar tom: {e}", flush=True)
         self.by_id = {e["id"]: e for e in self.events}
+        gone = [e["id"] for e in self.events if e["id"] in REMOVED]
+        if gone:
+            for eid in gone:
+                self._remove_files(eid)
+                del self.by_id[eid]
+            self.events = [e for e in self.events if e["id"] not in REMOVED]
+            for kind in KINDS:
+                self.counters[kind] = max((e["no"] for e in self.events if e["kind"] == kind), default=0)
+            self._save()
+            print(f"Loggen: tog bort testhändelserna {', '.join(gone)}", flush=True)
 
     def _save(self) -> None:
         self.dir.mkdir(parents=True, exist_ok=True)
