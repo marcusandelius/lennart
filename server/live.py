@@ -334,8 +334,8 @@ def validate_command(cmd: dict, values: dict) -> dict:
     if action == "record_test":
         # Testklipp från adminvyn: stationen och kamera 2 spelar in en bestämd tid, oavsett rörelse.
         seconds = cmd.get("seconds")
-        if isinstance(seconds, bool) or not isinstance(seconds, int) or not 10 <= seconds <= 300:
-            raise ValueError("Testklippet ska vara 10–300 sekunder")
+        if isinstance(seconds, bool) or not isinstance(seconds, int) or not (seconds == 0 or 10 <= seconds <= 3600):
+            raise ValueError("Testinspelningen ska vara 10 sekunder till 60 minuter (0 stoppar)")
         return {"action": "record_test", "seconds": seconds}
     if action == "clips_clear_queue":
         # Radera alla klipp: stationen raderar även klipp som väntar på att laddas upp.

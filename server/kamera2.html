@@ -205,7 +205,7 @@
     if (level >= cfg.motion_sensitivity) { moving++; still = 0; } else { still++; moving = 0; }
     if (!inMotion && moving >= 2) { inMotion = true; postMotion("start", level); }
     else if (inMotion && still >= 20) { inMotion = false; postMotion("end", level); }   // 5 s utan rörelse
-    if (Date.now() - lastLevelPost > 5000) { lastLevelPost = Date.now(); postMotion("level", level); }
+    if (Date.now() - lastLevelPost > 1000) { lastLevelPost = Date.now(); postMotion("level", level); }
   }, 250);
 
   $("startbtn").addEventListener("click", start);

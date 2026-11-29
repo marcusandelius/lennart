@@ -220,7 +220,7 @@ def main() -> int:
     # Vakten: igenkänningen i skärmläget "Igenkänning" (auto). Se guard.py.
     # Rutorna på lennart.cam och suddningen av människor bygger på vaktens tittar (sightings.py).
     # Modellen tittar även utan skärmläget Igenkänning, så länge videoströmmen eller livebilden går.
-    sightings = Sightings()
+    sightings = Sightings(get_motion=lambda: recorder.motion)
     # Varje ACCESS GRANTED och ACCESS DENIED går till loggen på lennart.cam, med bild (events.py).
     events = EventSender(extra_blur=lambda rgb: sightings.blur(rgb, force=True))
     guard = Guard(servo, device, flash, on_look=sightings.on_look,

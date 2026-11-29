@@ -35,6 +35,7 @@ STALE_S = 15                   # ingen bit på så här länge = kamera 2 räkna
 PRE_S, POST_S = 4.0, 3.0       # extra tid före och efter ett klipp (se ovan)
 MAX_CLIP_S = 120
 TEST_MAX_S = 320
+PART_S = 300                   # testinspelningen delas i klipp på högst 5 minuter, som på stationen
 SESSION_RE = re.compile(r"^[0-9a-f]{8,32}$")
 # Suddning av människor (inställningen cam2_blur): bilderna packas upp, modellen tittar en gång i
 # sekunden, och människor pixlas bort innan videon kodas. Samma marginal och eftersläp som stationen.
@@ -68,6 +69,13 @@ class Cam2:
         self.motion_level = 0
         self.recent_clips: list[str] = []
         self.tests: list[dict] = []    # testklipp: {"start", "id", "pair"} för att para ihop med stationens
+        # Pågående testinspelning: sluttiden sparas, så att den fortsätter efter en omstart av servern.
+        try:
+            self.test_until = json.loads((self.dir / "testinspelning.json").read_text())["until"]
+        except (OSError, ValueError, KeyError):
+            self.test_until = 0.0
+        self.test_part_end = 0.0
+        threading.Thread(target=self._test_loop, name="kamera2-test", daemon=True).start()
         self.get_detector = get_detector   # ger modellen (samma som klipptestet), för suddningen
         self.blur = False              # suddar den pågående omkodningen människor?
         self.decoder: subprocess.Popen | None = None
@@ -374,16 +382,37 @@ class Cam2:
         threading.Thread(target=self._record, args=(start, end, trigger, pair, test), name="kamera2-klipp", daemon=True).start()
 
     def record_test(self, seconds: int) -> None:
-        """Testklipp från adminvyn: spela in från nu. Paras ihop med stationens testklipp när det kommer."""
+        """Testinspelning från adminvyn: från nu, i klipp på högst 5 minuter. 0 stoppar.
+        Varje del paras ihop med stationens del som började ungefär samtidigt."""
         now = time.time()
-        entry = {"start": now, "id": None, "pair": None}
-        self.tests = [t for t in self.tests if now - t["start"] < 3600] + [entry]
-        self.record(now, now + seconds, "testklipp", test=entry)
+        if seconds <= 0:
+            self.test_until = 0.0
+            if self.test_part_end > now:
+                self.test_part_end = now
+        else:
+            self.test_until = now + seconds
+            self.test_part_end = 0.0
+        try:
+            (self.dir / "testinspelning.json").write_text(json.dumps({"until": self.test_until}))
+        except OSError:
+            pass
+
+    def _test_loop(self) -> None:
+        while True:
+            time.sleep(1)
+            now = time.time()
+            if now >= self.test_until or now < self.test_part_end or not self.connected():
+                continue
+            end = min(now + PART_S, self.test_until)
+            self.test_part_end = end
+            entry = {"start": now, "id": None, "pair": None}
+            self.tests = [t for t in self.tests if now - t["start"] < 7200] + [entry]
+            self.record(now, end, "testklipp", test=entry)
 
     def pair_test(self, station_id: str, station_start: float) -> bool:
         """Stationens testklipp kom: para ihop med kamera 2:s testklipp som började ungefär samtidigt."""
         for t in self.tests:
-            if abs(t["start"] - station_start) < 30 and not t["pair"]:
+            if abs(t["start"] - station_start) < 60 and not t["pair"]:
                 t["pair"] = station_id
                 if t["id"]:
                     self.clips.set_extra(t["id"], {"pair": station_id})

@@ -69,7 +69,11 @@ def _clean(raw: dict) -> dict | None:
         if isinstance(sq, (int, float)) and not isinstance(sq, bool) and 0 <= sq <= 1:
             item["squirrel"] = round(float(sq), 3)   # ekorrens poäng i rutan, även när en annan klass vann
         out.append(item)
-    return {"t": round(float(t), 3), "items": out}
+    look = {"t": round(float(t), 3), "items": out}
+    motion = raw.get("motion")
+    if isinstance(motion, int) and not isinstance(motion, bool) and 0 <= motion <= 1000:
+        look["motion"] = motion          # stationens rörelse i promille, bara för adminvyn
+    return look
 
 
 class SightingStore:

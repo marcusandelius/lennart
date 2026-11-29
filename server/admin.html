@@ -227,6 +227,16 @@
   .problem.bad b { color:var(--red); } .problem.warn2 b { color:#ffd23f; } .problem.ok b { color:var(--green); }
   .problem span { color:var(--text); font-size:.92rem; }
   .problem button { margin-left:auto; padding:.25rem .6rem; font-size:.82rem; }
+  .mrow { display:grid; grid-template-columns:5.5rem 1fr 4rem 7rem; gap:.6rem; align-items:center; padding:.45rem 0; border-top:1px solid var(--line); }
+  .mrow b { font-family:var(--mono); font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
+  .mbar { position:relative; height:.8rem; border-radius:999px; background:var(--paper); border:1px solid var(--line); overflow:hidden; }
+  .mbar div { height:100%; width:0; background:var(--dim); transition:width .25s; }
+  .mbar div.over { background:var(--green); }
+  .mbar i { position:absolute; top:-2px; bottom:-2px; width:2px; background:#ffd23f; }
+  .mval { font-family:var(--mono); font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+  .mval.over { color:var(--green); }
+  .mrow input[type=number] { max-width:5rem; }
+  @media (max-width:520px) { .mrow { grid-template-columns:4.5rem 1fr 3.4rem; } .mrow .inline { grid-column:2 / 4; } }
   .testrec { display:grid; gap:.45rem; margin-top:.6rem; padding-top:.7rem; border-top:1px solid var(--line); }
   .testrec b { font-family:var(--mono); font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
   .testrec .seg { display:flex; }
@@ -308,13 +318,17 @@
             <div class="testrec">
               <b>Testklipp</b>
               <div class="seg" role="radiogroup" aria-label="Testklippets längd">
-                <label><input type="radio" name="testlen" value="30"><span>30 s</span></label>
                 <label><input type="radio" name="testlen" value="60" checked><span>1 min</span></label>
-                <label><input type="radio" name="testlen" value="120"><span>2 min</span></label>
                 <label><input type="radio" name="testlen" value="300"><span>5 min</span></label>
+                <label><input type="radio" name="testlen" value="900"><span>15 min</span></label>
+                <label><input type="radio" name="testlen" value="1800"><span>30 min</span></label>
+                <label><input type="radio" name="testlen" value="3600"><span>60 min</span></label>
               </div>
-              <button type="button" class="secondary" id="rec-test">Spela in testklipp</button>
-              <p class="hint" id="rec-status">Stationen och kamera 2 spelar in samtidigt, oavsett rörelse. Klippen paras ihop i Klipp.</p>
+              <div class="buttons" style="margin:0">
+                <button type="button" class="secondary" id="rec-test">Spela in testklipp</button>
+                <button type="button" class="secondary" id="rec-stop" hidden>Stoppa</button>
+              </div>
+              <p class="hint" id="rec-status">Stationen och kamera 2 spelar in samtidigt, oavsett rörelse, i klipp på högst 5 minuter som paras ihop i Klipp. Fortsätter efter en uppdatering.</p>
             </div>
           </div>
         </div>
@@ -332,6 +346,23 @@
           <label class="choice"><input type="radio" name="display_mode" value="demo" data-key="display_mode"><b>Demo</b><span>Kamerabilden. När något rör sig lottas GRANTED eller DENIED fram i 4 sekunder.</span></label>
         </div>
         <p class="hint" id="demoinfo" hidden></p>
+      </div>
+      <div class="card" id="motioncard">
+        <h2>Rörelse</h2>
+        <p class="lead">Hur stor del av bilden som ändras just nu, i promille. Över gränsen spelar kameran in. Ändra gränsen här medan du testar: lägre = känsligare.</p>
+        <div class="mrow">
+          <b>Kamera 1</b>
+          <div class="mbar"><div id="m1bar"></div><i id="m1lim"></i></div>
+          <span class="mval" id="m1val">–</span>
+          <span class="inline"><input type="number" id="m1limit" data-key="motion_sensitivity" data-label="Rörelsegränsen för kamera 1"><span class="unit">‰</span></span>
+        </div>
+        <div class="mrow">
+          <b>Kamera 2</b>
+          <div class="mbar"><div id="m2bar"></div><i id="m2lim"></i></div>
+          <span class="mval" id="m2val">–</span>
+          <span class="inline"><input type="number" id="m2limit" data-key="cam2_motion_sensitivity" data-label="Rörelsegränsen för kamera 2"><span class="unit">‰</span></span>
+        </div>
+        <p class="hint" id="mhint">Kamera 1 spelar bara in när Inspelning vid rörelse är på (Video). Mätaren visar rörelsen ändå.</p>
       </div>
       <div class="card" id="todaycard">
         <h2>I dag</h2>
@@ -1822,23 +1853,39 @@
     if (ok) { $("cam2linkbox").hidden = true; cam2Stop(); toast("Kopplingen är återkallad.", "ok"); pollCam2(); }
   });
 
-  // ---------- testklipp från båda kamerorna ----------
-  let testUntil = 0, testTimer = null;
+  // ---------- rörelsemätarna i Kontrollrum ----------
+  // Skalan är 0–100 ‰ (en tiondel av bilden), så att låga gränser syns tydligt. Gula strecket är gränsen.
+  function meter(n, value, limit, fresh) {
+    const bar = $(`m${n}bar`), val = $(`m${n}val`), over = fresh && value >= limit;
+    bar.style.width = fresh ? `${Math.min(100, value)}%` : "0";
+    bar.classList.toggle("over", over); val.classList.toggle("over", over);
+    val.textContent = fresh ? `${value} ‰` : "–";
+    $(`m${n}lim`).style.left = `${Math.min(100, limit)}%`;
+  }
+  setInterval(async () => {
+    if (currentTab !== "kontrollrum" || document.hidden || !S) return;
+    const fresh1 = ovLook && ovLook.motion != null && Date.now() / 1000 + ovOffset - ovLook.t < 5;
+    meter(1, fresh1 ? ovLook.motion : 0, S.motion_sensitivity, fresh1);
+    try {
+      const c = await (await fetch("/api/admin/cam2", { cache: "no-store" })).json();
+      meter(2, c.motion_level || 0, S.cam2_motion_sensitivity, c.connected);
+    } catch (e) { meter(2, 0, S.cam2_motion_sensitivity, false); }
+  }, 1000);
+
+  // ---------- testinspelning från båda kamerorna (i klipp på högst 5 minuter) ----------
+  // Läget visas från stationens status, så att det syns även efter att sidan laddats om.
+  function showTestState(rep, on) {
+    const m = on && /Testinspelning, (\d+:\d+) kvar/.exec(rep.recording_info || "");
+    $("rec-test").hidden = !!m; $("rec-stop").hidden = !m;
+    if (m) $("rec-status").textContent = `Spelar in … ${m[1]} kvar. Klippen delas var 5:e minut och dyker upp i Klipp efter hand.`;
+  }
   $("rec-test").addEventListener("click", async () => {
     const seconds = parseInt(document.querySelector('[name="testlen"]:checked').value, 10);
-    await command({ action: "record_test", seconds }, `Testklipp ${seconds >= 60 ? seconds / 60 + " min" : seconds + " s"}`);
-    testUntil = Date.now() + seconds * 1000;
-    clearInterval(testTimer);
-    testTimer = setInterval(() => {
-      const left = Math.round((testUntil - Date.now()) / 1000);
-      if (left <= 0) {
-        clearInterval(testTimer); $("rec-test").disabled = false;
-        $("rec-status").innerHTML = 'Klart. Klippen dyker upp i <a href="/admin/klipp">Klipp</a> när stationen har laddat upp sitt (oftast inom en minut).';
-        return;
-      }
-      $("rec-test").disabled = true;
-      $("rec-status").textContent = `Spelar in … ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} kvar`;
-    }, 500);
+    await command({ action: "record_test", seconds }, `Testinspelning ${seconds / 60} min`);
+  });
+  $("rec-stop").addEventListener("click", async () => {
+    await command({ action: "record_test", seconds: 0 }, "Stoppa testinspelningen");
+    $("rec-status").innerHTML = 'Stoppad. Klippen dyker upp i <a href="/admin/klipp">Klipp</a> när stationen har laddat upp dem.';
   });
 
   // ---------- kamera 2 som bild i bilden i Kontrollrum ----------
@@ -2070,6 +2117,7 @@
     wifiAge = s.wifi ? s.wifi.age_s : null;
     renderWifi(s.wifi, rep, on);
     renderProblems(s, rep, on);
+    showTestState(rep, on);
   }
 
   load();

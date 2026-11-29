@@ -25,6 +25,7 @@ import os
 import queue
 import secrets
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -36,7 +37,9 @@ import numpy as np
 from PIL import Image
 
 CLIP_DIR = Path(os.environ.get("LENNART_CLIP_DIR", str(Path.home() / "lennart-data" / "clips")))
-MANUAL_MAX_S = 300          # längsta testklipp från adminvyn
+MANUAL_MAX_S = 3600         # längsta testinspelning från adminvyn
+TEST_STATE = Path(os.environ.get("LENNART_STATE_DIR", str(Path.home() / ".local" / "state" / "lennart"))) / "testinspelning.json"
+PART_S = 300                # testinspelningen delas i klipp på högst så här många sekunder
 LOCAL_MAX_BYTES = float(os.environ.get("LENNART_CLIP_LOCAL_GB", "5")) * 1024 ** 3
 MIN_FREE_BYTES = 1024 ** 3        # lämna minst 1 GB ledigt på minneskortet
 PIXEL_CHANGE = 25                 # så mycket (av 255) en bildpunkt ska ändras för att räknas som rörelse
@@ -50,6 +53,16 @@ DEFAULTS = {"recording_enabled": False, "rec_resolution": "1280x720", "rec_fps":
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def playable(path: Path) -> bool:
+    """Går videon att läsa? ffprobe hittar en längd i en hel eller fragmenterad MP4."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                             capture_output=True, text=True, timeout=20).stdout.strip()
+        return float(out or 0) > 0.5
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
 
 
 class Clip:
@@ -76,8 +89,14 @@ class Clip:
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
              "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
              "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
-             "-g", str(fps * 2), "-threads", "2", "-movflags", "+faststart", "-f", "mp4", str(self.part)],
-            stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+             "-g", str(fps * 2), "-threads", "2",
+             # Fragmenterad MP4: filen skrivs i bitar medan den spelas in, så den går att spela även om
+             # ffmpeg avbryts mitt i (t.ex. när systemd stoppar tjänsten vid en uppdatering).
+             "-movflags", "+frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", str(self.part)],
+            stdin=subprocess.PIPE, stderr=subprocess.PIPE,
+            # systemd skickar stoppsignalen till alla processer i tjänsten. ffmpeg ska inte dö mitt i
+            # klippet, utan skriva färdigt filen när programmet stänger dess indata (se Recorder.stop).
+            preexec_fn=lambda: (signal.signal(signal.SIGTERM, signal.SIG_IGN), signal.signal(signal.SIGINT, signal.SIG_IGN)))
         self.thread = threading.Thread(target=self._write, daemon=True)
         self.thread.start()
 
@@ -128,7 +147,13 @@ class Clip:
             self.thread.join()
             err = self.process.stderr.read().decode("utf-8", "replace").strip()
             code = self.process.wait()
+            if code != 0 and self.part.exists() and self.part.stat().st_size > 2_000 and playable(self.part):
+                # ffmpeg avbröts (vanligen av en uppdatering), men tack vare fragmenten går filen att spela.
+                print(f"Klipp {self.id}: ffmpeg avbröts, sparar det som hann spelas in", flush=True)
+                code = 0
             if code != 0 or not self.part.exists():
+                size = self.part.stat().st_size if self.part.exists() else 0
+                err = f"{err} (filen var {size} byte)"
                 self.part.unlink(missing_ok=True)
                 on_done(self, f"ffmpeg avslutades med kod {code}: {err[-150:]}")
                 return
@@ -149,7 +174,8 @@ class Clip:
             tmp.rename(CLIP_DIR / f"{self.id}.json")
             on_done(self, None)
 
-        threading.Thread(target=finalize, daemon=True).start()
+        self.finisher = threading.Thread(target=finalize, daemon=True)
+        self.finisher.start()
 
 
 class Recorder:
@@ -172,6 +198,8 @@ class Recorder:
                 leftover.unlink()
         except OSError as e:
             self.last_error = f"Kan inte skapa {CLIP_DIR}: {e}"
+        self.manual_until = 0.0
+        self._resume_test()         # en testinspelning som pågick före en omstart fortsätter
 
     # ---------- inställningar och status ----------
 
@@ -199,7 +227,10 @@ class Recorder:
             return "ffmpeg saknas på Pi:n. Kör: sudo apt install ffmpeg"
         if self.last_error:
             return f"Fel: {self.last_error}"
-        if not self.config["recording_enabled"]:
+        left = getattr(self, "manual_until", 0.0) - time.monotonic()
+        if left > 0:
+            state = f"Testinspelning, {int(left // 60)}:{int(left % 60):02d} kvar"
+        elif not self.config["recording_enabled"]:
             state = "Avstängd i adminvyn"
         elif self.clip is not None:
             state = f"Spelar in ({self.clip.duration_s:.0f} s, rörelse {self.motion:.0f} ‰)"
@@ -214,9 +245,35 @@ class Recorder:
     # ---------- bilder från kameran ----------
 
     def record_test(self, seconds: float) -> None:
-        """Testklipp från adminvyn: spela in i så här många sekunder, oavsett rörelse och inställning."""
-        self.manual_until = time.monotonic() + min(max(seconds, 5), MANUAL_MAX_S)
-        print(f"Testklipp: spelar in i {seconds:.0f} s", flush=True)
+        """Testinspelning från adminvyn: spela in så här många sekunder, oavsett rörelse och inställning,
+        i klipp på högst PART_S sekunder. 0 stoppar. Sluttiden sparas på disk, så att inspelningen
+        fortsätter efter en omstart (t.ex. en uppdatering)."""
+        if seconds <= 0:
+            self.manual_until = 0.0
+            TEST_STATE.unlink(missing_ok=True)
+            print("Testinspelningen stoppad", flush=True)
+            return
+        seconds = min(max(seconds, 5), MANUAL_MAX_S)
+        self.manual_until = time.monotonic() + seconds
+        try:
+            TEST_STATE.parent.mkdir(parents=True, exist_ok=True)
+            TEST_STATE.write_text(json.dumps({"until": time.time() + seconds}))
+        except OSError:
+            pass
+        print(f"Testinspelning: {seconds:.0f} s i klipp på högst {PART_S // 60} min", flush=True)
+
+    def _resume_test(self) -> None:
+        """Efter en omstart: fortsätt testinspelningen om den inte är klar."""
+        try:
+            until = json.loads(TEST_STATE.read_text())["until"]
+        except (OSError, ValueError, KeyError):
+            return
+        left = until - time.time()
+        if left > 5:
+            self.manual_until = time.monotonic() + left
+            print(f"Testinspelningen fortsätter efter omstarten: {left:.0f} s kvar", flush=True)
+        else:
+            TEST_STATE.unlink(missing_ok=True)
 
     def feed(self, rgb: np.ndarray) -> None:
         """Anropas med varje kamerabild (RGB, redan roterad)."""
@@ -228,7 +285,8 @@ class Recorder:
             self._feed_manual(rgb, now)
             return
         if self.clip is not None and self.clip.manual:
-            self._end_clip()          # testklippet är klart
+            self._end_clip()          # testinspelningen är klar
+            TEST_STATE.unlink(missing_ok=True)
         if not self.enabled:
             if self.clip is not None:
                 self._end_clip()
@@ -272,6 +330,8 @@ class Recorder:
         self.clip.add(now, frame)
         if self.motion >= self.clip.peak_motion:
             self.clip.peak_motion, self.clip.peak_frame = self.motion, frame
+        if self.clip.duration_s >= PART_S:
+            self._end_clip()          # nästa del börjar med nästa bild
 
     def _scale(self, rgb: np.ndarray) -> np.ndarray:
         if self.config["rec_resolution"] == "640x360" and max(rgb.shape[:2]) >= 1280:
@@ -346,8 +406,13 @@ class Recorder:
             self.clips_done += 1
 
     def stop(self) -> None:
+        """Programmet stängs (t.ex. vid en uppdatering): skriv färdigt klippet som pågår innan det avslutas."""
         if self.clip is not None:
+            clip = self.clip
             self._end_clip()
+            finisher = getattr(clip, "finisher", None)
+            if finisher is not None:
+                finisher.join(timeout=30)
 
 
 class ClipUploader:

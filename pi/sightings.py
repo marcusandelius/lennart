@@ -27,7 +27,8 @@ BLOCK = 24               # pixelstorlek i suddningen
 
 
 class Sightings:
-    def __init__(self) -> None:
+    def __init__(self, get_motion=None) -> None:
+        self.get_motion = get_motion      # rörelsen just nu i promille (recorder.motion)
         url = urlparse(os.environ.get("LENNART_SERVER_URL", ""))
         self.secure = url.scheme == "https"
         self.host = url.netloc
@@ -53,6 +54,8 @@ class Sightings:
         now = time.time()
         with self._lock:
             self._latest = {"t": round(t, 3), "w": width, "h": height, "items": items}
+            if self.get_motion is not None:
+                self._latest["motion"] = int(round(self.get_motion()))
             self._people = [(pt, box) for pt, box in self._people if now - pt < BLUR_HOLD_S]
             for d in found:
                 if d["group"] == "människa" and d["score"] >= PERSON_MIN:

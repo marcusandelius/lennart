@@ -107,7 +107,7 @@ LONG_FIELDS = ("message", "servo_info", "guard_info", "recording_info", "display
 PRIVATE_FIELDS = ("wifi", "runner", "runner_info")
 
 HERE = Path(__file__).parent
-PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("demo", "admin", "login", "clips", "kamera2")}
+PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("demo", "admin", "login", "clips", "kamera2", "tv")}
 
 # Statiska filer läses in en gång vid start. Bara filer som finns här kan hämtas,
 # så en adress som /static/../app.py ger 404 i stället för att läsa utanför mappen.
@@ -455,6 +455,9 @@ class Handler(BaseHTTPRequestHandler):
             self._html("login", fel="")
         elif path == "/api/admin/session":
             self._json(200, {"admin": self._admin_ok()})
+        elif path == "/tv":
+            # TV-läget: båda kamerorna, rutor och dagens besök på stor skärm (öppnas i TV:n eller castas).
+            self._html("tv", server_version=SERVER_VERSION)
         elif path == "/kamera2":
             # Sidan på kameradatorn. Kopplingskoden ligger i adressens #-del och skickas aldrig hit i adressen.
             self._html("kamera2", server_version=SERVER_VERSION)
@@ -895,8 +898,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"fel": str(e)})
                 return
             command_id = relay.add_command(cmd)
-            if cmd["action"] == "record_test" and cam2.connected():
-                cam2.record_test(cmd["seconds"])     # kamera 2 spelar in samma tid
+            if cmd["action"] == "record_test":
+                cam2.record_test(cmd["seconds"])     # kamera 2 spelar in samma tid (eller stoppar)
             print(f"Admin skickade kommando {command_id}: {masked(cmd)}", flush=True)  # aldrig wifilösenord i loggen
             reply = {"ok": True, "id": command_id}
             if not status_payload()["online"]:

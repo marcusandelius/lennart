@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lennart Security Systems · TV</title>
+<meta name="description" content="Matstationen live på stor skärm: båda kamerorna, AI-rutor och dagens besök.">
+<meta name="theme-color" content="#06120B">
+<link rel="icon" href="/static/logo.webp">
+<style>
+  /* TV-läget: hela skärmen, inga knappar. Öppnas i TV:ns webbläsare eller castas från Chrome (Casta flik). */
+  @font-face { font-family:"Lennart Mono"; font-weight:700; src:url(/static/fonts/liberation-mono-bold-latin.woff2) format("woff2"); }
+  :root { --bg:#06120B; --green:#5CFF8F; --green-bg:#0D3A1F; --red:#FF6B5C; --red-bg:#3A0D0D; --text:#CFE9D7; --dim:#8CCBA3; --line:#1F6B3D;
+          --mono:"Lennart Mono", "Liberation Mono", "Courier New", monospace; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:#000; color:var(--text); font-family:var(--mono); overflow:hidden; }
+  body.idle { cursor:none; }
+  #stage { position:fixed; inset:0; background:#000; }
+  #stage > video, #stage > img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
+  #boxes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .osd { position:absolute; font-weight:700; letter-spacing:.06em; background:rgba(6,18,11,.75); padding:.35vw .7vw; font-size:1.25vw; z-index:5; }
+  .tl { top:1.5vw; left:1.5vw; } .tr { top:1.5vw; right:1.5vw; font-variant-numeric:tabular-nums; }
+  .tl .org { color:var(--dim); }
+  .rec { color:var(--red); } .rec::before { content:"● "; animation:puls 1.6s ease-in-out infinite; }
+  @keyframes puls { 50% { opacity:.3; } }
+  .pip { position:absolute; top:5vw; right:1.5vw; width:27vw; aspect-ratio:16/9; z-index:4; border:.2vw solid var(--line); background:#000; overflow:hidden; }
+  .pip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .pip .lbl, .pip .mv { position:absolute; left:.4vw; font-size:.9vw; font-weight:700; padding:.1vw .4vw; }
+  .pip .lbl { top:.4vw; background:rgba(6,18,11,.75); }
+  .pip .mv { bottom:.4vw; background:var(--green); color:var(--bg); display:none; animation:puls 1.2s ease-in-out infinite; }
+  .pip.moving { border-color:var(--green); } .pip.moving .mv { display:block; }
+  #thumb { display:none; }
+  #stage.swapped .pip { inset:0; width:100%; height:100%; border:0; z-index:2; }
+  #stage.swapped .pip video { object-fit:contain; }
+  #stage.swapped .pip .lbl, #stage.swapped .pip .mv { display:none; }
+  #stage.swapped #thumb { display:block; position:absolute; top:5vw; right:1.5vw; width:27vw; height:auto; aspect-ratio:16/9; z-index:4; border:.2vw solid var(--line); background:#000; }
+  #stage.swapped #boxes { display:none; }
+  .ticker { position:absolute; left:0; right:0; bottom:0; z-index:5; display:flex; gap:3vw; align-items:center; padding:1vw 1.5vw;
+            background:linear-gradient(transparent, rgba(6,18,11,.92) 40%); font-size:1.4vw; font-weight:700; letter-spacing:.06em; }
+  .ticker b { color:#fff; margin-left:.5vw; } .ticker .d b { color:var(--red); } .ticker .g b { color:var(--green); }
+  .ticker .url { margin-left:auto; color:var(--dim); }
+  .stamp { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-4deg); z-index:6; padding:1.2vw 3vw; border:.5vw solid;
+           font-size:6vw; font-weight:700; letter-spacing:.06em; text-align:center; line-height:1.05; }
+  .stamp small { display:block; font-size:2vw; margin-top:.6vw; letter-spacing:.1em; }
+  .stamp.g { color:var(--green); border-color:var(--green); background:rgba(13,58,31,.86); }
+  .stamp.d { color:var(--red); border-color:var(--red); background:rgba(58,13,13,.86); }
+  .stamp.glitch { animation:glitch .5s steps(2) 2; }
+  @keyframes glitch { 0% { transform:translate(-50%,-50%) rotate(-4deg); filter:none; } 50% { transform:translate(-48%,-51%) rotate(-4deg); filter:hue-rotate(90deg); } 100% { transform:translate(-50%,-50%) rotate(-4deg); } }
+  .msg { position:absolute; inset:0; display:grid; place-items:center; z-index:3; color:var(--green); font-size:2.6vw; font-weight:700; letter-spacing:.1em; }
+  @media (prefers-reduced-motion: reduce) { .rec::before, .pip .mv, .stamp.glitch { animation:none; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="main" muted autoplay playsinline disablepictureinpicture hidden></video>
+  <img id="mainimg" alt="" hidden>
+  <canvas id="boxes" aria-hidden="true"></canvas>
+  <div class="pip" id="pip" hidden>
+    <video id="pipvideo" muted autoplay playsinline disablepictureinpicture></video>
+    <span class="lbl">CAM 02</span><span class="mv">RÖRELSE</span>
+    <canvas id="thumb" width="480" height="270"></canvas>
+  </div>
+  <div class="osd tl"><span class="org">LENNART SECURITY SYSTEMS ·</span> <span id="camname">CAM 01 · UTEPLATSEN</span> <span class="rec" id="rec" hidden>REC</span></div>
+  <div class="osd tr" id="clock">--:--:--</div>
+  <div class="msg" id="msg">VÄCKER KAMERAN …</div>
+  <div class="stamp" id="stamp" hidden></div>
+  <div class="ticker">
+    <span class="g">NÖTTER I DAG<b id="nuts">–</b></span>
+    <span class="d">NEKADE<b id="denied">–</b></span>
+    <span>HOTNIVÅ<b id="threat">–</b></span>
+    <span id="last"></span>
+    <span class="url">lennart.cam</span>
+  </div>
+</div>
+<script src="/static/detbox.js?v={{server_version}}"></script>
+<script>
+  // TV-läget: samma video, rutor och logg som startsidan, gjort för stor skärm utan knappar.
+  // Laddar om sig själv när servern får en ny version, så att TV:n aldrig behöver röras.
+  const $ = id => document.getElementById(id);
+  const VERSION = "{{server_version}}";
+  const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
+  const THREAT = { lag: "LÅG", mattlig: "MÅTTLIG", forhojd: "FÖRHÖJD", hog: "HÖG", kritisk: "KRITISK" };
+  const getJSON = async url => (await fetch(url, { cache: "no-store" })).json();
+  const stage = $("stage"), video = $("main"), img = $("mainimg"), pip = $("pip"), pipVideo = $("pipvideo");
+  let mode = null, player = null, pipPlayer = null, pipOn = false, swapped = false, live = {}, looks = [], lastLook = 0, clockOffset = 0;
+
+  function loadHls() {
+    if (window.Hls) return Promise.resolve();
+    return new Promise((ok, fail) => { const el = document.createElement("script"); el.src = "/static/hls.light.min.js"; el.onload = ok; el.onerror = fail; document.head.append(el); });
+  }
+  function playing() { $("msg").hidden = true; $("rec").hidden = false; }
+  function stopMain() {
+    if (player) { player.destroy(); player = null; }
+    video.removeAttribute("src"); video.load(); video.hidden = true; img.removeAttribute("src"); img.hidden = true; mode = null;
+  }
+  async function startMain() {
+    stopMain();
+    if (live.hls && live.hls.available) {
+      mode = "hls";
+      await loadHls().catch(() => {});
+      video.onplaying = () => { video.hidden = false; playing(); };
+      if (window.Hls && Hls.isSupported()) {
+        player = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5, maxBufferLength: 10, backBufferLength: 10 });
+        player.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) { mode = null; setTimeout(startMain, 3000); } });
+        player.loadSource(`/hls/live.m3u8?s=${sid}`); player.attachMedia(video);
+      } else video.src = `/hls/live.m3u8?s=${sid}`;
+      video.play().catch(() => {});
+    } else {
+      mode = "mjpeg";
+      img.onload = () => { img.hidden = false; playing(); };
+      img.src = `/live.mjpg?s=${sid}&t=${Date.now()}`;
+    }
+  }
+
+  // ---------- kamera 2: bild i bilden, byter själv när bara kamera 2 ser rörelse ----------
+  function setSwap(on) { swapped = on; stage.classList.toggle("swapped", on); $("camname").textContent = on ? "CAM 02 · ANNAN VINKEL" : "CAM 01 · UTEPLATSEN"; }
+  function pipStop() { pipOn = false; if (pipPlayer) { pipPlayer.destroy(); pipPlayer = null; } pipVideo.removeAttribute("src"); pipVideo.load(); pip.hidden = true; setSwap(false); }
+  async function pipStart() {
+    pipOn = true; await loadHls().catch(() => {});
+    if (!pipOn) return;
+    pipVideo.onplaying = () => { if (pipOn) pip.hidden = false; };
+    if (window.Hls && Hls.isSupported()) {
+      pipPlayer = new Hls({ liveSyncDurationCount: 2, maxBufferLength: 10 });
+      pipPlayer.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) pipStop(); });
+      pipPlayer.loadSource("/cam2/live.m3u8"); pipPlayer.attachMedia(pipVideo);
+    } else pipVideo.src = "/cam2/live.m3u8";
+    pipVideo.play().catch(() => {});
+  }
+  let cam2Quiet = 0;
+  function pipTick() {
+    if (live.cam2 && !pipOn) pipStart(); else if (!live.cam2 && pipOn) pipStop();
+    pip.classList.toggle("moving", !!live.cam2_motion);
+    if (!pipOn) return;
+    const mainBusy = looks.some(lk => lk.items.length && lk.t > Date.now() / 1000 + clockOffset - 8);
+    cam2Quiet = live.cam2_motion ? 0 : cam2Quiet + 1;
+    if (!swapped && live.cam2_motion && !mainBusy) setSwap(true);
+    else if (swapped && (cam2Quiet >= 3 || mainBusy)) setSwap(false);
+  }
+  setInterval(() => {
+    if (!swapped) return;
+    const el = mode === "hls" ? video : img;
+    if (el.videoWidth || el.naturalWidth) try { $("thumb").getContext("2d").drawImage(el, 0, 0, 480, 270); } catch (e) {}
+  }, 200);
+
+  // ---------- läget, versionen och kamera 1 ----------
+  let lastVersionCheck = 0;
+  async function refresh() {
+    try {
+      const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
+      live = info;
+      if (Date.now() - lastVersionCheck > 60000) {
+        lastVersionCheck = Date.now();
+        // Servern berättar sin version i statusen. Ny version: ladda om TV-sidan.
+        if (VERSION !== "okänd" && st.server_version && st.server_version !== VERSION) { location.reload(); return; }
+      }
+      if (!st.online || !live.enabled) { stopMain(); $("msg").hidden = false; $("msg").textContent = "SIGNAL SAKNAS"; $("rec").hidden = true; }
+      else if (!mode || (mode === "mjpeg" && live.hls && live.hls.available) || (mode === "hls" && !(live.hls && live.hls.available))) startMain();
+      pipTick();
+    } catch (e) { /* nästa gång */ }
+  }
+  refresh(); setInterval(refresh, 3000);
+
+  // ---------- AI-rutorna (samma som startsidan: djur från 25 %) ----------
+  setInterval(async () => {
+    try {
+      const r = await getJSON(`/api/live/sightings?since=${lastLook}`);
+      clockOffset = r.now - Date.now() / 1000;
+      for (const lk of r.looks) { looks.push(lk); lastLook = Math.max(lastLook, lk.t); }
+      looks = looks.filter(lk => lk.t > r.now - 30);
+    } catch (e) {}
+  }, 1000);
+  function shownTime() {
+    if (mode === "hls" && player && player.playingDate) return player.playingDate.getTime() / 1000;
+    return Date.now() / 1000 + clockOffset - (mode === "hls" ? 6 : 0.7);
+  }
+  function draw() {
+    requestAnimationFrame(draw);
+    const t = mode ? shownTime() : Date.now() / 1000 + clockOffset;
+    $("clock").textContent = new Date(t * 1000).toLocaleTimeString("sv-SE");
+    const { ctx, cw, ch } = Detbox.prepare($("boxes"));
+    if (!mode || swapped) return;
+    let look = null;
+    for (const lk of looks) if (lk.t <= t + 0.2 && t - lk.t < 1.6 && (!look || lk.t > look.t)) look = lk;
+    if (!look) return;
+    const el = mode === "hls" ? video : img;
+    const rect = Detbox.fit(cw, ch, el.videoWidth || el.naturalWidth, el.videoHeight || el.naturalHeight, true);
+    if (rect) Detbox.draw(ctx, rect, look.items);
+  }
+  requestAnimationFrame(draw);
+
+  // ---------- dagens siffror och stämpeln när någon besöker stationen ----------
+  let seenEvent = null, stampTimer = null;
+  const hhmm = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+  async function today() {
+    try {
+      const d = await getJSON("/api/today");
+      $("nuts").textContent = `${d.nuts} / ${d.max}`; $("denied").textContent = d.denied; $("threat").textContent = THREAT[d.threat] || "–";
+      const e = d.last;
+      if (e) {
+        const who = e.kind === "granted" ? "LENNART" : ((e.species && e.species.sv) || "OKÄND").toUpperCase();
+        $("last").textContent = `SENAST ${hhmm(e.t)} · ${e.kind === "granted" ? "GRANTED" : "DENIED"} · ${who}`;
+        if (seenEvent !== null && e.id !== seenEvent && Date.now() / 1000 - e.t < 60) {
+          const s = $("stamp");
+          s.className = `stamp ${e.kind === "granted" ? "g" : "d"} glitch`;
+          s.innerHTML = `ACCESS<br>${e.kind === "granted" ? "GRANTED" : "DENIED"}<small>${who}${e.kind === "granted" && e.nut ? " · EN HASSELNÖT" : ""}</small>`;
+          s.hidden = false; clearTimeout(stampTimer); stampTimer = setTimeout(() => { s.hidden = true; }, 10000);
+        }
+        seenEvent = e.id;
+      } else if (seenEvent === null) seenEvent = "";
+    } catch (e) {}
+  }
+  today(); setInterval(today, 4000);
+
+  // ---------- skärmen: helskärm vid klick, muspekaren göms ----------
+  document.addEventListener("click", () => { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); });
+  let idle; document.addEventListener("mousemove", () => { document.body.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add("idle"), 3000); });
+  try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {}
+</script>
+</body>
+</html>
