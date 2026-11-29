@@ -22,3 +22,8 @@ build/
 # System
 .DS_Store
 Thumbs.db
+
+# Trailern: råklipp från bygget och bildrutor som återskapas med skript (se trailer/film/LAGE.md)
+trailer/film/byggklipp/
+trailer/film/timelapse/rutor/
+trailer/film/Lennart - arbetskopia.mp4

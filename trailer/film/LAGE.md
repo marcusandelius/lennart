@@ -5,6 +5,20 @@ Senast uppdaterad 2026-11-16. Skriven för att arbetet ska kunna fortsätta på 
 ## Beslut som gäller
 
 - Berättarrösten är Marcus egen (`full recording.m4a`). Rösten bearbetas lokalt och skickas aldrig till någon tjänst.
+- Den 27/11 spelade Marcus in en extra replik till luckan i 0.3 (`rost tillagg 0.3.m4a`, ca 3 s). Den läggs efter `full recording.m4a` och går genom samma bearbetning. Innan dess justeras den med en EQ och −3,8 dB (`TILL_EQ` i `verktyg/ljudmix.mjs`), uppmätt mot originalets medelspektrum och mot replikerna före och efter. Annars hade den låtit inklippt: den var ca 7 dB starkare och ljusare i diskanten. Efter kedjan ligger den inom 0,3–0,9 LU från grannreplikerna.
+- Den 29/11 spelade Marcus in en ny röst för 5.1–7.3, alltså 2:05–3:23 (`rost del 5-7.m4a`, ca 70 s, hela manuset i ett svep). Den ersätter de gamla replikerna i 5.1, 5.3, 6.1, 6.3 och 7.3.
+  - Samma mikrofon som originalet, men talet var ca 14 dB svagare och bruset lika starkt (Marcus satt längre från mikrofonen). Därför höjs den 14 dB och brusreduceras (`anlmdn`), så att bruset hamnar lika långt under talet som i originalet: ca 48 mot 46 dB efter kedjan. En EQ (`NY_EQ`) kompenserar halva skillnaden i klang: mer bas och lågmellanregister, mindre diskant. Det är variant E, som Marcus valde. Hel kompensation lät burkig. Efter kedjan får den −1,2 dB, så att nivån blir densamma som de gamla replikernas (−18,2 LUFS i röstkanalen).
+  - Replikerna (`NY_SEG`) är lagda mot bilden. Stuprör och blomlådor nämns när de landar i 6.2. "Sen kom verkligheten." kommer strax före övertoningen till det riktiga huset. I 6.4 ligger replikerna mellan bildernas händelser: kamerafönstret när första rutan dykt upp, och slutet före snäppet. "…lira" kommer under ACCESS GRANTED.
+  - Första repliken spelades in innan inspelningsprogrammets brusreducering hade ställt in sig: mer brus, svagare och ljusare. Den får starkare brusreducering och en egen EQ (`NY_RAD1`). Den börjar 0,85 s efter den gamla rösten, så att bytet inte kommer tvärt.
+  - Byggklippen i 6.4 är sedan 29/11 sorterade efter rösten (`HEL` i `bakom_kulisserna.py`):
+    - nätdelen till "Utskrivna delar passade inte"
+    - nötterna i förrådet till "Doseringen gjordes om från grunden"
+    - fläktkylaren på Pi:n till "fick kasta in en fläkt"
+    - fönstret på huset till "Silikon. Lim."
+    - huset öppet på bänken till "Fler tester."
+  - Del 7 har fortfarande platshållare. Repliken "Och så… Lennart. Behörig besökare. En hasselnöt." är delad i tre (`NY_SEG`), så att varje del kan läggas när det händer i bild.
+- **7.1 är 7,41 s sedan 29/11** (förut 5 s), eftersom de riktiga klippen med fågeln och Lennart blir ca 7 s vardera. Förlängningen är exakt en takt (4 slag à 0,603 s), och den takten spelas en gång till i musiken (`EX71` i `ljudmix.mjs`). Resten av låten ligger därför kvar mot 7.2–7.4. Det riktiga klippet för 7.1 ska därför vara 5 s plus hela takter, alltså 7,41 s för en takt.
+- **Fel i musiken, rättat 29/11:** förlängningen för 6.4 (28/11) gjordes med `asplit` + `atrim`. Där tappade ffmpeg de upprepade takterna utan felmeddelande, så låten tog slut vid ca 3:01 och del 7 saknade musik. Nu läses varje bit som en egen ingång ur låtfilen. Musiken går hela vägen och tonar ut vid ca 3:25. Skarvarna ligger på samma nivå som resten av låten. Replikerna där flyttas när de riktiga klippen med fågeln och Lennart finns.
 - Huset får inte visas före del 3. Del 0 visar bara skärmen, gluggen, mekaniken i genomskärning och delarna utspridda på golvet.
 - Luckan öppnas först, sedan rullar nöten.
 - I filmen visas bildigenkänningen som ett moln. Var den faktiskt körs är fortfarande ett öppet beslut, se `docs/beslut/bildigenkanning.md`. Ändras beslutet behöver del 2 ändras.
@@ -17,13 +31,13 @@ Senast uppdaterad 2026-11-16. Skriven för att arbetet ska kunna fortsätta på 
 
 | Del | Innehåll | Läge |
 |---|---|---|
-| 0 Öppningen | Skärmen, gluggen, nötens väg, 48 delar, VERIFIERAR, titeln | Klar. Fullt nötmagasin, pixlar på skärmen, punkterna tänds på pipen. 0.3 är variant H (låst vid hjulet) och 0.4 variant D (de 48 delarna i ett rutnät på ett golv som är en släckt LED-skärm), med ett osynligt klipp emellan. |
+| 0 Öppningen | Skärmen, gluggen, nötens väg, 48 delar, VERIFIERAR, titeln | Klar. Pixlar på skärmen, punkterna tänds på pipen. 0.3 visar sedan 27/11 den nya doseringen (plockskivan) och är 3,6 s längre (5,96 s). Två förslag finns, MONT och SIM, och Marcus väljer; 0.4 är variant D (de 48 delarna i ett rutnät på ett golv som är en släckt LED-skärm), med ett osynligt klipp emellan. |
 | 1 Lennart | Riktiga mobilklipp | Klar. Klipp 1.4 slutar med en snabb panorering åt höger. |
 | 2 Problemet och planen | Fat, skata, kamera i sladd, moln, ja och nej | Klar. Landar ur panoreringen från 1.4, fatet snurrar vid nej, nötterna vilar på riktigt. |
 | 3 Designen | Claude-fönstret ritar huset, huset reser sig | Klar. Ett litet munstycke fälls ut under fönstret och projicerar ritningen. |
 | 4 Inköpen | Komponenterna på blå yta, filamentet | Klar. Allt annat som köptes landar längs kanterna, konturer visar var huvuddelarna ska ligga, fem filamentfärger. Det svarta filamentet är blankt så att det syns. |
-| 5 Utskriften | Lager för lager (5.1) och utskriftsväggen (5.2–5.3) | 5.1 är sedan 22/11 Marcus film vid skrivaren när utskriften är klar (`byggklipp/original/24597.mp4`, 3,5–9,5 s i dubbel fart). Väggen visar sedan 19/11 åtta riktiga timelapse-klipp från skrivaren (`timelapse/`). |
-| 6 Monteringen | Sprängskiss, delarna hittar hem | Fyra byggklipp svävar bakom huset i 6.1–6.2, sedan 22/11 Marcus riktiga klipp från bygget (`byggklipp/riktiga/`). Elektroniken från inköpen saknas. |
+| 5 Utskriften | Slicern och skrivaren (5.1) och utskriftsväggen (5.2–5.3) | 5.1 är sedan 29/11 två av Marcus klipp: slicern med delarna på plattan, sedan skrivhuvudet genom skrivarens glas (`verktyg/skrivaren_51.py`). Väggen visar sedan 19/11 åtta riktiga timelapse-klipp från skrivaren (`timelapse/`). |
+| 6 Monteringen | Sprängskiss, delarna hittar hem, bakom kulisserna | Fyra byggklipp svävar bakom huset i 6.1–6.2, sedan 29/11 ur Marcus nya klipp från bygget (`byggklipp/bakom/`). 6.1–6.2 renderades om utan kort för 0–8,6 s, så att korten kunde läggas in på nytt. Sedan 28/11 följer 6.4 Bakom kulisserna (21,7 s), se nedan. |
 | 7 På riktigt | Huset ute, fågel nekas, Lennart får en nöt | Väntar på riktig film. Stillbilder tills dess. |
 
 ## Övergångar
@@ -47,7 +61,7 @@ Senast uppdaterad 2026-11-16. Skriven för att arbetet ska kunna fortsätta på 
 2. Riktig film till del 7 när huset står ute.
 3. Klart 22/11: fyra riktiga klipp från bygget i monteringen, 16 s ur varje klipp i dubbel fart: skruvar i grundplattan (24563, från 0 s), elektroniken kopplas (24585, från 16 s), huset sätts ihop (24589, från 2 s) och nötmagasinet provas (24598, från 8 s). Två klipp till finns i `byggklipp/original/` och används inte än: fler kopplingar (24586) och krympslang (24588).
 4. Elektroniken i monteringen (del 6).
-5. Klart 22/11: 5.1 är Marcus film vid skrivaren (Print Complete, luckan öppnas). Kan bytas mot en film där byggplattan läggs i, om Marcus vill.
+5. Klart 29/11: 5.1 är slicern och skrivaren ur Marcus klipp 1000008063 och 1000008083. Den tidigare filmen vid skrivaren (24597, 22/11) fanns bara lokalt.
 6. Storyboardens röstspalt har fortfarande den gamla manustexten, inte orden i inspelningen.
 
 ## Att kontrollera före publicering
@@ -60,6 +74,40 @@ Senast uppdaterad 2026-11-16. Skriven för att arbetet ska kunna fortsätta på 
 Scener som väntar på riktigt material står i listan `VANTAR` i `storyboard/storyboard.html`. De får texten VÄNTAR PÅ MATERIAL i storyboarden och i filmen (`verktyg/arbetskopia.mjs`). Ta bort en scen ur listan när dess material är på plats.
 
 ## Hur saker är gjorda
+
+- **0.3 med plockskivan (25–27/11, Claude Code i molnet):** doserhuset, doserhjulet och nötmagasinet är utbytta mot den nya doseringen. `film/plockskiva/*.stl` är kopior av `cad/plockskiva/asm/` från grenen `claude/eloquent-bohr-2hy6eb` (commit e12c63a, husets ram i mm). Omröraren är borttagen: Marcus använder den inte (27/11, det blev bättre utan i hans prov). Hela doseringen är utskriven i svart filament och visas som svart PLA med lagerlinjer.
+- **Nötterna** rör sig enligt doseringens egen MuJoCo-simulering, körd med `verktyg/plock_sim.py <cad/plockskiva/sim> plockskiva/sim_film.json 4 60` (samma inställningar som körningarna med den nya rännan, utan omrörare, 60 nötter, frö 4, plus skålens botten så att nöten landar). Servot: vila, vickning 40° i botten, slaget 180 → 66° på 0,9 s, vila. I frö 4 ligger nöten först ovanpå skivan och trillar ner i fickan under vickningen (0,77 s), och exakt en nöt levereras. Sex av åtta frön levererade en nöt; i två fastnade servot. `LENNART_OMRORARE=1` tar med omröraren.
+- **Röntgen i stället för snitt:** i ett halvsnitt saknades delar och nöten svävade (Marcus 27/11). Stativet, förrådet, kåpan och skålen är rökglas med blanka kanter, stativets uppåtvända ytor (plattan och rännans golv) är solid svart plast, och skivan och servot är solida. Koden ligger i `film/plock_03.py`, som `oppning.py` läser in.
+- **Förslag MONT** (`LENNART_03=MONT`): delarna i sprängskiss längs skivans axel, de glider ihop med ett klick per del (ljudmix), ett svepande plan gör skalen till rökglas, sedan funktionen med en inåkning mot fickan och fallet ner i skålen.
+- **Förslag SIM** (`LENNART_03=SIM`): två pass, `LENNART_PASS=linje` (Freestyle: synliga konturer heldragna, dolda streckade) och `LENNART_PASS=foto`, som `verktyg/sim_kompositer.py <linje> <foto> <ut>` sätter ihop till ett ritningsblad: ram och ritningshuvud, rutnät, centrumlinje, Ø85, 45°, delnamn, DETALJ A (skivan längs axeln med fickan Ø25, nöten och slaget 0–114°), 38°/12° vid rännan, och ett svep till fotorealistiskt. Måtten kommer ur konstruktionen. Typsnitt DejaVu Sans Mono.
+- **0.3 är 3,6 s längre (`X03` i `oppning.py`):** först 1,6 s, sedan 2 s till (Marcus). Scenerna räknar med sekunder in i 0.3 (`u` i `plock_03.py`), och från 0.3:s gamla tid 8,8 följer kameran samma kurvor som förut, så det osynliga klippet till 0.4 är oförändrat. 0.4–0.5 behöver inte renderas om. I `ljudmix.mjs` är den löpande repliken delad i pausen efter "precisionsdosering" (8,91–9,41 s i inspelningen, delad vid 9,15), så att "och fyrtioåtta …" kommer mot 0.4 som förut; `MUSIK_IN` är 1,0 + `X03`. Knacket när nöten landar och klicken i MONT väljs med `LENNART_03` när `ljudmix.mjs` körs.
+- **Rendering:** `LENNART_03=MONT blender -b -P oppning.py -- <ut> 1280 24 <tider>` för rutorna 173–321 (6,92–12,84 s). För SIM: samma med `LENNART_PASS=linje` (4 samples) och `LENNART_PASS=foto` (24 samples), sedan `sim_kompositer.py`. Gjort med Blender 5.2.5 på Linux i molnet.
+- **Monteringen (6.1–6.3) visar sedan 29/11 den uppdaterade designen.** Modellen är `lennarts-matstation-v9.glb`, gjord ur sajtens husmodell (`server/static/model/house.json` och `house.bin` på main, version 9) med `verktyg/husmodell_glb.py`. De gemensamma delarna ligger på exakt samma ställen som i den gamla modellen.
+  - Nytt i byggordningen (`akt_montering.py`):
+    - skivkåpan och omröraren med doseringen
+    - skärmregeln med skärmklämman
+    - LENNART-bokstäverna, som flyger in mot skålen
+    - servobrickan och brevlådan med lås
+    - takrännornas fästen
+  - Genomföringarna och servopackningen finns inte längre.
+  - Ett kuvert flyger in från förgrunden och glider ner i brevinkastet (15,0–16,1 s i monteringen), medan kameran är som närmast. Det har ett mjukt klick i ljudmixen.
+  - Luckans gångjärn har samma axel som i den gamla modellen (y −8 mm, z 32,2 mm), eftersom delarna i v9 har origo i husets nollpunkt.
+- **5.1 och utskriftsväggen (29/11):** 5.1 är bara Marcus film vid skrivaren (1000008083), från början och i normal fart. Den rullar vidare i den stora rutan uppe till vänster i väggen (`timelapse/rutor/9`, 25 rutor/s från 3,0 s). Kameran börjar så att rutan fyller bilden i höjdled (`D0` i `akt_utskrift.py`), och 5.1 är beskuret till samma utsnitt, så bytet syns inte. Stugans röda kropp (klipp 3) ligger nere till vänster, och elektroniklådan (klipp 1) är borttagen.
+  - Rutorna tas ut och graderas med `verktyg/timelapse_rutor.py`. Väggen renderas med `LENNART_CYCLES=1` (EEVEE startar inte i molnet) och visas med Standard i stället för AgX, eftersom klippen redan är graderade. 5.2 = rutorna 0–99, 5.3 = 100–249.
+- **Kortet uppe till vänster i 6.1 (29/11)** är Marcus klipp `1_all_24585` (kopplingar på ett kretskort, 0–9 s) i `kort/1.mp4`.
+- **Färggraderingen (29/11):** alla Marcus inspelade klipp får samma gradering (`verktyg/gradering.py`): lätt brusreducering, vitbalans och exponering mätta per klipp (grå-världen-metoden till 60 %, mellantonerna halvvägs mot samma nivå), en S-kurva med svartpunkten kvar, skuggor svagt mot petroleumblått och högdagrar mot varmt, vibrans, skärpning och en svag vinjett.
+  - 5.1 (`skrivaren_51.py`), 6.4 (`bakom_kulisserna.py`) och korten i 1.2 (`tre_rutor.py`) graderas direkt ur originalklippen. Korten i 6.4 och 1.2 får ingen vinjett.
+  - 1.1, 1.3 och 1.4 graderas som färdiga klipp (`verktyg/efterbehandla_klipp.py`), eftersom titelövergången, namnskylten och nötens fall redan är inbakade. Originalen sparas som `film/klipp_<nr>_fore_gradering.mp4`. Slutet av 0.6, där vändbrickorna visar balkongen, tonar in samma gradering, och 1.4 tonar ut den de sista 0,5 s, så att mörkret möter 2.1 som förut.
+  - Timelapse-klippen och skrivarfilmen i utskriftsväggen graderas när rutorna tas ut (`timelapse_rutor.py`). Inte graderat: byggklippen bakom huset i 6.1–6.2, som med flit är mjuka, mörka och kalla (`KLIPP_VF`).
+- **Inte uppdaterat:** 0.4 och övriga scener med huset använder fortfarande den gamla modellen (`lennarts-matstation.glb`).
+- **6.4 Bakom kulisserna (28–29/11):** `verktyg/bakom_kulisserna.py` klipper Marcus telefonfilmer från bygget på musikens slag (0,603 s, uppmätt med spektralt flöde). Scenen är 36 slag, alltså 9 takter.
+  - Ordningen: 3D-huset tonar över i det riktiga huset, sedan kylaren på Pi:n, elektroniken in i huset, nätdelen och flatkabeln i dubbel fart.
+  - Kamerafönstret (slag 14–26): två stående rutor överst visar förpackningen som klipps och bubblan, med textskylt. Sedan 29/11 är rutorna bredare (256 px), spelar hela tiden de syns i stället för att frysa, och kameraringen som tredje ruta är borttagen. Framför dem spelas samma sak upp i 3D (`fonster_3d.py`, Blender, genomskinlig bakgrund): kartan med SR44-batterier glider in, saxen klipper på slag 17–19, batteriet trillar ur, och bubblan flyger in i kameraringen och snäpper fast på slag 24.
+  - Därefter: fönstret på det riktiga huset i halv fart, taket lyfts över nötterna, och skärmen går från VÄNTAR PÅ BESÖKARE till ACCESS GRANTED på slag 31.
+  - Originalklippen ligger lokalt i `film/byggklipp/bakom/` och committas inte. 1000008151 (doseringstestet: stationen på hyllan släpper nötter ner i en låda) är sedan 29/11 med på slag 29–30, under "tester". Det är inzoomat mot vänster (`zoom` i `HEL`), eftersom en person står till höger i klippet. 8136 visar skärmens fönster, inte kamerans, och används inte.
+  - Klippningen granskades av en underagent i molnsessionen. Dess förslag om fönsterbilden, en skarpare bubbla (1000008141) och tätare rutor är genomförda.
+  - Musiken förlängs med de nio takterna före scenen (`ljudmix.mjs`, 30 ms övertoning i skarvarna). Därmed ligger låten och rösten i del 7 kvar mot bilden som förut. Ändras längden på 6.4 måste scenen fortsatt vara hela takter.
+- **1.2:** det vänstra kortet är sedan 29/11 Lennart framför tv:n när Marcus spelar (`1000008019.mp4` i trailermappen). `tre_rutor.py` kan nu beskära liggande klipp (zoom och utsnitt per kort).
 
 - **Rösten:** `verktyg/rost.py` jämnar ut nivån fras för fras och sänker andetag. Sedan `ljud/rostkedja.txt` i ffmpeg: klickborttagning, EQ, de-esser, multibandkompressor, kompressorer, lätt mättnad och limiter. Rösten ligger runt −19 LUFS och mixen runt −15 LUFS.
 - **Musiken:** viker i mellanregistret när rösten talar (`sidechaincompress` per band). Den börjar 1 s in i filmen (`MUSIK_IN` i `ljudmix.mjs`), eftersom titeln förlängdes 1 s den 17/11. Då ligger den kvar mot allt efter titeln, där byggklippen i 6.1 är lagda på slagen. Ändras längden på något före 1.1 ska `MUSIK_IN` ändras lika mycket.
