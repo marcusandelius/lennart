@@ -62,6 +62,7 @@ from sightings import SightingStore
 from clipdetect import MODELS as CLIP_MODELS, ClipDetector
 from cam2 import MAX_CHUNK as CAM2_MAX_CHUNK, Cam2
 from stats import ViewerStats
+from stills import StillCache
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
                   RESOLUTIONS, LiveRelay, Settings, clean_wifi, masked, validate_command)
 
@@ -145,6 +146,7 @@ relay = LiveRelay(settings)
 clips = ClipStore(DATA_DIR)
 stats = ViewerStats(DATA_DIR)
 hls = HlsRelay()
+still1, still2 = StillCache(), StillCache()   # stillbilder för skärmar med en videoavkodare (server/stills.py)
 sightings = SightingStore()
 clipdetect = ClipDetector(DATA_DIR, clips.path)
 cam2 = Cam2(DATA_DIR, clips, get_detector=lambda: clipdetect._model("yolov8n-oiv7"))
@@ -421,6 +423,14 @@ class Handler(BaseHTTPRequestHandler):
                 stats.session(sid)
             stats.viewers(relay.viewers + hls.viewer_count())
             self._send(200, hls.playlist().encode(), "application/vnd.apple.mpegurl", "no-cache, no-store")
+        elif path == "/hls/still.jpg":
+            # Stillbild av kamera 1, för den lilla bilden på skärmar som bara spelar en video åt gången.
+            latest = hls.latest() if settings.values["live_enabled"] and hls.available() else None
+            jpeg = still1.get(latest[0], lambda: latest[1]) if latest else None
+            if jpeg is None:
+                self._json(404, {"fel": "Ingen bild från stationen just nu"})
+            else:
+                self._send(200, jpeg, "image/jpeg", "no-store")
         elif path.startswith("/hls/") and path.endswith(".ts"):
             data = hls.segment(path[len("/hls/"):])
             if data is None:
@@ -473,12 +483,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(401, {"fel": "Inte inloggad"})
                 return
             self._json(200, cam2.info())
-        elif path == "/cam2/live.m3u8" or (path.startswith("/cam2/") and path.endswith(".ts")):
+        elif path in ("/cam2/live.m3u8", "/cam2/still.jpg") or (path.startswith("/cam2/") and path.endswith(".ts")):
             # Kamera 2 syns i adminvyn, och på startsidan när inställningen Visa kamera 2 publikt är på.
             if not settings.values["cam2_public"] and not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})
                 return
-            if path.endswith(".m3u8"):
+            if path.endswith(".jpg"):
+                # Stillbild av kamera 2, för skärmar som bara spelar en video åt gången (server/stills.py).
+                seg = cam2.latest_segment()
+                jpeg = still2.get(seg.name, seg.read_bytes) if seg else None
+                if jpeg is None:
+                    self._json(404, {"fel": "Ingen bild från kamera 2 just nu"})
+                else:
+                    self._send(200, jpeg, "image/jpeg", "no-store")
+            elif path.endswith(".m3u8"):
                 playlist = cam2.live_playlist()
                 if playlist is None:
                     self._json(404, {"fel": "Ingen video från kamera 2 just nu"})

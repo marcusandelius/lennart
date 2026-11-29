@@ -74,6 +74,14 @@ class HlsRelay:
                       f"/hls/{self.boot}-{s['seq']}.ts"]
         return "\n".join(lines) + "\n"
 
+    def latest(self) -> tuple[str, bytes] | None:
+        """Den senaste biten: (namn, bytes). För stillbilden, se server/stills.py."""
+        with self.lock:
+            if not self.segments:
+                return None
+            s = self.segments[-1]
+            return f"{self.boot}-{s['seq']}", s["data"]
+
     def segment(self, name: str) -> bytes | None:
         m = re.match(r"^([0-9a-f]{6})-(\d+)\.ts$", name)
         if not m or m.group(1) != self.boot:

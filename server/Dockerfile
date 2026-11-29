@@ -14,7 +14,7 @@ RUN pip install --no-cache-dir numpy==2.5.5 pillow==13.0.0 onnxruntime==1.32.0
 RUN useradd --create-home --uid 10001 lennart \
  && mkdir /data && chown lennart /data
 WORKDIR /app
-COPY app.py admin.py live.py clips.py stats.py hls.py sightings.py detect.py clipdetect.py cam2.py events.py species.py webbplats.py demo.html admin.html login.html clips.html kamera2.html tv.html ./
+COPY app.py admin.py live.py clips.py stats.py hls.py sightings.py detect.py clipdetect.py cam2.py stills.py events.py species.py webbplats.py demo.html admin.html login.html clips.html kamera2.html tv.html ./
 COPY site ./site
 COPY static ./static
 USER lennart

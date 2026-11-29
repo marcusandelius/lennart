@@ -347,6 +347,11 @@ class Cam2:
             out += seg
         return "\n".join(out) + "\n"
 
+    def latest_segment(self) -> Path | None:
+        """Den senaste färdiga biten, för stillbilden (server/stills.py)."""
+        segs = self.segments()
+        return self.segment_path(segs[-1]["name"]) if segs and self.connected() else None
+
     def segment_path(self, name: str) -> Path | None:
         if not re.match(r"^[0-9a-f]{8,32}_\d{5}\.ts$", name):
             return None

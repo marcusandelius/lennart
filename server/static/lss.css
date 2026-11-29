@@ -401,6 +401,11 @@ a.trailer:hover { border-color:var(--green); }
 .monitor.swapped #pipthumb { display:block; position:absolute; inset:auto; top:34px; right:8px; width:32%; height:auto; aspect-ratio:16/9; z-index:4; pointer-events:auto;
        border:1px solid var(--green-line); border-radius:6px; cursor:pointer; background:#020604; box-shadow:0 4px 18px rgba(0,0,0,.55); }
 .monitor.swapped #boxes, .monitor.swapped #osdai { display:none; }
+/* envideoläget (TV): den lilla bilden är en stillbild av den andra kameran, se lss.js */
+.pip img.pipstill { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.monitor.swapone #boxes, .monitor.swapone #osdai { display:none; }
+.monitor.swapone .pip .pipmotion { display:none; }
+.monitor.swapone .pip.moving { border-color:var(--green-line); box-shadow:none; }
 .monitor .osd, .monitor .msg, .monbtns { z-index:5; }
 @media (max-width:600px) { .pip, .monitor.swapped #pipthumb { width:40%; } }
 

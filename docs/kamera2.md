@@ -43,4 +43,19 @@ Inställningen **Sudda människor** (på från början). Servern packar upp kame
 
 ## Testklipp från båda kamerorna
 
-Kontrollrum → **Testklipp**: välj 30 s, 1, 2 eller 5 minuter och tryck **Spela in testklipp**. Stationen spelar in den tiden oavsett rörelse och om inspelningen är på (`record_test` i `pi/recorder.py`, högst 300 s), och kamera 2 spelar in samma tid från när knappen trycktes. När stationen har laddat upp sitt klipp paras de ihop i klippbiblioteket (märkta testklipp). Pågick ett rörelseklipp avslutas det, och testklippet börjar.
+Kontrollrum → **Testklipp**: välj 1, 5, 15, 30 eller 60 minuter och tryck **Spela in**. Stationen spelar in den tiden oavsett rörelse och om inspelningen är på (`record_test` i `pi/recorder.py`, högst 60 min), och kamera 2 spelar in samma tid. **Stoppa** avslutar i förtid.
+
+- **Delar om 5 minuter.** Långa testinspelningar delas upp i klipp på högst 5 minuter, på båda kamerorna. Går något fel förloras högst en del, och klippen blir lagom stora att ladda upp och spela.
+- **Klarar uppdateringar.** Sluttiden sparas i en fil (`testinspelning.json`) både på stationen och på servern. Startar programmet om, till exempel vid en deploy, fortsätter inspelningen med en ny del direkt.
+- **Avbrutna delar går att spela.** Stationen spelar in fragmenterad MP4. Stoppas ffmpeg mitt i en del sparas det som hann spelas in.
+- Delarna paras ihop med kamera 2:s del som startade inom en minut, och märks testklipp i klippbiblioteket.
+
+## Rörelsemätare i Kontrollrum
+
+Kortet **Rörelse** visar hur stor del av bilden som ändras just nu, i promille, för båda kamerorna. Det gula strecket är gränsen för inspelning, och rutan bredvid ändrar gränsen direkt (lägre = känsligare). Skalan går till 100 ‰. Stationen skickar sin rörelse med varje titt från modellen (ungefär en gång i sekunden) och kamera 2 varje sekund. Mätaren för kamera 1 visar rörelsen även när inspelning vid rörelse är av.
+
+## TV:n
+
+- **lennart.cam/tv** är en helskärmssida för TV:n: huvudbilden med AI-rutor, kamera 2 som liten bild med automatiskt byte, en rad med dagens nötter, nekade, hotnivå och senaste besök, och ACCESS-stämpeln i 10 s vid ett nytt besök. Klick ger helskärm, och muspekaren göms. Sidan laddar om sig själv när servern får en ny version (kollar var 60:e sekund).
+- **Casta** från Chrome på datorn: meny → Casta → Casta flik. Då är det datorns Chrome som spelar videon.
+- **Envideoläget.** Många TV-apparaters inbyggda webbläsare kan bara avkoda en video åt gången. Där visar startsidan och /tv bara den valda kameran som video, och den lilla bilden är en stillbild av den andra kameran som byts varannan sekund (`/hls/still.jpg` och `/cam2/still.jpg`, tas ur senaste videobiten med ffmpeg och sparas tills nästa bit kommer, se `server/stills.py`). Klick på den lilla bilden byter vinkel. Läget slås på av sig självt för kända TV-webbläsare och när huvudbilden fryser så fort kamera 2 startar. `?envideo=1` slår på och `?envideo=0` slår av, och valet sparas i webbläsaren.

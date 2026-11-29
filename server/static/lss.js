@@ -106,10 +106,15 @@
       img.onerror = () => { if (watching) stopLive(L.nosignal, L.error); };
       img.src = `/live.mjpg?s=${sid}&t=${Date.now()}`;
     }
-    function fallback() { if (!watching) return; stopMedia(); startMjpeg(); }
+    function fallback() {
+      if (!watching) return;
+      if (oneVideo && swapped) { setSwap(false); return; }   // kamera 2 slutade: tillbaka till kamera 1
+      stopMedia(); startMjpeg();
+    }
     async function startHls() {
       mode = "hls";
-      const url = `/hls/live.m3u8?s=${sid}`;
+      // I envideoläget spelar huvudbilden kamera 2 när besökaren bytt vinkel (se nedan).
+      const url = oneVideo && swapped ? "/cam2/live.m3u8" : `/hls/live.m3u8?s=${sid}`;
       video.onplaying = () => { video.hidden = false; playing(); };
       video.onerror = fallback;
       // hls.js i första hand: den vet vilken tid i videon som visas, så att rutorna hamnar rätt.
@@ -128,21 +133,58 @@
     // ---------- kamera 2: bild i bilden (PiP) ----------
     // Syns när kamera 2 sänder och admin har slagit på Visa kamera 2 publikt. Klick byter vinkel:
     // kamera 2 blir stor, och kamera 1 visas som en liten bild som ritas av från huvudbilden.
+    //
+    // Envideoläget: många TV-apparaters webbläsare kan bara avkoda en video åt gången. Där spelar
+    // huvudbilden den valda kameran som video, och den lilla bilden visar en stillbild av den andra
+    // kameran som byts varannan sekund (server/stills.py). Läget slås på av sig självt för kända
+    // TV-webbläsare, eller när huvudbilden fryser så fort kamera 2 startar. ?envideo=1 / ?envideo=0 tvingar.
     const pip = $("pip"), pipVideo = $("pipvideo"), thumb = $("pipthumb");
+    const pipLabel = pip.querySelector(".piplabel");
     let pipPlayer = null, pipOn = false, swapped = false, pipClosed = false;
     let autoSwapped = false, userChose = false, cam2Quiet = 0, cam2Motion = false;
+    const TV_UA = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT[A-Z]|Android TV|GoogleTV|Roku|VIDAA|NETTV|Viera|AQUOS|DTV/i;
+    let oneVideo = TV_UA.test(navigator.userAgent);
+    try {
+      const forced = new URLSearchParams(location.search).get("envideo");
+      if (forced === "1" || forced === "0") localStorage.setItem("lennart-envideo", forced);
+      const saved = localStorage.getItem("lennart-envideo");
+      if (saved === "1" || saved === "0") oneVideo = saved === "1";
+    } catch (e) { /* utan lagring: gissningen ovan gäller */ }
+    let still = null, stillTimer = null;
     function setSwap(on, auto = false) {
-      swapped = on; autoSwapped = on && auto; monitor.classList.toggle("swapped", on);
+      const changed = on !== swapped;
+      swapped = on; autoSwapped = on && auto;
+      monitor.classList.toggle(oneVideo ? "swapone" : "swapped", on);
       $("camlabel").textContent = on ? `${L.cam2}${auto ? ` · ${L.auto}` : ""}` : L.cam1;
+      if (oneVideo) {
+        pipLabel.textContent = on ? "CAM 01" : "CAM 02";
+        if (changed && watching && mode === "hls") { stopMedia(); showMsg(L.waking, ""); watching = true; startHls(); }
+        if (pipOn) stillLoad();
+      }
+    }
+    function stillLoad() {
+      // Den nya bilden laddas vid sidan av och byts in först när den är klar, så att det inte blinkar.
+      const next = new Image();
+      next.onload = () => { if (!pipOn || !oneVideo) return; still.src = next.src; if (!pipClosed) pip.hidden = false; };
+      next.src = `${swapped ? "/hls/still.jpg" : "/cam2/still.jpg"}?t=${Date.now()}`;
     }
     function pipStop() {
       pipOn = false;
       if (pipPlayer) { pipPlayer.destroy(); pipPlayer = null; }
       pipVideo.onplaying = null; pipVideo.removeAttribute("src"); pipVideo.load();
+      clearInterval(stillTimer); stillTimer = null;
       pip.hidden = true; setSwap(false);
     }
     async function pipStart() {
       pipOn = true;
+      if (oneVideo) {
+        if (!still) { still = document.createElement("img"); still.className = "pipstill"; still.alt = ""; pip.prepend(still); }
+        pipVideo.hidden = true; still.hidden = false;
+        stillLoad(); stillTimer = setInterval(stillLoad, 2000);
+        return;
+      }
+      if (still) still.hidden = true;
+      pipVideo.hidden = false;
       try { await loadHls(); } catch (e) { /* prova webbläsarens egen */ }
       if (!pipOn) return;
       pipVideo.onplaying = () => { if (pipOn && !pipClosed) pip.hidden = false; };
@@ -159,7 +201,23 @@
       if (want && !pipOn) pipStart(); else if (!want && pipOn) pipStop();
     }
     // Ett eget klick vinner: då byter sidan inte vinkel automatiskt längre för den här besökaren.
-    pip.addEventListener("click", e => { if (!e.target.closest("#pipclose, #pipthumb") && !swapped) { userChose = true; setSwap(true); } });
+    pip.addEventListener("click", e => {
+      if (e.target.closest("#pipclose, #pipthumb")) return;
+      if (oneVideo) { userChose = true; setSwap(!swapped); }   // den lilla bilden visar alltid den andra kameran
+      else if (!swapped) { userChose = true; setSwap(true); }
+    });
+    // Frågar huvudbilden när kamera 2 startar? Då kan webbläsaren bara spela en video: byt till envideoläget.
+    let lastMain = -1, lastPip = -1, stuck = 0;
+    setInterval(() => {
+      if (oneVideo || !pipOn || !watching || mode !== "hls" || document.hidden || swapped) { stuck = 0; return; }
+      const mainMoved = video.currentTime !== lastMain, pipMoved = pipVideo.currentTime !== lastPip;
+      lastMain = video.currentTime; lastPip = pipVideo.currentTime;
+      stuck = !mainMoved && pipMoved && pipVideo.currentTime > 0 ? stuck + 1 : 0;
+      if (stuck < 3) return;
+      oneVideo = true; stuck = 0;
+      try { localStorage.setItem("lennart-envideo", "1"); } catch (e) { /* gäller bara den här gången */ }
+      pipStop(); stopMedia(); showMsg(L.waking, ""); watching = true; startHls(); pipUpdate();
+    }, 2000);
     thumb.addEventListener("click", e => { e.stopPropagation(); userChose = true; setSwap(false); });
     // Rörelse på kamera 2: hämtas ofta medan den lilla bilden syns.
     setInterval(async () => {
@@ -178,7 +236,7 @@
     }, 3000);
     $("pipclose").addEventListener("click", e => { e.stopPropagation(); pipClosed = true; pipStop(); });
     setInterval(() => {   // den lilla bilden av kamera 1 medan kamera 2 är stor
-      if (!swapped) return;
+      if (!swapped || oneVideo) return;
       const el = mode === "hls" ? video : img;
       if (!(el.videoWidth || el.naturalWidth)) return;
       try { thumb.getContext("2d").drawImage(el, 0, 0, thumb.width, thumb.height); } catch (e) { /* nästa gång */ }

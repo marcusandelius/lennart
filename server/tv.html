@@ -34,7 +34,9 @@
   #stage.swapped .pip video { object-fit:contain; }
   #stage.swapped .pip .lbl, #stage.swapped .pip .mv { display:none; }
   #stage.swapped #thumb { display:block; position:absolute; top:5vw; right:1.5vw; width:27vw; height:auto; aspect-ratio:16/9; z-index:4; border:.2vw solid var(--line); background:#000; }
-  #stage.swapped #boxes { display:none; }
+  #stage.swapped #boxes, #stage.swapone #boxes { display:none; }
+  #stage.swapone .pip .mv { display:none; } #stage.swapone .pip.moving { border-color:var(--line); }
+  .pip img.still { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .ticker { position:absolute; left:0; right:0; bottom:0; z-index:5; display:flex; gap:3vw; align-items:center; padding:1vw 1.5vw;
             background:linear-gradient(transparent, rgba(6,18,11,.92) 40%); font-size:1.4vw; font-weight:700; letter-spacing:.06em; }
   .ticker b { color:#fff; margin-left:.5vw; } .ticker .d b { color:var(--red); } .ticker .g b { color:var(--green); }
@@ -99,11 +101,17 @@
       mode = "hls";
       await loadHls().catch(() => {});
       video.onplaying = () => { video.hidden = false; playing(); };
+      // I envideoläget visar huvudbilden kamera 2 när den är vald (se nedan).
+      const url = oneVideo && swapped ? "/cam2/live.m3u8" : `/hls/live.m3u8?s=${sid}`;
       if (window.Hls && Hls.isSupported()) {
         player = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5, maxBufferLength: 10, backBufferLength: 10 });
-        player.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) { mode = null; setTimeout(startMain, 3000); } });
-        player.loadSource(`/hls/live.m3u8?s=${sid}`); player.attachMedia(video);
-      } else video.src = `/hls/live.m3u8?s=${sid}`;
+        player.on(Hls.Events.ERROR, (_e, d) => {
+          if (!d.fatal) return;
+          if (oneVideo && swapped) { setSwap(false); return; }
+          mode = null; setTimeout(startMain, 3000);
+        });
+        player.loadSource(url); player.attachMedia(video);
+      } else video.src = url;
       video.play().catch(() => {});
     } else {
       mode = "mjpeg";
@@ -113,10 +121,47 @@
   }
 
   // ---------- kamera 2: bild i bilden, byter själv när bara kamera 2 ser rörelse ----------
-  function setSwap(on) { swapped = on; stage.classList.toggle("swapped", on); $("camname").textContent = on ? "CAM 02 · ANNAN VINKEL" : "CAM 01 · UTEPLATSEN"; }
-  function pipStop() { pipOn = false; if (pipPlayer) { pipPlayer.destroy(); pipPlayer = null; } pipVideo.removeAttribute("src"); pipVideo.load(); pip.hidden = true; setSwap(false); }
+  // Envideoläget: många TV-webbläsare kan bara avkoda en video åt gången. Då spelar huvudbilden den
+  // valda kameran och den lilla bilden är en stillbild av den andra, som byts varannan sekund
+  // (server/stills.py). Slås på för kända TV-webbläsare, eller när huvudbilden fryser när kamera 2 startar.
+  // ?envideo=1 / ?envideo=0 tvingar läget (sparas i webbläsaren, gemensamt med startsidan).
+  const TV_UA = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT[A-Z]|Android TV|GoogleTV|Roku|VIDAA|NETTV|Viera|AQUOS|DTV/i;
+  let oneVideo = TV_UA.test(navigator.userAgent), still = null, stillTimer = null;
+  try {
+    const forced = new URLSearchParams(location.search).get("envideo");
+    if (forced === "1" || forced === "0") localStorage.setItem("lennart-envideo", forced);
+    const saved = localStorage.getItem("lennart-envideo");
+    if (saved === "1" || saved === "0") oneVideo = saved === "1";
+  } catch (e) {}
+  function setSwap(on) {
+    const changed = on !== swapped;
+    swapped = on; stage.classList.toggle(oneVideo ? "swapone" : "swapped", on);
+    $("camname").textContent = on ? "CAM 02 · ANNAN VINKEL" : "CAM 01 · UTEPLATSEN";
+    if (oneVideo) {
+      pip.querySelector(".lbl").textContent = on ? "CAM 01" : "CAM 02";
+      if (changed && mode === "hls") { $("msg").hidden = false; startMain(); }
+      if (pipOn) stillLoad();
+    }
+  }
+  function stillLoad() {
+    const next = new Image();
+    next.onload = () => { if (pipOn && oneVideo) { still.src = next.src; pip.hidden = false; } };
+    next.src = `${swapped ? "/hls/still.jpg" : "/cam2/still.jpg"}?t=${Date.now()}`;
+  }
+  function pipStop() {
+    pipOn = false; if (pipPlayer) { pipPlayer.destroy(); pipPlayer = null; }
+    pipVideo.removeAttribute("src"); pipVideo.load(); clearInterval(stillTimer); stillTimer = null;
+    pip.hidden = true; setSwap(false);
+  }
   async function pipStart() {
-    pipOn = true; await loadHls().catch(() => {});
+    pipOn = true;
+    if (oneVideo) {
+      if (!still) { still = document.createElement("img"); still.className = "still"; still.alt = ""; pip.prepend(still); }
+      pipVideo.hidden = true; still.hidden = false;
+      stillLoad(); stillTimer = setInterval(stillLoad, 2000);
+      return;
+    }
+    await loadHls().catch(() => {});
     if (!pipOn) return;
     pipVideo.onplaying = () => { if (pipOn) pip.hidden = false; };
     if (window.Hls && Hls.isSupported()) {
@@ -136,8 +181,20 @@
     if (!swapped && live.cam2_motion && !mainBusy) setSwap(true);
     else if (swapped && (cam2Quiet >= 3 || mainBusy)) setSwap(false);
   }
+  // Fryser huvudbilden när kamera 2 spelar? Då klarar webbläsaren bara en video: byt till envideoläget.
+  let lastMain = -1, lastPip = -1, stuck = 0;
   setInterval(() => {
-    if (!swapped) return;
+    if (oneVideo || !pipOn || mode !== "hls" || swapped) { stuck = 0; return; }
+    const mainMoved = video.currentTime !== lastMain, pipMoved = pipVideo.currentTime !== lastPip;
+    lastMain = video.currentTime; lastPip = pipVideo.currentTime;
+    stuck = !mainMoved && pipMoved && pipVideo.currentTime > 0 ? stuck + 1 : 0;
+    if (stuck < 3) return;
+    oneVideo = true; stuck = 0;
+    try { localStorage.setItem("lennart-envideo", "1"); } catch (e) {}
+    pipStop(); startMain(); pipTick();
+  }, 2000);
+  setInterval(() => {
+    if (!swapped || oneVideo) return;
     const el = mode === "hls" ? video : img;
     if (el.videoWidth || el.naturalWidth) try { $("thumb").getContext("2d").drawImage(el, 0, 0, 480, 270); } catch (e) {}
   }, 200);
