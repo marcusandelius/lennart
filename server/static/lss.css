@@ -103,7 +103,13 @@ button { font:inherit; color:inherit; }
 .osd.ai { top:34px; left:8px; color:var(--green); }   /* visar att AI-rutorna är på, även när inget syns */
 .osd.tl { top:8px; left:8px; } .osd.tr { top:8px; right:8px; font-variant-numeric:tabular-nums; }
 .osd.bl { bottom:8px; left:8px; display:flex; align-items:center; gap:6px; color:var(--red); background:none; }
-.osd.bl::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--red); animation:puls 1.6s ease-in-out infinite; }
+.osd.bl::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--red); }
+/* livetecknet (static/livetecken.js): pricken blinkar i takt med videon, gul när bilden står still */
+.osd.bl.off::before, .pip .pipdot.off { opacity:.2; }
+.osd.bl.still { color:#ffd23f; background:rgba(6,18,11,.72); }
+.osd.bl.still::before, .pip .pipdot.still { background:#ffd23f; }
+.pip .pipdot { position:absolute; right:6px; bottom:6px; width:8px; height:8px; border-radius:50%; background:var(--red); pointer-events:none; }
+.monitor.swapped .pip .pipdot { display:none; }
 .monitor .msg {
   position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.4rem;
   text-align:center; padding:1rem; font-family:var(--mono); color:var(--text);

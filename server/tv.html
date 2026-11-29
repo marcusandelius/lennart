@@ -23,7 +23,11 @@
   .osd { position:absolute; font-weight:700; letter-spacing:.06em; background:rgba(6,18,11,.75); padding:.35vw .7vw; font-size:1.25vw; z-index:5; }
   .tl { top:1.5vw; left:1.5vw; } .tr { top:1.5vw; right:1.5vw; font-variant-numeric:tabular-nums; }
   .tl .org { color:var(--dim); }
-  .rec { color:var(--red); } .rec::before { content:"● "; animation:puls 1.6s ease-in-out infinite; }
+  .rec { color:var(--red); } .rec::before { content:"● "; }
+  .rec.off::before, .pip .pdot.off { opacity:.2; }               /* livetecknet: static/livetecken.js */
+  .rec.still { color:#ffd23f; } .pip .pdot.still { background:#ffd23f; }
+  .pip .pdot { position:absolute; right:.5vw; bottom:.5vw; width:.6vw; height:.6vw; border-radius:50%; background:var(--red); }
+  #stage.swapped .pip .pdot { display:none; }
   @keyframes puls { 50% { opacity:.3; } }
   .pip { position:absolute; top:5vw; right:1.5vw; width:27vw; aspect-ratio:16/9; z-index:4; border:.2vw solid var(--line); background:#000; overflow:hidden; }
   .pip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
@@ -61,7 +65,7 @@
   <canvas id="boxes" aria-hidden="true"></canvas>
   <div class="pip" id="pip" hidden>
     <video id="pipvideo" muted autoplay playsinline disablepictureinpicture></video>
-    <span class="lbl">CAM 02</span><span class="mv">RÖRELSE</span>
+    <span class="lbl">CAM 02</span><span class="mv">RÖRELSE</span><span class="pdot"></span>
     <canvas id="thumb" width="480" height="270"></canvas>
   </div>
   <div class="osd tl"><span class="org">LENNART SECURITY SYSTEMS ·</span> <span id="camname">CAM 01 · UTEPLATSEN</span> <span class="rec" id="rec" hidden>REC</span></div>
@@ -77,6 +81,7 @@
   </div>
 </div>
 <script src="/static/detbox.js?v={{server_version}}"></script>
+<script src="/static/livetecken.js?v={{server_version}}"></script>
 <script>
   // TV-läget: samma video, rutor och logg som startsidan, gjort för stor skärm utan knappar.
   // Laddar om sig själv när servern får en ny version, så att TV:n aldrig behöver röras.
@@ -138,7 +143,7 @@
   // (server/stills.py). Slås på för kända TV-webbläsare, eller när huvudbilden fryser när kamera 2 startar.
   // ?envideo=1 / ?envideo=0 tvingar läget (sparas i webbläsaren, gemensamt med startsidan).
   const TV_UA = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT[A-Z]|Android TV|GoogleTV|Roku|VIDAA|NETTV|Viera|AQUOS|DTV/i;
-  let oneVideo = TV_UA.test(navigator.userAgent), still = null, stillTimer = null;
+  let oneVideo = TV_UA.test(navigator.userAgent), still = null, stillTimer = null, stillAt = 0, liveAt = 0;
   try {
     const forced = new URLSearchParams(location.search).get("envideo");
     if (forced === "1" || forced === "0") localStorage.setItem("lennart-envideo", forced);
@@ -157,7 +162,7 @@
   }
   function stillLoad() {
     const next = new Image();
-    next.onload = () => { if (pipOn && oneVideo) { still.src = next.src; pip.hidden = false; } };
+    next.onload = () => { if (pipOn && oneVideo) { still.src = next.src; stillAt = Date.now(); pip.hidden = false; } };
     next.src = `${swapped ? "/hls/still.jpg" : "/cam2/still.jpg"}?t=${Date.now()}`;
   }
   function pipStop() {
@@ -217,7 +222,7 @@
   async function refresh() {
     try {
       const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
-      live = info;
+      live = info; liveAt = Date.now();
       if (Date.now() - lastVersionCheck > 60000) {
         lastVersionCheck = Date.now();
         // Servern berättar sin version i statusen. Ny version: ladda om TV-sidan.
@@ -280,6 +285,19 @@
     } catch (e) {}
   }
   today(); setInterval(today, 4000);
+
+  // ---------- livetecknet: REC blinkar i takt med videon som syns, STÅR STILL när den fryser ----------
+  const mjpegAge = () => ({ age: live.last_frame_age_s == null ? null : live.last_frame_age_s + (Date.now() - liveAt) / 1000, limit: 10 });
+  Livetecken.watch($("rec"), () => {
+    if (!mode || !$("msg").hidden) return null;
+    if (swapped && !oneVideo) return pipVideo;
+    return mode === "hls" ? video : mjpegAge();
+  }, { live: "REC", still: "STÅR STILL" });
+  Livetecken.watch(pip.querySelector(".pdot"), () => {
+    if (!pipOn || pip.hidden) return null;
+    if (oneVideo) return { age: stillAt ? (Date.now() - stillAt) / 1000 : null };
+    return pipVideo;
+  });
 
   // ---------- klick på den lilla bilden byter kamera ----------
   pip.addEventListener("click", e => {

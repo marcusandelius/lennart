@@ -207,6 +207,13 @@
   .apip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .apiplabel { position:absolute; left:4px; top:4px; font-family:var(--mono); font-weight:700; font-size:.62rem; color:var(--bright); background:rgba(6,18,11,.72); padding:1px 5px; pointer-events:none; }
   .apip #apipthumb { display:none; }
+  /* livetecknet (static/livetecken.js): pricken blinkar i takt med videon, gul när bilden står still */
+  .camwrap .lt { position:absolute; left:8px; bottom:8px; z-index:5; display:flex; align-items:center; gap:6px; font-family:var(--mono); font-weight:700; font-size:.7rem; color:#ff6b5e; background:rgba(6,18,11,.72); padding:1px 6px; border-radius:4px; pointer-events:none; }
+  .camwrap .lt::before, .ltdot { content:""; width:8px; height:8px; border-radius:50%; background:#ff6b5e; }
+  .ltdot { position:absolute; right:6px; bottom:6px; pointer-events:none; }
+  .camwrap .lt.off::before, .ltdot.off { opacity:.2; }
+  .camwrap .lt.still { color:#ffd23f; } .camwrap .lt.still::before, .ltdot.still { background:#ffd23f; }
+  .camwrap.swapped .ltdot { display:none; }
   .apip.moving { border-color:var(--green); box-shadow:0 0 0 2px var(--green), 0 4px 18px rgba(0,0,0,.55); }
   .camwrap.swapped .apip.moving { box-shadow:none; }
   .camwrap.swapped .apip { top:0; right:0; width:100%; height:100%; border:0; border-radius:10px; cursor:default; box-shadow:none; }
@@ -295,9 +302,11 @@
             <div class="camwrap">
               <img id="ovcam" alt="Livebild från kameran vid matstationen" hidden>
               <canvas id="ovboxes" aria-hidden="true"></canvas>
+              <span class="lt" id="ovlt" hidden>LIVE</span>
               <div class="apip" id="apip" hidden title="Kamera 2. Klicka för att byta vinkel.">
                 <video id="apipvideo" muted autoplay playsinline aria-label="Kamera 2"></video>
                 <span class="apiplabel">CAM 02</span>
+                <span class="ltdot" id="apipdot" hidden></span>
                 <canvas id="apipthumb" width="320" height="180" title="Tillbaka till kamera 1"></canvas>
               </div>
               <div class="camoff" id="ovcamoff">Kameran visas inte just nu.</div>
@@ -1089,6 +1098,7 @@
 <p id="toast" role="status" aria-live="polite"></p>
 
 <script src="/static/detbox.js"></script>
+<script src="/static/livetecken.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const $$ = sel => document.querySelectorAll(sel);
@@ -1904,6 +1914,14 @@
     await command({ action: "record_test", seconds: 0 }, "Stoppa testinspelningen");
   });
 
+  // ---------- livetecknet i Kontrollrum ----------
+  // Stationens bild är MJPEG: den säger inget om varje bild, så serverns senaste bild avgör.
+  let ovAge = null, ovAgeAt = 0;
+  const ovMjpeg = () => $("ovcam").hidden ? null : { age: ovAge == null ? null : ovAge + (Date.now() - ovAgeAt) / 1000, limit: 12 };
+  const ovSwapped = () => $("apip").closest(".camwrap").classList.contains("swapped");
+  Livetecken.watch($("ovlt"), () => ovSwapped() ? $("apipvideo") : ovMjpeg(), { live: "LIVE", still: "STÅR STILL" });
+  Livetecken.watch($("apipdot"), () => $("apip").hidden || ovSwapped() ? null : $("apipvideo"));
+
   // ---------- kamera 2 som bild i bilden i Kontrollrum ----------
   let apipPlayer = null, apipOn = false;
   function apipSwap(on) { $("apip").closest(".camwrap").classList.toggle("swapped", on); }
@@ -2134,6 +2152,7 @@
     renderWifi(s.wifi, rep, on);
     renderProblems(s, rep, on);
     showTestState(s.test, rep, on);
+    ovAge = s.live.last_frame_age_s; ovAgeAt = Date.now();
   }
 
   load();

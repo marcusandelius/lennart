@@ -75,7 +75,7 @@
   // =====================================================================
   function livePage() {
     const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
-    let live = { enabled: false }, stationOnline = false, watching = false, startedAt = 0;
+    let live = { enabled: false }, liveAt = 0, stationOnline = false, watching = false, startedAt = 0;
     let mode = null, player = null, hlsBroken = false, hlsTimer = null;
     const img = $("liveimg"), video = $("livevideo"), msg = $("livemsg"), monitor = $("monitor");
 
@@ -162,7 +162,7 @@
       const saved = localStorage.getItem("lennart-envideo");
       if (saved === "1" || saved === "0") oneVideo = saved === "1";
     } catch (e) { /* utan lagring: gissningen ovan gäller */ }
-    let still = null, stillTimer = null;
+    let still = null, stillTimer = null, stillAt = 0;
     function setSwap(on, auto = false) {
       const changed = on !== swapped;
       swapped = on; autoSwapped = on && auto;
@@ -177,7 +177,7 @@
     function stillLoad() {
       // Den nya bilden laddas vid sidan av och byts in först när den är klar, så att det inte blinkar.
       const next = new Image();
-      next.onload = () => { if (!pipOn || !oneVideo) return; still.src = next.src; if (!pipClosed) pip.hidden = false; };
+      next.onload = () => { if (!pipOn || !oneVideo) return; still.src = next.src; stillAt = Date.now(); if (!pipClosed) pip.hidden = false; };
       next.src = `${swapped ? "/hls/still.jpg" : "/cam2/still.jpg"}?t=${Date.now()}`;
     }
     function pipStop() {
@@ -254,6 +254,23 @@
       try { thumb.getContext("2d").drawImage(el, 0, 0, thumb.width, thumb.height); } catch (e) { /* nästa gång */ }
     }, 200);
 
+    // Livetecknet: REC-pricken blinkar i takt med videon som syns och blir STÅR STILL när den fryser
+    // (static/livetecken.js). MJPEG säger inget om varje bild, så där används serverns senaste bild.
+    const mjpegAge = () => ({ age: live.last_frame_age_s == null ? null : live.last_frame_age_s + (Date.now() - liveAt) / 1000, limit: 16 });
+    if (window.Livetecken) {
+      Livetecken.watch($("osdrec"), () => {
+        if (!watching || !mode || !msg.hidden) return null;
+        if (swapped && !oneVideo) return pipVideo;            // kamera 2 täcker bilden
+        return mode === "hls" ? video : mjpegAge();
+      }, { live: "REC", still: L.still });
+      Livetecken.watch(pip.querySelector(".pipdot"), () => {
+        if (!pipOn || pip.hidden) return null;
+        if (oneVideo) return { age: stillAt ? (Date.now() - stillAt) / 1000 : null };
+        if (swapped) return mode === "hls" ? video : mjpegAge();   // den lilla bilden är kamera 1
+        return pipVideo;
+      });
+    }
+
     function startLive() {
       if (watching || document.hidden || !live.enabled || !stationOnline) return;
       watching = true; startedAt = Date.now();
@@ -276,7 +293,7 @@
     async function refreshLive() {
       try {
         const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
-        live = info; stationOnline = st.online;
+        live = info; liveAt = Date.now(); stationOnline = st.online;
         if (watching && !live.enabled) stopLive(L.nosignal, L.off);
         else if (watching && !stationOnline) stopLive(L.nosignal, L.offline);
         else if (watching && mode === "mjpeg" && live.hls && live.hls.available && !hlsBroken) { watching = false; stopMedia(); startLive(); }

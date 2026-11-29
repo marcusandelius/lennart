@@ -55,6 +55,10 @@ Kontrollrum → **Testklipp**: välj 1, 5, 15, 30 eller 60 minuter och tryck **S
 
 Kortet **Rörelse** visar hur stor del av bilden som ändras just nu, i promille, för båda kamerorna. Det gula strecket är gränsen för inspelning, och rutan bredvid ändrar gränsen direkt (lägre = känsligare). Skalan går till 100 ‰. Stationen skickar sin rörelse med varje titt från modellen (ungefär en gång i sekunden) och kamera 2 varje sekund. Mätaren för kamera 1 visar rörelsen även när inspelning vid rörelse är av.
 
+## Livetecknet
+
+Pricken vid **REC** (startsidan och /tv), **LIVE** (Kontrollrum) och den lilla pricken nere till höger i bilden i bilden blinkar i takt med videons egen tid, varje halv sekund. Den bygger på hur många bilder webbläsaren faktiskt har avkodat, inte på en klocka i sidan. Kommer inga nya bilder på 3 sekunder slutar pricken blinka och texten blir gul **STÅR STILL**. För MJPEG-bilden (Kontrollrum, och reserv när videon inte går) avgör serverns senaste bild från stationen. Se `server/static/livetecken.js`.
+
 ## TV:n
 
 - **lennart.cam/tv** är en helskärmssida för TV:n: huvudbilden med AI-rutor, kamera 2 som liten bild med automatiskt byte, en rad med dagens nötter, nekade, hotnivå och senaste besök, och ACCESS-stämpeln i 10 s vid ett nytt besök. Klick ger helskärm, och muspekaren göms. Sidan laddar om sig själv när servern får en ny version (kollar var 60:e sekund).

@@ -13,6 +13,7 @@
         <video id="pipvideo" muted autoplay playsinline disablepictureinpicture aria-label="{{t:cam2_label}}"></video>
         <span class="piplabel" aria-hidden="true">CAM 02</span>
         <span class="pipmotion" aria-hidden="true">{{t:pip_motion}}</span>
+        <span class="pipdot" aria-hidden="true"></span>
         <button type="button" class="pipclose" id="pipclose" aria-label="{{t:pip_close}}">×</button>
         <canvas id="pipthumb" width="320" height="180" title="{{t:pip_back}}"></canvas>
       </div>
@@ -89,3 +90,4 @@
   </div>
 </div>
 <script src="/static/detbox.js?v={{v:server_version}}"></script>
+<script src="/static/livetecken.js?v={{v:server_version}}"></script>
