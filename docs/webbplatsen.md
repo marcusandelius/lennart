@@ -97,3 +97,6 @@ Utöver modellen ritar visaren (inte i 3D-filerna): **skärmen** bakom glaset, s
 
 Briefingen på startsidan tar hänsyn till solen. Ekorrar är dagdjur och ser dåligt i mörker, så före soluppgången står det att Lennart sover, och efter solnedgången att han har gått och lagt sig och när solen går upp igen. Tiderna räknas ut på servern med solekvationen (`sun_times` i `server/events.py`, noggrann på ett par minuter) för en ungefärlig ort, **Linköping** (Marcus, 2026-11-29). Stationens exakta position används aldrig. `/api/today` har också fältet `sun`.
 
+## Paus i sändningen
+
+När kamerorna inte går att visa (stationen hörs inte av, livebilden är avstängd eller bilden kan inte visas) visar monitorn ett lugnt läge i stället för ett felmeddelande: **PAUS I SÄNDNINGEN**, "Kameran vilar ögonen en stund. Lennart klarar sig fint utan publik." och längst ner "Bilden kommer tillbaka av sig själv.". Bakom texten syns den senaste bilden från loggen svagt, eller huset i 3D om loggen är tom, och en grön prick andas långsamt. Knapparna för AI-rutor och helskärm döljs så länge. Formuleringen valdes av Marcus 2026-11-29: ingen ska tro att något är fel.
