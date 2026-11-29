@@ -203,6 +203,10 @@
   #toast.show { opacity:1; transform:translate(-50%, 0); }
   #toast.ok { background:var(--granted); color:#fff; } #toast.no { background:var(--denied); color:#fff; }
   /* Nya delar i kontrollrummet */
+  .cam2view { position:relative; margin:.2rem 0 .2rem; }
+  .cam2view video { width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; display:block; object-fit:contain; }
+  .cam2link { display:grid; gap:.4rem; margin-top:.6rem; }
+  .cam2link code { word-break:break-all; padding:.5rem .6rem; background:var(--deep); border:1px solid var(--line); border-radius:8px; }
   .problems { display:grid; gap:.4rem; }
   .problems:empty { display:none; }
   .problem { display:flex; gap:.6rem; align-items:flex-start; padding:.6rem .8rem; border-radius:10px; border:1px solid var(--line-2); background:var(--paper); }
@@ -409,6 +413,46 @@
           </select>
           <p class="hint">Automatisk börjar på bästa nivån och går ner ett steg direkt om uppladdningen eller kodningen inte hinner med, eller om stationen blir varmare än 80 °C. Efter en minut utan problem går den upp ett steg igen.</p></div>
         </div>
+      </div>
+      <div class="card" id="cam2card">
+        <h2>Kamera 2</h2>
+        <p class="lead">En webbkamera på en annan dator, som filmar från en annan vinkel. Datorn öppnar en kopplingslänk i webbläsaren och skickar video hit. Den visas bara här i adminvyn tills vidare.</p>
+        <div class="status" id="cam2status"><span class="dot"></span><p>–</p></div>
+        <div class="cam2view">
+          <video id="cam2video" muted playsinline autoplay hidden></video>
+          <div class="camoff" id="cam2off">Kamera 2 visas inte just nu.</div>
+        </div>
+        <div class="buttons"><button type="button" class="secondary" id="cam2btn">Visa kamera 2</button></div>
+        <div class="field">
+          <span class="label" id="cam2rotlabel">Vridning</span>
+          <div><div class="seg" role="radiogroup" aria-labelledby="cam2rotlabel">
+            <label><input type="radio" name="cam2_rotation" value="0" data-key="cam2_rotation" data-type="int"><span>0°</span></label>
+            <label><input type="radio" name="cam2_rotation" value="90" data-key="cam2_rotation" data-type="int"><span>90°</span></label>
+            <label><input type="radio" name="cam2_rotation" value="180" data-key="cam2_rotation" data-type="int"><span>180°</span></label>
+            <label><input type="radio" name="cam2_rotation" value="270" data-key="cam2_rotation" data-type="int"><span>270°</span></label>
+          </div>
+          <p class="hint">Vrider bilden medsols. 180° om kameran sitter upp och ner. Strömmen börjar om av sig själv, och den nya vridningen syns efter några sekunder.</p></div>
+        </div>
+        <label class="switch"><div><b>Spela in med stationen</b><span>När stationen spelar in ett klipp sparas samma tid från kamera 2, och klippen paras ihop i klippbiblioteket.</span></div><input type="checkbox" data-key="cam2_with_station"></label>
+        <label class="switch"><div><b>Spela in vid egen rörelse</b><span>Kamera 2 letar själv efter rörelse i webbläsaren och spelar in, även när stationen inte ser något.</span></div><input type="checkbox" data-key="cam2_motion"></label>
+        <div class="field">
+          <label for="cam2_motion_sensitivity">Rörelsegräns</label>
+          <div><span class="inline"><input type="number" id="cam2_motion_sensitivity" data-key="cam2_motion_sensitivity" data-label="Rörelsegränsen för kamera 2"><span class="unit">‰ av bilden</span></span><p class="hint">Lägre = känsligare. Kameradatorns sida visar rörelsen just nu, så att gränsen kan provas fram.</p></div>
+        </div>
+        <details class="more">
+          <summary>Koppla en dator</summary>
+          <p class="hint">Skapa en länk och öppna den i Chrome, Edge eller Firefox på datorn med webbkameran. Länken ger bara rätt att skicka bild. En ny länk ersätter den gamla, och Återkalla stänger av kamera 2 direkt.</p>
+          <div class="buttons">
+            <button type="button" id="cam2pair">Skapa kopplingslänk</button>
+            <button type="button" class="secondary" id="cam2revoke">Återkalla</button>
+          </div>
+          <p class="hint" id="cam2paired"></p>
+          <div class="cam2link" id="cam2linkbox" hidden>
+            <code id="cam2link"></code>
+            <button type="button" class="secondary" id="cam2copy">Kopiera</button>
+            <p class="hint">Länken visas bara nu. Spara den inte någon annanstans.</p>
+          </div>
+        </details>
       </div>
       <div class="card">
         <h2>Livebild för besökarna</h2>
@@ -1680,6 +1724,7 @@
     // Systemfliken ber stationen om en färsk wifilista om den senaste är äldre än en minut.
     if (name === "system" && (wifiAge === null || wifiAge > 60)) wifiCommand({ action: "wifi_refresh" }, "Hämta wifi");
     if (name === "kontrollrum") loadToday();
+    if (name === "video") pollCam2(); else cam2Stop();
     if (scrollTo) setTimeout(() => $(scrollTo).scrollIntoView({ block: "start" }), 50);
   }
   tabs.forEach((t, i) => {
@@ -1693,6 +1738,57 @@
 
   function stopPreview() {}   // förhandsvisningen finns nu bara i Kontrollrum (kamerabilden där)
   $$("[data-jump]").forEach(b => b.addEventListener("click", () => $(b.dataset.jump).scrollIntoView({ behavior: "smooth", block: "start" })));
+
+
+  // ---------- kamera 2 (server/cam2.py, sidan /kamera2) ----------
+  let cam2Player = null;
+  async function pollCam2() {
+    if (currentTab !== "video" || document.hidden) return;
+    try {
+      const r = await fetch("/api/admin/cam2", { cache: "no-store" });
+      if (!r.ok) return;
+      const c = await r.json();
+      const state = !c.paired ? undefined : c.connected;
+      setStatus("cam2status", state,
+        !c.paired ? "Ingen dator kopplad. Skapa en kopplingslänk nedan." : c.connected ? "Kamera 2 sänder." : "Kamera 2 sänder inte just nu.",
+        [c.client, c.connected ? `${c.kbps_in} kbit/s in` : (c.last_chunk_age_s != null ? `senaste bit för ${ago(c.last_chunk_age_s)}` : ""),
+         c.buffer_s ? `${Math.round(c.buffer_s / 60)} min sparat för klipp` : "", c.motion ? "ser rörelse" : "",
+         c.recent_clips && c.recent_clips.length ? `${c.recent_clips.length} klipp sedan servern startade` : "", c.error].filter(Boolean).join(" · "));
+      $("cam2paired").textContent = c.paired ? `Kopplad sedan ${new Date(c.paired_at).toLocaleString("sv-SE")}.` : "Ingen dator är kopplad.";
+      $("cam2revoke").hidden = !c.paired;
+    } catch (e) { /* nästa gång */ }
+  }
+  setInterval(pollCam2, 5000);
+  function cam2Stop() {
+    if (cam2Player) { cam2Player.destroy(); cam2Player = null; }
+    const v = $("cam2video"); v.removeAttribute("src"); v.load(); v.hidden = true; $("cam2off").hidden = false; $("cam2btn").textContent = "Visa kamera 2";
+  }
+  async function cam2Start() {
+    const v = $("cam2video");
+    if (!window.Hls) await new Promise((ok, fail) => { const el = document.createElement("script"); el.src = "/static/hls.light.min.js"; el.onload = ok; el.onerror = fail; document.head.append(el); });
+    if (window.Hls && Hls.isSupported()) {
+      cam2Player = new Hls({ liveSyncDurationCount: 2, maxBufferLength: 10 });
+      cam2Player.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) { toast("Kamera 2 kunde inte visas just nu.", "no"); cam2Stop(); } });
+      cam2Player.loadSource("/cam2/live.m3u8"); cam2Player.attachMedia(v);
+    } else v.src = "/cam2/live.m3u8";
+    v.hidden = false; $("cam2off").hidden = true; $("cam2btn").textContent = "Stäng kamera 2";
+    v.play().catch(() => {});
+  }
+  $("cam2btn").addEventListener("click", () => { if ($("cam2video").hidden) cam2Start().catch(() => toast("Kamera 2 kunde inte visas.", "no")); else cam2Stop(); });
+  $("cam2pair").addEventListener("click", async () => {
+    if (!confirm("Skapa en ny kopplingslänk? En dator som redan är kopplad slutar sända och behöver den nya länken.")) return;
+    const { ok, s } = await post("/api/admin/cam2/pair", {});
+    if (!ok) { toast(s.fel || "Det gick inte.", "no"); return; }
+    $("cam2link").textContent = location.origin + s.link; $("cam2linkbox").hidden = false; pollCam2();
+  });
+  $("cam2copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("cam2link").textContent); toast("Länken är kopierad.", "ok"); } catch (e) { toast("Markera och kopiera länken för hand.", "no"); }
+  });
+  $("cam2revoke").addEventListener("click", async () => {
+    if (!confirm("Återkalla kopplingen? Kamera 2 slutar sända direkt.")) return;
+    const { ok } = await post("/api/admin/cam2/revoke", {});
+    if (ok) { $("cam2linkbox").hidden = true; cam2Stop(); toast("Kopplingen är återkallad.", "ok"); pollCam2(); }
+  });
 
   // ---------- i dag: loggen från webbplatsen ----------
   const hhmm = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });

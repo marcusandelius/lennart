@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamera 2 · lennart.cam</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/static/logo.webp">
+<link rel="stylesheet" href="/static/admin.css">
+<style>
+  body { padding-bottom:0; }
+  main { padding:1rem 0 2rem; display:grid; gap:1rem; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:1.1rem 1.2rem; }
+  .card > h2 { margin:0 0 .5rem; }
+  video { width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; display:block; object-fit:contain; }
+  .row { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+  select, button { font:inherit; padding:.55rem .8rem; border-radius:10px; border:1px solid var(--line-2); background:var(--paper); color:var(--text); }
+  button.primary { background:var(--green); color:#04140a; border:0; font-weight:700; }
+  .state { font-family:var(--mono); font-weight:700; letter-spacing:.06em; }
+  .state.ok { color:var(--green); } .state.bad { color:var(--red); } .state.wait { color:#ffd23f; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:.3rem 1rem; margin:0; }
+  dt { color:var(--dim); } dd { margin:0; font-variant-numeric:tabular-nums; }
+  .meter { height:.55rem; border-radius:999px; background:var(--paper); border:1px solid var(--line); overflow:hidden; }
+  .meter > div { height:100%; width:0; background:var(--green); transition:width .2s; }
+  .hint { color:var(--dim); font-size:.9rem; margin:.4rem 0 0; }
+</style>
+</head>
+<body>
+<header class="atop">
+  <a class="amark" href="/"><span class="org">LENNART SECURITY SYSTEMS</span><span class="name">Kamera 2</span></a>
+  <span class="state" id="state">STARTAR …</span>
+</header>
+<div class="wrap">
+<main>
+  <div class="card" id="unpaired" hidden>
+    <h2>Inte kopplad</h2>
+    <p>Öppna kopplingslänken från adminvyn (Video → Kamera 2) på den här datorn. Länken behövs bara en gång. Sedan kommer sidan ihåg kopplingen.</p>
+  </div>
+  <div class="card" id="cam" hidden>
+    <video id="preview" muted playsinline autoplay></video>
+    <div class="row" style="margin-top:.8rem">
+      <select id="device" aria-label="Kamera"></select>
+      <button type="button" class="primary" id="startbtn">Starta</button>
+      <button type="button" id="stopbtn" hidden>Stoppa</button>
+    </div>
+    <p class="hint">Låt sidan vara öppen och synlig. Den startar själv igen efter en omstart av datorn eller en uppdatering av lennart.cam, och hämtar nya versioner automatiskt. Vridningen ställs in i adminvyn.</p>
+  </div>
+  <div class="card" id="status" hidden>
+    <h2>Status</h2>
+    <dl>
+      <dt>Skickar</dt><dd id="s-send">–</dd>
+      <dt>Bild</dt><dd id="s-video">–</dd>
+      <dt>Rörelse</dt><dd><div class="meter"><div id="s-meter"></div></div><span id="s-motion" class="hint"></span></dd>
+      <dt>Version</dt><dd id="s-version">{{server_version}}</dd>
+    </dl>
+  </div>
+</main>
+</div>
+<script>
+  // Kamera 2: filmar med webbkameran och skickar en obruten ström till lennart.cam i bitar på 2 s.
+  // Servern kodar om strömmen till samma sorts video som huvudkameran (server/cam2.py).
+  const $ = id => document.getElementById(id);
+  const VERSION = "{{server_version}}";
+  const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+  // Kopplingskoden kommer i adressens #-del första gången, sparas här och tas bort ur adressen.
+  if (location.hash.length > 10) { store.set("lennart-kam2-kod", location.hash.slice(1)); history.replaceState(null, "", "/kamera2"); }
+  const token = store.get("lennart-kam2-kod");
+  const auth = { Authorization: `Bearer ${token}` };
+
+  let stream = null, recorder = null, session = "", seq = 0, queue = [], uploading = false, wakeLock = null;
+  let cfg = { motion: true, motion_sensitivity: 15 }, sentBytes = [], running = false;
+  const setState = (text, kind) => { $("state").textContent = text; $("state").className = `state ${kind}`; };
+
+  async function getConfig() {
+    try {
+      const r = await fetch("/api/cam2/config", { headers: auth, cache: "no-store" });
+      if (r.status === 401) { setState("INTE KOPPLAD", "bad"); $("unpaired").hidden = false; $("cam").hidden = $("status").hidden = true; stop(); return false; }
+      cfg = await r.json();
+      // Ny version på servern: ladda om sidan. Kopplingen och kameravalet sparas, och sändningen startar igen.
+      if (VERSION !== "okänd" && cfg.server_version && cfg.server_version !== VERSION) {
+        store.set("lennart-kam2-auto", "1"); location.reload(); return false;
+      }
+      return true;
+    } catch (e) { return true; }   // nätet borta en stund: försök igen senare
+  }
+
+  async function listDevices() {
+    const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const chosen = store.get("lennart-kam2-enhet");
+    $("device").innerHTML = devices.map((d, i) => `<option value="${d.deviceId}">${d.label || `Kamera ${i + 1}`}</option>`).join("");
+    if (chosen && devices.some(d => d.deviceId === chosen)) $("device").value = chosen;
+  }
+
+  function pickMime() {
+    for (const m of ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm", "video/mp4"]) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+    }
+    return "";
+  }
+
+  async function start() {
+    stop();
+    try {
+      const deviceId = $("device").value;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+        deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 15 } } });
+    } catch (e) {
+      setState("INGEN KAMERA", "bad"); $("s-video").textContent = `${e.name}: ${e.message}`;
+      setTimeout(() => { if (!running) start(); }, 10000);
+      return;
+    }
+    await listDevices();
+    const track = stream.getVideoTracks()[0];
+    store.set("lennart-kam2-enhet", track.getSettings().deviceId || $("device").value);
+    store.set("lennart-kam2-auto", "1");
+    track.addEventListener("ended", () => { setState("KAMERAN FÖRSVANN", "bad"); running = false; setTimeout(start, 5000); });
+    $("preview").srcObject = stream;
+    const s = track.getSettings();
+    $("s-video").textContent = `${s.width || "?"} × ${s.height || "?"}, ${Math.round(s.frameRate || 0)} bilder/s`;
+    running = true; $("startbtn").hidden = true; $("stopbtn").hidden = false;
+    startRecorder();
+    keepAwake();
+  }
+
+  function startRecorder() {
+    const mime = pickMime();
+    session = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+    seq = 0; queue = [];
+    recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 1500000 });
+    recorder.ondataavailable = e => { if (e.data && e.data.size) { queue.push({ seq: seq++, blob: e.data, session }); upload(); } };
+    recorder.start(2000);   // en bit varannan sekund, alla bitar hör ihop till en ström
+    setState("SÄNDER", "ok");
+  }
+
+  function restartRecorder() {
+    if (!stream || !running) return;
+    try { recorder && recorder.state !== "inactive" && recorder.stop(); } catch (e) {}
+    startRecorder();
+  }
+
+  async function upload() {
+    if (uploading) return;
+    uploading = true;
+    while (queue.length) {
+      const item = queue[0];
+      if (item.session !== session) { queue.shift(); continue; }
+      try {
+        const r = await fetch(`/api/cam2/chunk?session=${item.session}&seq=${item.seq}`, {
+          method: "POST", body: item.blob,
+          headers: { ...auth, "Content-Type": "application/octet-stream",
+                     "X-Cam-Info": `${$("s-video").textContent} · ${recorder ? recorder.mimeType : ""}`.slice(0, 120) } });
+        if (r.status === 401) { await getConfig(); break; }
+        if (r.status === 409) { restartRecorder(); break; }   // servern vill att strömmen börjar om
+        if (!r.ok) throw new Error(r.status);
+        queue.shift();
+        sentBytes.push([Date.now(), item.blob.size]);
+        setState("SÄNDER", "ok");
+      } catch (e) {
+        setState("NÄTET BORTA", "wait");
+        await new Promise(ok => setTimeout(ok, 3000));
+        // Har kön blivit lång börjar strömmen om, så att livebilden inte hamnar långt efter.
+        if (queue.length > 15) { restartRecorder(); break; }
+      }
+    }
+    uploading = false;
+    const now = Date.now(); sentBytes = sentBytes.filter(([t]) => now - t < 20000);
+    const kbps = sentBytes.reduce((a, [, n]) => a + n, 0) * 8 / 1000 / 20;
+    $("s-send").textContent = `${Math.round(kbps)} kbit/s${queue.length ? ` · ${queue.length} bitar i kö` : ""}`;
+  }
+
+  function stop() {
+    running = false;
+    try { recorder && recorder.state !== "inactive" && recorder.stop(); } catch (e) {}
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = recorder = null; $("startbtn").hidden = false; $("stopbtn").hidden = true;
+  }
+
+  async function keepAwake() {
+    try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && running) keepAwake(); });
+
+  // ---------- rörelse: jämför små bilder med en långsam bakgrund ----------
+  const small = document.createElement("canvas"); small.width = 64; small.height = 36;
+  const sctx = small.getContext("2d", { willReadFrequently: true });
+  let background = null, moving = 0, still = 0, inMotion = false, lastLevelPost = 0;
+  async function postMotion(state, level) {
+    try { await fetch("/api/cam2/motion", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ state, level }) }); } catch (e) {}
+  }
+  setInterval(() => {
+    const v = $("preview");
+    if (!running || !v.videoWidth) return;
+    sctx.drawImage(v, 0, 0, 64, 36);
+    const px = sctx.getImageData(0, 0, 64, 36).data;
+    const gray = new Float32Array(64 * 36);
+    for (let i = 0; i < gray.length; i++) gray[i] = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+    if (!background) { background = gray; return; }
+    let changed = 0;
+    for (let i = 0; i < gray.length; i++) { if (Math.abs(gray[i] - background[i]) > 25) changed++; background[i] += (gray[i] - background[i]) * 0.05; }
+    const level = Math.round(changed / gray.length * 1000);
+    $("s-meter").style.width = `${Math.min(100, level / 2)}%`;
+    $("s-motion").textContent = `${level} ‰ (gräns ${cfg.motion_sensitivity} ‰)${inMotion ? " · spelar in" : ""}`;
+    if (!cfg.motion) { if (inMotion) { inMotion = false; postMotion("end", level); } return; }
+    if (level >= cfg.motion_sensitivity) { moving++; still = 0; } else { still++; moving = 0; }
+    if (!inMotion && moving >= 2) { inMotion = true; postMotion("start", level); }
+    else if (inMotion && still >= 20) { inMotion = false; postMotion("end", level); }   // 5 s utan rörelse
+    if (Date.now() - lastLevelPost > 5000) { lastLevelPost = Date.now(); postMotion("level", level); }
+  }, 250);
+
+  $("startbtn").addEventListener("click", start);
+  $("stopbtn").addEventListener("click", () => { stop(); store.set("lennart-kam2-auto", "0"); setState("STOPPAD", "wait"); });
+  $("device").addEventListener("change", () => { store.set("lennart-kam2-enhet", $("device").value); if (running) start(); });
+
+  (async () => {
+    if (!token) { setState("INTE KOPPLAD", "bad"); $("unpaired").hidden = false; return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { setState("STÖDS INTE", "bad"); $("unpaired").hidden = false;
+      $("unpaired").innerHTML = "<h2>Webbläsaren stöds inte</h2><p>Använd en aktuell Chrome, Edge eller Firefox. Sidan måste öppnas med https.</p>"; return; }
+    if (!(await getConfig())) return;
+    $("cam").hidden = $("status").hidden = false;
+    try { await listDevices(); } catch (e) {}
+    if (store.get("lennart-kam2-auto") === "1") start(); else setState("TRYCK STARTA", "wait");
+    setInterval(getConfig, 30000);
+  })();
+</script>
+</body>
+</html>

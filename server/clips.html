@@ -154,6 +154,7 @@
       <button type="button" class="secondary" id="prev">← Föregående</button>
       <button type="button" class="secondary" id="next">Nästa →</button>
       <span class="spacer"></span>
+      <button type="button" class="secondary" id="ppair" hidden>Andra vinkeln</button>
       <button type="button" class="danger" id="pdelete">Radera</button>
       <button type="button" id="pclose">Stäng</button>
     </div>
@@ -218,7 +219,7 @@
         </button>
         <div class="info">
           <time datetime="${esc(c.started || "")}">${esc(when(c.started))}</time>
-          <span class="meta">${c.width || "?"} × ${c.height || "?"}, ${((c.size || 0) / 1e6).toFixed(1)} MB${c.peak_motion != null ? `, rörelse ${c.peak_motion} ‰` : ""}</span>
+          <span class="meta">${camTag(c)}${c.width || "?"} × ${c.height || "?"}, ${((c.size || 0) / 1e6).toFixed(1)} MB${c.peak_motion != null ? `, rörelse ${c.peak_motion} ‰` : ""}</span>
           <div class="labels">${labelButtons(c)}</div>
         </div>
       </article>`).join("")}</div>`;
@@ -371,13 +372,23 @@
   }
   requestAnimationFrame(drawDetections);
 
+  // Kamera 2: klipp från den andra kameran märks, och hopparade klipp kan bytas mellan.
+  const camTag = c => c.camera === "kamera2" ? `KAMERA 2${c.trigger ? ` (${c.trigger})` : ""} · ` : (c.pair ? "STATIONEN + KAMERA 2 · " : "");
+  $("ppair").addEventListener("click", () => {
+    const c = clips.find(x => x.id === current);
+    if (c && c.pair && clips.some(x => x.id === c.pair)) open(c.pair);
+  });
+
   function open(id) {
     const c = clips.find(x => x.id === id);
     if (!c) return;
     current = id;
     $("video").src = `/api/admin/clips/${id}.mp4`;
     $("ptime").textContent = when(c.started);
-    $("pmeta").textContent = `${c.duration_s != null ? Math.round(c.duration_s) + " s, " : ""}${c.fps || "?"} bilder/s, ${c.width || "?"} × ${c.height || "?"}`;
+    $("pmeta").textContent = `${camTag(c)}${c.duration_s != null ? Math.round(c.duration_s) + " s, " : ""}${c.fps || "?"} bilder/s, ${c.width || "?"} × ${c.height || "?"}`;
+    const other = c.pair && clips.find(x => x.id === c.pair);
+    $("ppair").hidden = !other;
+    $("ppair").textContent = c.camera === "kamera2" ? "Visa stationens vinkel" : "Visa kamera 2";
     $("plabels").innerHTML = labelButtons(c);
     if (!$("player").open) $("player").showModal();
     $("video").play().catch(() => {});

@@ -41,6 +41,7 @@ Miljövariabler (sätts i Coolify, aldrig i repot):
 """
 
 import hmac
+from datetime import datetime
 import json
 import os
 import threading
@@ -59,6 +60,7 @@ from hls import MAX_SEGMENT, HlsRelay
 from events import EventStore
 from sightings import SightingStore
 from clipdetect import MODELS as CLIP_MODELS, ClipDetector
+from cam2 import MAX_CHUNK as CAM2_MAX_CHUNK, Cam2
 from stats import ViewerStats
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
                   RESOLUTIONS, LiveRelay, Settings, clean_wifi, masked, validate_command)
@@ -105,7 +107,7 @@ LONG_FIELDS = ("message", "servo_info", "guard_info", "recording_info", "display
 PRIVATE_FIELDS = ("wifi", "runner", "runner_info")
 
 HERE = Path(__file__).parent
-PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("demo", "admin", "login", "clips")}
+PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("demo", "admin", "login", "clips", "kamera2")}
 
 # Statiska filer läses in en gång vid start. Bara filer som finns här kan hämtas,
 # så en adress som /static/../app.py ger 404 i stället för att läsa utanför mappen.
@@ -145,6 +147,8 @@ stats = ViewerStats(DATA_DIR)
 hls = HlsRelay()
 sightings = SightingStore()
 clipdetect = ClipDetector(DATA_DIR, clips.path)
+cam2 = Cam2(DATA_DIR, clips)
+cam2.configure(settings.values)
 events = EventStore(DATA_DIR)
 _today_cache: dict = {"at": 0.0, "data": None}
 MAX_EVENT = 2_200_000         # händelse med bild och delningskort, base64
@@ -448,6 +452,38 @@ class Handler(BaseHTTPRequestHandler):
             self._html("login", fel="")
         elif path == "/api/admin/session":
             self._json(200, {"admin": self._admin_ok()})
+        elif path == "/kamera2":
+            # Sidan på kameradatorn. Kopplingskoden ligger i adressens #-del och skickas aldrig hit i adressen.
+            self._html("kamera2", server_version=SERVER_VERSION)
+        elif path == "/api/cam2/config":
+            if not cam2.check(self.headers.get("Authorization", "")):
+                self._json(401, {"fel": "Kameran är inte kopplad, eller kopplingen är återkallad"})
+                return
+            v = settings.values
+            self._json(200, {"server_version": SERVER_VERSION, "motion": v["cam2_motion"],
+                             "motion_sensitivity": v["cam2_motion_sensitivity"], "connected": cam2.connected()})
+        elif path == "/api/admin/cam2":
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            self._json(200, cam2.info())
+        elif path == "/cam2/live.m3u8" or (path.startswith("/cam2/") and path.endswith(".ts")):
+            # Kamera 2 syns bara i adminvyn tills vidare (inställningen cam2_public är inte byggd än).
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if path.endswith(".m3u8"):
+                playlist = cam2.live_playlist()
+                if playlist is None:
+                    self._json(404, {"fel": "Ingen video från kamera 2 just nu"})
+                else:
+                    self._send(200, playlist.encode(), "application/vnd.apple.mpegurl", "no-cache, no-store")
+            else:
+                seg = cam2.segment_path(path[len("/cam2/"):])
+                if seg is None:
+                    self._json(404, {"fel": "Biten finns inte längre"})
+                else:
+                    self._send(200, seg.read_bytes(), "video/mp2t", "private, max-age=60")
         elif path == "/api/admin/state":
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})
@@ -654,6 +690,52 @@ class Handler(BaseHTTPRequestHandler):
                 return
             _today_cache["data"] = None
             self._json(200, {"ok": True})
+        elif path == "/api/cam2/chunk":
+            if not cam2.check(self.headers.get("Authorization", "")):
+                self._json(401, {"fel": "Kameran är inte kopplad, eller kopplingen är återkallad"})
+                return
+            query = parse_qs(urlparse(self.path).query)
+            data = self._read_body(CAM2_MAX_CHUNK)
+            if data is None:
+                return
+            try:
+                cam2.chunk(query.get("session", [""])[0], int(query.get("seq", ["-1"])[0]), data,
+                           self.headers.get("X-Cam-Info", ""))
+            except LookupError as e:
+                self._json(409, {"fel": str(e), "restart": True})
+                return
+            except ValueError as e:
+                self._json(400, {"fel": str(e)})
+                return
+            self._json(200, {"ok": True})
+        elif path == "/api/cam2/motion":
+            if not cam2.check(self.headers.get("Authorization", "")):
+                self._json(401, {"fel": "Kameran är inte kopplad, eller kopplingen är återkallad"})
+                return
+            raw = self._read_json(512)
+            if raw is None:
+                return
+            if raw.get("state") not in ("start", "end", "level"):
+                self._json(400, {"fel": "Okänt läge"})
+                return
+            level = raw.get("level") if isinstance(raw.get("level"), int) else 0
+            cam2.motion(raw["state"], level, settings.values)
+            self._json(200, {"ok": True})
+        elif path in ("/api/admin/cam2/pair", "/api/admin/cam2/revoke"):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            if path.endswith("/pair"):
+                token = cam2.create_token()
+                print("Admin skapade en ny kopplingslänk för kamera 2", flush=True)   # aldrig koden i loggen
+                self._json(200, {"link": f"/kamera2#{token}"})
+            else:
+                cam2.revoke()
+                print("Admin återkallade kopplingen för kamera 2", flush=True)
+                self._json(200, {"ok": True})
         elif path == "/api/device/sightings":
             if not self._device_ok():
                 return
@@ -786,6 +868,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 settings.update(changes)
+                cam2.configure(settings.values)
             except ValueError as e:
                 self._json(400, {"fel": str(e)})
                 return
@@ -890,6 +973,14 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"fel": f"Klippet kunde inte sparas: {e}"})
             return
         print(f"Tog emot klipp {clip_id} ({length // 1024} kB)", flush=True)
+        # Kamera 2 spelar in samma tid, om den är ansluten och inställningen är på.
+        if settings.values["cam2_with_station"] and cam2.connected() and meta.get("camera") != "kamera2":
+            try:
+                saved = clips.meta(clip_id)
+                start = datetime.fromisoformat(saved["started"].replace("Z", "+00:00")).timestamp()
+                cam2.record(start, start + float(saved.get("duration_s") or 10), "stationen", pair=clip_id)
+            except (KeyError, ValueError, OSError) as e:
+                print(f"Kamera 2: kunde inte para ihop med {clip_id}: {e}", flush=True)
         self._json(200, {"ok": True, "id": clip_id})
 
     def _login(self) -> None:

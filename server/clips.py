@@ -130,6 +130,16 @@ class ClipStore:
             self._write_meta(clip_id, meta)
         return meta
 
+    def set_extra(self, clip_id: str, extra: dict) -> None:
+        """Extra uppgifter om ett klipp, t.ex. vilken kamera och vilket klipp det hör ihop med."""
+        with self.lock:
+            try:
+                meta = self.meta(clip_id)
+            except (OSError, ValueError):
+                return
+            meta.update({k: v for k, v in extra.items() if v is not None})
+            self._write_meta(clip_id, meta)
+
     def delete(self, clip_id: str) -> None:
         for suffix in (".mp4", ".jpg", ".json"):
             self.path(clip_id, suffix).unlink(missing_ok=True)

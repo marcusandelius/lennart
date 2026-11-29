@@ -54,6 +54,12 @@ DEFAULTS = {
     # Videoströmmen (H.264 i HLS) som stationen skickar hela tiden, se pi/stream.py.
     "stream_enabled": True,
     "stream_quality": "auto",  # auto eller en fast nivå
+    # Kamera 2: en webbkamera i en webbläsare på en annan dator (server/cam2.py).
+    "cam2_with_station": True,     # spela in när stationen spelar in, och para ihop klippen
+    "cam2_motion": True,           # spela in när kamera 2 själv ser rörelse
+    "cam2_motion_sensitivity": 15, # promille av bilden som måste ändras (lägre = känsligare)
+    "cam2_rotation": 0,            # vrid bilden medsols
+    "cam2_public": False,          # visa kamera 2 på webbplatsen (inte byggt än, bara i admin)
     "blur_people": True,       # sudda människor i videoströmmen och de enskilda bilderna (pi/sightings.py)
     "camera_rotation": 0,   # vrid kamerabilden, t.ex. om kameran sitter på sidan
     "display_mode": "camera",  # kamerabilden, VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED, ACCESS DENIED eller demoläget
@@ -124,7 +130,7 @@ LIMITS = {
     "doser_up_back_ms": (50, 20000), "doser_rev_back_ms": (300, 20000), "doser_pause_ms": (0, 2000),
     "guard_squirrel_pct": (30, 95), "guard_other_pct": (30, 95), "guard_open_s": (5, 120), "settings_rev": (0, 1000),
     "guard_denied_s": (5, 120), "guard_cooldown_s": (0, 3600), "guard_max_per_day": (0, 500),
-    "recog_squirrel_min_pct": (5, 95),
+    "recog_squirrel_min_pct": (5, 95), "cam2_motion_sensitivity": (2, 200),
     "rec_fps": (5, 15), "motion_sensitivity": (2, 200), "pre_roll_s": (0, 5),
     "post_roll_s": (2, 30), "max_clip_s": (10, 90), "min_brightness": (0, 100),
     "clips_max_gb": (1, 500),
@@ -132,12 +138,12 @@ LIMITS = {
 
 RECOG_MODELS = ("yolov8n-oiv7", "yolov8s-oiv7")   # ONNX-filer i pi/models, se docs/igenkanning.md
 STREAM_QUALITIES = ("auto", "720p", "540p", "360p", "360p-5")
-BOOL_KEYS = ("blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
+BOOL_KEYS = ("cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
 DOSER_SERVOS = ("360", "vinkel")
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark"), "stream_quality": STREAM_QUALITIES,
-           "recog_method": ("topp", "ekorrpoang"), "recog_model": RECOG_MODELS}
+           "recog_method": ("topp", "ekorrpoang"), "recog_model": RECOG_MODELS, "cam2_rotation": CAMERA_ROTATIONS}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
 DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",

@@ -1,0 +1,32 @@
+# Kamera 2: en webbkamera från en annan vinkel
+
+Byggd 2026-11-29. En dator med webbkamera (en laptop eller mini-dator med USB-kamera) filmar matstationen från en annan vinkel. Den behöver ingen app, bara en aktuell webbläsare (Chrome, Edge eller Firefox).
+
+## Koppla datorn
+
+1. Adminvyn → **Video** → **Kamera 2** → **Koppla en dator** → **Skapa kopplingslänk**. Länken visas bara en gång.
+2. Öppna länken på kameradatorn och tillåt kameran. Välj kamera i listan och tryck **Starta**.
+3. Låt fönstret vara öppet. Stäng av viloläget i datorns energiinställningar, så att den inte somnar. Sidan ber webbläsaren hålla skärmen tänd, men det beror på datorn.
+
+Länken ger bara rätt att skicka bild och rörelse, inte att styra stationen eller ändra inställningar. Servern sparar bara kodens kontrollsumma (SHA-256). **Återkalla** stänger av kamera 2 direkt, och en ny länk ersätter den gamla.
+
+Sidan kommer ihåg kopplingen och kameran. Den startar själv igen när den laddas om, och **laddar om sig själv när lennart.cam får en ny version**, så att datorn aldrig behöver röras efter en uppdatering. Ändrade inställningar (rörelsegränsen) hämtas var 30:e sekund.
+
+## Hur det fungerar
+
+- Webbläsaren filmar med `MediaRecorder` (WebM, helst VP8) och skickar en bit varannan sekund till `/api/cam2/chunk`. Bitarna hör ihop till en obruten ström.
+- Servern skickar dem i ordning till ffmpeg, som vrider bilden (inställningen **Vridning**), kodar om till H.264 med 10 bilder per sekund och skriver HLS-bitar på 2 s, samma sorts video som huvudkameran (`server/cam2.py`). De senaste tio minuterna sparas i `/data/cam2/hls`.
+- Byts vridningen ber servern sidan börja om strömmen, eftersom ffmpeg behöver strömmens början.
+- **Visas bara i adminvyn** (Video → Kamera 2 → Visa kamera 2). Inställningen för att visa den publikt finns men är inte byggd.
+
+## Klipp
+
+- **Med stationen** (inställning, på): när stationen laddar upp ett klipp klipper servern ut samma tid ur kamera 2:s buffert, med 4 s före och 3 s efter, och parar ihop klippen. I klippbiblioteket finns då knappen **Visa kamera 2** och tillbaka **Visa stationens vinkel**. Laddar stationen upp klippet mer än tio minuter efter inspelningen (till exempel efter ett nätavbrott) finns tiden inte kvar i bufferten, och då blir det inget klipp från kamera 2.
+- **Vid egen rörelse** (inställning, på): sidan jämför små bilder (64 × 36 punkter) fyra gånger i sekunden. När andelen ändrade punkter går över **Rörelsegränsen** två gånger i rad börjar ett klipp, och det slutar efter 5 s utan rörelse (högst 120 s).
+- Tiderna i bufferten är serverns klocka när en bit blev klar, alltså lite efter att bilden togs. Därför marginalerna.
+
+## Begränsningar
+
+- En kamera 2 i taget.
+- Mobiler fungerar sämre: de stänger av kameran när skärmen släcks eller fliken hamnar i bakgrunden.
+- Ingen igenkänning eller suddning av människor på kamera 2 än. Den syns bara i adminvyn, så den visas inte för besökare. **[Juridik/GDPR: behöver granskas innan kamera 2 visas publikt]**
