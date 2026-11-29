@@ -144,7 +144,7 @@ DOSER_SERVOS = ("360", "vinkel")
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark"), "stream_quality": STREAM_QUALITIES,
-           "recog_method": ("topp", "ekorrpoang"), "recog_model": RECOG_MODELS, "cam2_rotation": CAMERA_ROTATIONS}
+           "recog_method": ("topp", "ekorrpoang", "ekorrkoll"), "recog_model": RECOG_MODELS, "cam2_rotation": CAMERA_ROTATIONS}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
 DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",

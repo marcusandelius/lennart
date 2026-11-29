@@ -414,8 +414,9 @@
             <div><select id="recog_method" data-key="recog_method" style="max-width:17rem">
               <option value="topp">Toppklass</option>
               <option value="ekorrpoang">Ekorrpoäng</option>
+              <option value="ekorrkoll">Ekorrkoll (andra bedömning)</option>
             </select>
-            <p class="hint"><b>Toppklass:</b> en ruta räknas som ekorre bara när modellens säkraste gissning är ekorre. <b>Ekorrpoäng:</b> ekorrens egen poäng räknas även när modellen gissar på något annat, till exempel katt. En sådan ruta ger då aldrig ACCESS DENIED. Jämför metoderna på märkta klipp med <code>detect.py --eval</code> på stationen.</p></div>
+            <p class="hint"><b>Toppklass:</b> en ruta räknas som ekorre bara när modellens säkraste gissning är ekorre. <b>Ekorrpoäng:</b> ekorrens egen poäng räknas även när modellen gissar på något annat, till exempel katt. En sådan ruta ger då aldrig ACCESS DENIED. <b>Ekorrkoll:</b> som Ekorrpoäng, men en liten bildklassificerare bedömer också djurens rutor, hela bilden och mitten, och katt och hund räknas som ekorre (det har aldrig kommit några till stationen). Snällast mot Lennart. Jämför metoderna på märkta klipp med <code>detect.py --eval</code> på stationen.</p></div>
           </div>
           <div class="field">
             <label for="recog_squirrel_min_pct">Ekorrpoäng minst</label>
