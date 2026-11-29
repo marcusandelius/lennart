@@ -90,7 +90,8 @@ DEFAULTS = {
     # Fågel och andra djur ger ACCESS DENIED. Människor ignoreras. Se pi/guard.py.
     "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, två gånger i rad
     "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, två gånger i rad
-    "guard_open_s": 15,        # så länge luckan står öppen efter en nöt
+    "guard_open_s": 30,        # så länge luckan står öppen efter en nöt (30 s sedan 2026-11-29, förut 15)
+    "settings_rev": 1,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
     "guard_denied_s": 15,      # så länge ACCESS DENIED visas
     "guard_cooldown_s": 60,    # spärrtid mellan två nötter [provas fram]
     "guard_max_per_day": 20,   # högst så många nötter per dygn [provas fram]
@@ -121,7 +122,7 @@ LIMITS = {
     "doser_neutral_us": (1000, 2000), "doser_speed_us": (30, 500),
     "doser_up_ms": (50, 20000), "doser_rev_ms": (300, 20000),
     "doser_up_back_ms": (50, 20000), "doser_rev_back_ms": (300, 20000), "doser_pause_ms": (0, 2000),
-    "guard_squirrel_pct": (30, 95), "guard_other_pct": (30, 95), "guard_open_s": (5, 120),
+    "guard_squirrel_pct": (30, 95), "guard_other_pct": (30, 95), "guard_open_s": (5, 120), "settings_rev": (0, 1000),
     "guard_denied_s": (5, 120), "guard_cooldown_s": (0, 3600), "guard_max_per_day": (0, 500),
     "recog_squirrel_min_pct": (5, 95),
     "rec_fps": (5, 15), "motion_sensitivity": (2, 200), "pre_roll_s": (0, 5),
@@ -220,6 +221,13 @@ def tolerant(saved: dict) -> tuple[dict, list[str]]:
             for key in keys:
                 result[key] = DEFAULTS[key]
             reset.extend(keys)
+    # Engångsändringar av sparade inställningar, en gång per installation. settings_rev saknas i äldre filer.
+    rev = saved.get("settings_rev", 0) if isinstance(saved.get("settings_rev", 0), int) else 0
+    if rev < 1 and result["guard_open_s"] == 15:
+        # 2026-11-29: luckan öppen dubbelt så länge efter en nöt (Marcus). Bara om det gamla standardvärdet
+        # gällde, så att en egen inställning aldrig skrivs över.
+        result["guard_open_s"] = 30
+    result["settings_rev"] = DEFAULTS["settings_rev"]
     return result, reset
 
 
