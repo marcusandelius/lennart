@@ -1,6 +1,6 @@
 // Projekt Lennart - ljudmixen: den inspelade rosten (bearbetad) laggs mot ratt klipp, musiken laggs under och dackas nar rosten talar.
 // Kor:  node film/verktyg/ljudmix.mjs      (bygger forst arbetskopian, sedan film/ljud/mix.wav, och lagger mixen pa arbetskopian och pa klippen i storyboarden)
-// Kallor: "full recording.m4a" (rosten), film/ljud/rostkedja.txt (EQ, de-esser, multibandkompressor, kompressor, limiter), film/verktyg/musik.py (musiken).
+// Kallor: "full recording.m4a" och "rost tillagg 0.3.m4a" (rosten), film/ljud/rostkedja.txt (EQ, de-esser, multibandkompressor, kompressor, limiter), film/verktyg/musik.py (musiken).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, renameSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -9,9 +9,38 @@ const HERE = dirname(fileURLToPath(import.meta.url)), P = resolve(HERE, '..', '.
 const ff = a => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...a], { stdio: ['ignore', 'inherit', 'inherit'] });
 const dur = f => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString().trim();
 
+const X03 = +(process.env.LENNART_03_EXTRA || 3.6);   // sa mycket langre 0.3 ar an forut (samma varde som i oppning.py)
 // Replikerna: [klipp, sekunder in i klippet dar repliken borjar, start i inspelningen, slut i inspelningen]
+// Den nya rosten for 5.1-7.3 (29/11): [klipp, sekunder in i klippet, start i filen, slut i filen]. Lagd mot bilden och, i 6.4, mot musikens slag.
+const NY = join(P, 'rost del 5-7.m4a'), NY_T = 160.0;
+const NY_SEG = [
+  ['5.1', 0.57, 0.42, 2.80],     // Sen fick 3D-skrivaren pa kontoret ga varm. (0,85 s efter den gamla rosten, sa att bytet inte kommer tvart)
+  ['5.2', 0.52, 3.58, 4.66],     // Fyrtioatta delar.
+  ['5.2', 2.12, 5.13, 7.85],     // Alla blev inte ratt pa forsta forsoket.
+  ['6.1', 0.52, 8.34, 12.76],    // I datorn passade dock allt perfekt. Varje del satt som ett smack.
+  ['6.2', 3.82, 13.15, 19.46],   // Har ser du ocksa blomlador ... (stupror och blomlador landar ca 4,4 s in i 6.2)
+  ['6.3', 1.48, 20.34, 21.92],   // Sen kom verkligheten. (slutar strax fore overtoningen till det riktiga huset)
+  ['6.3', 3.58, 22.54, 23.95],   // Notterna fastnade. (under overtoningen)
+  ['6.4', 1.29, 24.25, 25.97],   // Utskrivna delar passade inte.
+  ['6.4', 3.31, 26.48, 28.40],   // Doseringen gjordes om fran grunden.
+  ['6.4', 5.53, 28.98, 33.18],   // Raspberry Pi:n overhettades, fick kasta in en flakt istallet.
+  ['6.4', 9.98, 34.55, 35.62],   // Kamerafonstret? (forsta rutan har dykt upp)
+  ['6.4', 11.23, 36.04, 39.36],  // Dar fick delen av en forpackning knappcellsbatterier fungera. (slutar fore snappet, slag 24)
+  ['6.4', 15.03, 40.70, 42.90],  // Silikon. Lim.
+  ['6.4', 17.53, 43.20, 44.80],  // Fler tester.
+  ['6.4', 19.38, 45.82, 48.08],  // Till slut fick jag allt att lira... (under ACCESS GRANTED)
+  // Del 7 har platshallare (29/11). Replikerna flyttas nar de riktiga klippen finns (7.1 och 7.2 blir ca 7 s vardera).
+  ['7.1', 0.60, 48.45, 50.37],   // Forsta riktiga besokaren.
+  ['7.1', 4.60, 50.37, 50.85],   // Fel art. (direkt efter i inspelningen; har nar skarmen visar ACCESS DENIED)
+  ['7.2', 0.50, 52.20, 55.12],   // Och sa... Lennart. (nar han kommer fram)
+  ['7.2', 3.60, 55.12, 56.92],   // Behorig besokare. (ACCESS GRANTED)
+  ['7.2', 5.55, 56.95, 58.62],   // En hasselnot. (noten rullar ner)
+  ['7.3', 0.70, 59.05, 68.45],   // Sa ja, da var cirkeln sluten ... Och Lennart far ata i fred.
+].map(([k, o, a, b]) => [k, o, NY_T + a, NY_T + b, -1.2]);   // -1,2 dB efter kedjan: samma niva (LUFS) som de gamla replikerna i rostkanalen
 const SEG = [
-  ['0.1', 0.40, 0.40, 12.36],     // Okej, sa det har ar ett helt vanligt ... komponenter. (lopande over 0.1-0.4, som den ar inspelad)
+  ['0.1', 0.40, 0.40, 9.15],      // Okej, sa det har ar ett helt vanligt ... motoriserad precisionsdosering, (lopande over 0.1-0.3, som den ar inspelad)
+  ['0.1', 9.15 + X03, 9.15, 12.36], // och fyrtioatta ... komponenter. 0.3 ar X03 s langre sedan 27/11 (plockskivan), sa repliken delas i pausen 8,91-9,41 och resten kommer X03 s senare, mot 0.4 som forut
+  ...(existsSync(join(P, 'rost tillagg 0.3.m4a')) ? [['0.1', 9.16, 150.33, 153.60]] : []),   // tillagget i luckan: talet (150,38-153,39) borjar 0,30 s efter "precisionsdosering," (0,54 s var for langt, 28/11) och slutar 0,79 s fore "och fyrtioatta"
   ['0.5', 0.45, 12.97, 13.93],    // Inget konstigt.
   ['0.6', 0.12, 15.12, 16.50],    // Det vaktar notter.
   ['1.1', 0.50, 19.75, 23.63], ['1.2', 0.25, 24.00, 27.56], ['1.3', 0.60, 28.24, 29.65], ['1.4', 0.50, 30.29, 37.30],
@@ -22,10 +51,12 @@ const SEG = [
   ['2.6', 4.20, 71.88, 73.36],    // Da finns det plotsligt mat.
   ['3.1', 0.60, 74.95, 78.70], ['3.2', 0.30, 79.50, 89.66],
   ['4.1', 0.35, 92.05, 110.02],   // inkopen: scenen ar renderad efter den har tagningen (scenens tid = inspelningens tid - 91,7)
-  ['5.1', 0.40, 113.15, 115.76], ['5.3', 0.40, 117.09, 122.47],
-  ['6.1', 0.60, 126.15, 128.52],  // Sa har ser det ut. Jag namnde att det var manga delar.
-  ['6.3', -1.50, 128.86, 133.25], // Men det var viktigt for Lennart ... (borjar strax innan huset ar fardigt). Slutar dar "honom" tystnar (under -50 dB vid 133,12)
-  ['7.3', 0.50, 136.25, 146.83],
+  // 5.1-7.3 ar sedan 29/11 den nya inspelningen "rost del 5-7.m4a" (Recording 24), lagd efter inspelningen fran NY_T s (tiderna nedan ar NY_T + tid i filen).
+  // Den ersatter de gamla replikerna i 5.1, 5.3, 6.1, 6.3 och 7.3. Utan filen anvands de gamla.
+  ...(existsSync(NY) ? NY_SEG : [['5.1', 0.40, 113.15, 115.76], ['5.3', 0.40, 117.09, 122.47]]),
+  ...(existsSync(NY) ? [] : [['6.1', 0.60, 126.15, 128.52]]),  // (gammal) Sa har ser det ut. Jag namnde att det var manga delar.
+  ...(existsSync(NY) ? [] : [['6.3', -1.50, 128.86, 133.25]]), // (gammal) Men det var viktigt for Lennart ...
+  ...(existsSync(NY) ? [] : [['7.3', 0.50, 136.25, 146.83]]),
 ];
 
 execFileSync('node', [join(HERE, 'arbetskopia.mjs')], { stdio: 'inherit' });
@@ -53,25 +84,57 @@ const PYX = blenderPython();
 // 1. rosten: forst rost.py (niva fras for fras, andetag sanks), sedan kedjan i rostkedja.txt (klickborttagning, EQ, de-esser, multiband, kompressor, mattnad, limiter)
 const ROST = join(LJ, 'rost_bearbetad.wav'), KEDJA = readFileSync(join(LJ, 'rostkedja.txt'), 'utf8').trim();
 const RA = join(LJ, 'rost_ra.wav'), FRAS = join(LJ, 'rost_fraser.wav');
-ff(['-i', join(P, 'full recording.m4a'), '-ac', '1', '-ar', '48000', '-c:a', 'pcm_s32le', RA]);
+// Tillagget i 0.3 ("rost tillagg 0.3.m4a", inspelat 27/11) laggs efter inspelningen, fran TILL_T s, sa att det gar genom samma rost.py och kedja.
+// Det ar ca 7 dB starkare och ljusare an originalet. TILL_EQ ar uppmatt mot originalets medelspektrum (oktavband, tal 0,4-37 s) och volymen i slutet mot fraserna fore och efter i inspelningen.
+const TILL = join(P, 'rost tillagg 0.3.m4a'), TILL_T = 150.0;
+const TILL_EQ = "firequalizer=gain_entry='entry(63,0);entry(100,-3.5);entry(160,-0.5);entry(250,3.5);entry(400,3);entry(630,1);entry(1000,0);entry(1600,-2.5);entry(2500,-2);entry(4000,-3.5);entry(6300,-8);entry(10000,-4.5);entry(16000,-6)',volume=-3.8dB";
+// Den nya rosten for 5.1-7.3 ("rost del 5-7.m4a", Recording 24, 29/11): samma mikrofon, men talet ar ca 14 dB svagare och bruset lika starkt (langre fran mikrofonen).
+// Darfor: hojning 14 dB, brusreducering (anlmdn) sa att bruset hamnar lika langt under talet som i originalet (ca 48 mot 46 dB efter kedjan),
+// och en EQ som kompenserar halva skillnaden i klang mot originalet (mer bas och lagmellanregister, mindre diskant). Variant E, vald av Marcus 29/11 (hel kompensation lat burkigt).
+// Forsta repliken (0-3,2 s i filen) ar inspelad innan inspelningsprogrammets brusreducering stallt in sig: mer brus (29 mot 45 dB under talet), 3 dB svagare och 2-3 dB ljusare.
+// Den far darfor starkare brusreducering och en extra EQ mot resten av inspelningen. Gransen 3,2 s ligger i tystnaden fore "Fyrtioatta delar".
+const NY_RAD1_SLUT = 3.2;
+const NY_EQ = "volume=14dB,anlmdn=s=0.002,highpass=f=80,firequalizer=gain_entry='entry(100,1.5);entry(160,2.5);entry(250,2);entry(400,1.5);entry(630,1);entry(1000,0);entry(1600,-1.5);entry(2500,-2.5);entry(4000,-3.5);entry(6300,-5);entry(10000,-5);entry(16000,-6)',volume=5dB";
+const NY_RAD1 = NY_EQ.replace('anlmdn=s=0.002', 'anlmdn=s=0.005') + ",firequalizer=gain_entry='entry(100,3);entry(160,1.5);entry(250,0);entry(400,0);entry(630,1);entry(1000,0);entry(1600,-3.5);entry(2500,-2.5);entry(4000,-1.5);entry(6300,-2);entry(10000,-2);entry(16000,-2)'";
+{
+  const in_ = ['-i', join(P, 'full recording.m4a')], fc = [`[0:a]aformat=sample_rates=48000:channel_layouts=mono,apad=whole_dur=${TILL_T}[a0]`]; let n = 1, kedja = '[a0]';
+  if (existsSync(TILL)) { in_.push('-i', TILL); fc.push(`[${n}:a]aformat=sample_rates=48000:channel_layouts=mono,${TILL_EQ}${existsSync(NY) ? `,apad=whole_dur=${NY_T - TILL_T}` : ''}[a${n}]`); kedja += `[a${n}]`; n++; }
+  else if (existsSync(NY)) fc[0] = `[0:a]aformat=sample_rates=48000:channel_layouts=mono,apad=whole_dur=${NY_T}[a0]`;
+  if (existsSync(NY)) { in_.push('-i', NY); fc.push(`[${n}:a]aformat=sample_rates=48000:channel_layouts=mono,asplit[n1][n2];[n1]atrim=0:${NY_RAD1_SLUT},${NY_RAD1}[n1b];[n2]atrim=${NY_RAD1_SLUT},asetpts=PTS-STARTPTS,${NY_EQ}[n2b];[n1b][n2b]concat=n=2:v=0:a=1[a${n}]`); kedja += `[a${n}]`; n++; }
+  if (n > 1) ff([...in_, '-filter_complex', fc.join(';') + `;${kedja}concat=n=${n}:v=0:a=1[o]`, '-map', '[o]', '-c:a', 'pcm_s32le', RA]);
+  else ff([...in_, '-ac', '1', '-ar', '48000', '-c:a', 'pcm_s32le', RA]);
+}
 execFileSync(PYX, [join(HERE, 'rost.py'), RA, FRAS], { stdio: 'inherit' });
 ff(['-i', FRAS, '-af', KEDJA, '-ar', '48000', '-c:a', 'pcm_s24le', ROST]);
 
 // 2. rostsparet: varje replik klipps ut med korta toningar och laggs pa sin plats
-const parts = SEG.map(([no, off, a, b], i) => `[0:a]atrim=${a}:${b},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${(b - a - 0.04).toFixed(3)}:d=0.04,adelay=${Math.round((at(no) + off) * 1000)}:all=1[s${i}]`);
+const parts = SEG.map(([no, off, a, b, g], i) => `[0:a]atrim=${a}:${b},asetpts=PTS-STARTPTS,${g ? `volume=${g}dB,` : ''}afade=t=in:d=0.02,afade=t=out:st=${(b - a - 0.04).toFixed(3)}:d=0.04,adelay=${Math.round((at(no) + off) * 1000)}:all=1[s${i}]`);
 const VO = join(LJ, 'rostspar.wav');
 ff(['-i', ROST, '-filter_complex', parts.join(';') + ';' + SEG.map((_, i) => `[s${i}]`).join('') + `amix=inputs=${SEG.length}:normalize=0,apad=whole_dur=${TOT.toFixed(3)}[o]`, '-map', '[o]', '-ac', '1', '-c:a', 'pcm_s24le', VO]);
 
 // 3. musiken: genereras i ratt langd. Oppningen ar gles, huvuddelen borjar nar akt 1 borjar.
 // Finns en egen lat i projektmappen anvands den (System Online.mp3, gjord i Suno, -15 LUFS -> sanks 5 dB till samma referens som den genererade musiken).
 const LAT = join(P, 'System Online.mp3'), egen = existsSync(LAT);
-const MUSIK_IN = 1.0;   // titeln (0.6) forlangdes 1 s den 17/11. Musiken borjar lika mycket senare, sa att den ligger kvar mot allt efter titeln (byggklippen i 6.1 ar lagda pa dess slag)
-if (egen) ff(['-i', LAT, '-af', `volume=-5dB,adelay=${MUSIK_IN * 1000}:all=1,apad=whole_dur=${TOT.toFixed(3)},afade=t=out:st=${(TOT - 3).toFixed(3)}:d=3`, '-t', TOT.toFixed(3), '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', MU]);
+const MUSIK_IN = 1.0 + X03;   // titeln (0.6) forlangdes 1 s den 17/11 och 0.3 X03 s den 27/11. Musiken borjar lika mycket senare, sa att den ligger kvar mot allt efter titeln (byggklippen i 6.1 ar lagda pa dess slag)
+// 6.4 (Bakom kulisserna, 28/11) ar 28 slag lang. Musiken forlangs med lika mycket: de sju takterna fore scenen spelas en gang till,
+// med 30 ms overtoning i skarvarna (samma lage i takten pa bada sidor). Da ligger resten av latten kvar mot del 7 som forut.
+const C64 = cuts.find(c => c[0] === '6.4'), BAK = C64 ? +(at('7.1') - at('6.4')).toFixed(3) : 0, A64 = C64 ? at('6.4') - MUSIK_IN : 0, XF = 0.03;
+// 7.1 (faglen) forlangdes 29/11 fran 5 s med hela takter (4 slag a 0,603 s = 2,412 s), eftersom de riktiga klippen blir ca 7 s. Takterna fore 7.1 spelas en gang till
+// pa samma satt, sa att resten av latten (och slutet) ligger kvar mot 7.2-7.4. Klipp darfor 7.1 till 5 s + hela takter (7,41 s for en takt).
+const TAKT = 4 * 0.603, EX71 = Math.max(0, Math.round((at('7.2') - at('7.1') - 5.0) / TAKT)) * TAKT, A71 = at('7.1') - MUSIK_IN - BAK;   // A71: 7.1 i latens egen tid
+const INS = [[A64, BAK], [A71, EX71]].filter(([, l]) => l > 0);   // [lage i latens tid, langd som spelas en gang till]
+const BITAR = []; let fran = 0;
+for (const [p, l] of INS) { if (p - fran > 0.1) BITAR.push([fran, p + XF]); BITAR.push([p - l, p + XF]); fran = p; }   // 7.1 ligger dar 6.4 slutar i latens tid: da foljer takten direkt pa upprepningen
+BITAR.push([fran]);
+// Varje bit lases som en egen ingang ur latfilen (-ss/-t). Med asplit + atrim tappade ffmpeg de upprepade bitarna utan felmeddelande (28-29/11), sa latten tog slut vid 3:01.
+const LATIN = BITAR.flatMap(([a, b]) => ['-ss', a.toFixed(3), ...(b === undefined ? [] : ['-t', (b - a).toFixed(3)]), '-i', LAT]);
+const LATF = BITAR.length > 1 ? BITAR.slice(1).map((_, i) => `${i ? `[x${i - 1}]` : '[0:a]'}[${i + 1}:a]acrossfade=d=${XF}:c1=tri:c2=tri${i < BITAR.length - 2 ? `[x${i}];` : ','}`).join('') : '[0:a]';
+if (egen) ff([...LATIN, '-filter_complex', `${LATF}volume=-5dB,adelay=${MUSIK_IN * 1000}:all=1,apad=whole_dur=${TOT.toFixed(3)},afade=t=out:st=${(TOT - 3).toFixed(3)}:d=3[o]`, '-map', '[o]', '-t', TOT.toFixed(3), '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', MU]);
 else execFileSync(PYX, [join(HERE, 'musik.py'), MU, TOT.toFixed(2), at('1.1').toFixed(2)], { stdio: 'inherit' });
 
 // 3b. ljudeffekterna: [klipp, sekunder in i klippet, ljud, niva i dB, {dur, pitch, pan}]. Tiderna foljer scenernas egna tidtabeller. Ljud med korta namn (pip, pop, klang ...) syntetiseras i effekter.py. Ovriga namn ar filer ur Kenneys ljudpaket (CC0, kenney.nl) i film/ljud/kenney.
 const FX = [
-  ['0.3', 1.93, 'knack', -20],                                                                                                    // noten landar i skalen (inget servoljud)
+  ['0.3', 3.20, 'knack', -20],                                                                                                    // noten landar i skalen (inget servoljud)
   ['1.2', 0.04, 'klick', -29], ['1.2', 1.56, 'klick', -29, { pan: -0.35 }], ['1.2', 2.60, 'klick', -29, { pan: 0.35 }],   // korten i 1.2 kommer fram, ett mjukt klick per kort
   ['0.5', 0.22, 'glitch_002', -29], ['0.5', 0.36, 'glitch_001', -33],   // LED-skarmen glitchar over till VERIFIERAR (rutorna 321-327)
   ['0.5', 1.70, 'pip', -24], ['0.5', 1.95, 'pip', -24], ['0.5', 2.20, 'pip', -24], ['0.6', 0.0, 'duns', -14],
@@ -102,10 +165,23 @@ const FX = [
   ...Array.from({ length: 7 }, (_, n) => { const t = 1.9 + 0.11 * (n + 1) + 0.25; return t < 4 ? ['5.2', t, 'klick', -27, { pitch: 0.8 + (n * 5 % 7) * 0.07, pan: ((n * 3) % 5 - 2) * 0.2 }] : ['5.3', t - 4, 'klick', -27, { pitch: 0.8 + (n * 5 % 7) * 0.07, pan: ((n * 3) % 5 - 2) * 0.2 }]; }),
   ['5.3', 5.1, 'klang', -23],
   // monteringen: varje del klickar pa plats 0,75 s efter att den borjat aka hem (tider ur STEPS i akt_montering.py, raknat fran 6.1)
-  ...[4.0, 4.35, 4.7, 5.1, 5.45, 6.0, 6.3, 6.6, 7.3, 7.55, 7.8, 8.5, 9.1, 9.7, 10.3, 10.6, 10.9, 11.15, 11.6, 12.0, 12.5, 13.1, 13.5, 13.85, 14.1, 14.9, 15.3, 15.55, 16.1, 16.5, 17.1]
+  ...[4.0, 4.35, 4.7, 5.1, 5.45, 6.0, 6.3, 6.6, 7.3, 7.55, 7.8, 8.5, 9.1, 9.4, 9.7, 10.3, 10.6, 10.9, 11.15, 11.6, 12.0, 12.5, 13.1, 13.3, 13.5, 13.85, 14.1, 14.9, 15.3, 15.55, 16.1, 16.5, 17.1]
     .flatMap((t, i) => [6.6, 15.3, 15.55].includes(t) ? [['6.1', t + 0.75, 'duns', -19], ['6.1', t + 0.75, 'impactPlate_medium_00' + (i % 5), -20]] : [['6.1', t + 0.75, 'impactPlate_light_00' + (i * 3 % 5), -22, { pan: (i % 3 - 1) * 0.3 }]]),
+  ['6.1', 16.02, 'klick', -27, { pitch: 0.75 }], ['6.1', 16.08, 'tick', -30, { pitch: 0.6 }],   // kuvertet glider ner i brevinkastet (KUV_T1 i akt_montering.py, 29/11)
   ['6.3', 0.3, 'klang', -26, { pitch: 0.75 }],
+  // 6.4 (bakom_kulisserna.py, slag k ligger 0,195 + 0,603 k s in i scenen): ett klick per ruta (slag 14-15), saxen klipper (slag 17-19),
+  // batteriet trillar ur och landar, bubblan snäpper på plats i kameraringen (slag 24, fonster_3d.py)
+  ...[8.64, 9.24].map((t, i) => ['6.4', t, 'klick', -27, { pitch: 0.85 + i * 0.07, pan: (i - 0.5) * 0.35 }]),   // två rutor sedan 29/11
+  ...[10.45, 11.05, 11.65].map((t, i) => ['6.4', t, 'tick', -24, { pitch: 1.5 + i * 0.05, pan: -0.3 }]),
+  ['6.4', 12.85, 'knack', -28, { pitch: 1.4, pan: -0.35 }],
+  ['6.4', 14.67, 'klick', -22, { pitch: 1.1, pan: 0.35 }], ['6.4', 14.69, 'klang', -30, { pitch: 1.9, pan: 0.35 }],
 ];
+// 0.3 med plockskivan: forslagen fran 27/11 (LENNART_03 som i oppning.py). Knacket nar noten landar i skalen ligger i FX ovan (A, B, RESA, SIM: 3,20 s in i 0.3).
+// MONT: noten landar 3,33 s in, och ett klick per del nar sprangskissen glider ihop (servot, skivan, kapan, forradet).
+{ const k = FX.findIndex(f => f[0] === '0.3' && f[2] === 'knack');
+  const v = process.env.LENNART_03 || '', LAND = { MONT: 4.99, SIM: 4.00 };   // sekunder in i 0.3 dar noten slar i skalen (se plock_03.py)
+  if (LAND[v]) FX[k] = ['0.3', LAND[v], 'knack', -20];
+  if (v === 'MONT') FX.push(...[1.35, 1.60, 1.85, 2.20].map((t, i) => ['0.3', t, 'klick', -24 - i, { pitch: 0.8 + i * 0.07 }])); }
 const KEN = join(LJ, 'kenney'), FXD = join(LJ, 'fx'); mkdirSync(FXD, { recursive: true });
 for (const namn of new Set(FX.map(f => f[2]))) {      // Kenney-ljuden gors om till wav som effekter.py kan lasa
   const src = ['interface-sounds', 'impact-sounds'].map(p => join(KEN, p, 'Audio', namn + '.ogg')).find(existsSync);
