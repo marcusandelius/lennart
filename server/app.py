@@ -58,6 +58,7 @@ import webbplats
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
 from events import EventStore
+from eventvideo import EventVideos
 from sightings import SightingStore
 from clipdetect import MODELS as CLIP_MODELS, ClipDetector
 from cam2 import MAX_CHUNK as CAM2_MAX_CHUNK, Cam2
@@ -152,9 +153,12 @@ clipdetect = ClipDetector(DATA_DIR, clips.path)
 cam2 = Cam2(DATA_DIR, clips, get_detector=lambda: clipdetect._model("yolov8n-oiv7"))
 cam2.configure(settings.values)
 events = EventStore(DATA_DIR)
+event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse
 _today_cache: dict = {"at": 0.0, "data": None}
 MAX_EVENT = 2_200_000         # händelse med bild och delningskort, base64
 MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card)?\.jpg$")
+MEDIA_VIDEO = re.compile(r"^/media/e/([0-9a-f]{8,32})-(cam1|cam2)\.mp4$")
+EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
 HOST_OK = re.compile(r"^[a-z0-9.-]+(:[0-9]+)?$")
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
@@ -373,6 +377,21 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/wanted":
             self._send(200, json.dumps({"wanted": events.wanted()}, ensure_ascii=False).encode(),
                        "application/json; charset=utf-8", "public, max-age=30")
+        elif MEDIA_VIDEO.match(path):
+            m = MEDIA_VIDEO.match(path)
+            file = events.video_path(m.group(1), m.group(2))
+            if file is None:
+                self._json(404, {"fel": "Klippet finns inte"})
+            else:
+                self._send_ranged(file, "video/mp4", "public, max-age=86400")
+        elif EVENT_ONE.match(path):
+            # En händelse, så att rapportsidan ser när videon är klar.
+            e = events.get(EVENT_ONE.match(path).group(1))
+            if e is None:
+                self._json(404, {"fel": "Finns inte"})
+            else:
+                e.pop("report", None)
+                self._send(200, json.dumps(e, ensure_ascii=False).encode(), "application/json; charset=utf-8", "public, max-age=5")
         elif MEDIA.match(path):
             m = MEDIA.match(path)
             data = events.image(m.group(1), bool(m.group(2)))
@@ -574,19 +593,14 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._json(404, {"fel": "Finns inte"})
 
-    def _send_clip_file(self, clip_id: str, kind: str) -> None:
-        """Skicka en video eller miniatyrbild. Videon skickas i delar (Range), så att
-        webbläsaren kan spola och så att Safari över huvud taget spelar upp den."""
-        if not clips.valid_id(clip_id):
-            self._json(404, {"fel": "Finns inte"})
-            return
-        file = clips.path(clip_id, "." + kind)
+    def _send_ranged(self, file, content_type: str, cache: str, noindex: bool = False) -> None:
+        """Skicka en fil i delar (Range), så att webbläsaren kan spola i en video och så att
+        Safari över huvud taget spelar upp den."""
         try:
             size = file.stat().st_size
         except OSError:
             self._json(404, {"fel": "Finns inte"})
             return
-        content_type = "video/mp4" if kind == "mp4" else "image/jpeg"
         start, end, status = 0, size - 1, 200
         wanted = re.match(r"^bytes=(\d*)-(\d*)$", self.headers.get("Range", "").strip())
         if wanted and size > 0 and (wanted.group(1) or wanted.group(2)):
@@ -607,9 +621,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Cache-Control", "private, max-age=3600")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Robots-Tag", "noindex")
+        if noindex:
+            self.send_header("X-Robots-Tag", "noindex")
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
@@ -625,6 +640,15 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(chunk)
         except (BrokenPipeError, ConnectionResetError):
             pass  # webbläsaren avbröt, till exempel när man spolar
+
+    def _send_clip_file(self, clip_id: str, kind: str) -> None:
+        """Skicka en video eller miniatyrbild. Videon skickas i delar (Range), så att
+        webbläsaren kan spola och så att Safari över huvud taget spelar upp den."""
+        if not clips.valid_id(clip_id):
+            self._json(404, {"fel": "Finns inte"})
+            return
+        file = clips.path(clip_id, "." + kind)
+        self._send_ranged(file, "video/mp4" if kind == "mp4" else "image/jpeg", "private, max-age=3600", noindex=True)
 
     def _stream_live(self, admin_view: bool = False) -> None:
         """Skicka livebilden som en ström av JPEG-bilder (multipart/x-mixed-replace).
@@ -698,7 +722,10 @@ class Handler(BaseHTTPRequestHandler):
             raw = self._read_json(MAX_EVENT)
             if raw is None:
                 return
+            new = isinstance(raw.get("id"), str) and events.get(raw["id"]) is None
             ok, why = events.add(raw)
+            if ok and new:
+                event_videos.schedule(raw["id"], float(raw["t"]))
             if not ok:
                 self._json(400, {"fel": why})
                 return

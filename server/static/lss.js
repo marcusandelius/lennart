@@ -30,12 +30,15 @@
   const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
   // En rad i loggen: tid, vad som hände, ärende- eller besöksnummer.
+  const PLAY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
   function rowHtml(e, withThumb) {
     const denied = e.kind === "denied";
     const what = denied ? `${L.denied} · ${e.who[lang].toUpperCase()}` : `${L.granted} · LENNART`;
     const ref = denied ? `${L.case} ${no4(e.no)}` : (e.nut ? L.nut : L.nonut);
-    const thumb = !withThumb ? "" : e.img ? `<img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">`
-      : `<span class="thumb none">${e.blocked ? "■■■" : "—"}</span>`;
+    const hasVideo = e.videos && Object.keys(e.videos).length > 0;
+    const play = hasVideo ? `<span class="thumbplay" aria-hidden="true">${PLAY_SVG}</span>` : "";
+    const thumb = !withThumb ? "" : e.img ? `<span class="thumbwrap"><img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">${play}</span>`
+      : `<span class="thumbwrap"><span class="thumb none">${e.blocked ? "■■■" : "—"}</span>${play}</span>`;
     return `<li><a class="evrow ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
       + `<span class="time">${esc(clock(e.t))}</span>`
       + `<span class="what"><b>${esc(what)}</b><small>${esc(ref)}</small></span>${chevron}</a></li>`;
@@ -543,6 +546,7 @@
       try { await navigator.clipboard.writeText(location.href); $("sharemsg").textContent = L.copied; }
       catch (e) { prompt("", location.href); }
     });
+    eventVideo(box.dataset.id);
     isAdmin().then(ok => {
       if (!ok || !box.dataset.id) return;
       const del = $("delete");
@@ -554,6 +558,74 @@
       });
     });
     headerOnly();
+  }
+
+  // ---------- videoklippen till händelsen (server/eventvideo.py) ----------
+  // En knapp ovanpå bilden startar klippet. Fanns båda kamerorna visas den andra som en liten bild
+  // i hörnet, som i livevyn: klick byter plats. Klippen hålls i takt med hjälp av deras starttider.
+  async function eventVideo(id, tries = 0) {
+    const photo = document.querySelector(".case .photo");
+    if (!id || !photo) return;
+    let e;
+    try { e = await getJSON(`/api/event/${id}`); } catch (err) { return; }
+    const v = e.videos || {};
+    const cams = ["cam1", "cam2"].filter(c => v[c]);
+    let note = photo.querySelector(".clipnote");
+    if (!cams.length) {
+      // Klippet görs en stund efter händelsen. Är händelsen ny: visa det och fråga igen.
+      if (Date.now() / 1000 - e.t < 120 && tries < 30) {
+        if (!note) { note = document.createElement("span"); note.className = "clipnote"; photo.append(note); }
+        note.textContent = L.clip_preparing;
+        setTimeout(() => eventVideo(id, tries + 1), 5000);
+      }
+      return;
+    }
+    if (note) note.remove();
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "playclip";
+    btn.innerHTML = `${PLAY_SVG}<span>${esc(L.play_clip)}</span>`;
+    photo.append(btn);
+    btn.addEventListener("click", () => startPlayer(photo, v, cams));
+  }
+  function startPlayer(photo, v, cams) {
+    photo.classList.add("playing");
+    photo.innerHTML = `<div class="evplayer">
+        <video class="evmain" playsinline muted autoplay controls></video>
+        <span class="osd tl evlabel"></span>
+        <div class="evpip" hidden><video playsinline muted></video><span class="piplabel"></span></div>
+      </div>`;
+    const main = photo.querySelector(".evmain"), pipBox = photo.querySelector(".evpip"), pip = pipBox.querySelector("video");
+    const label = c => L[c] || c.toUpperCase();
+    let order = cams.slice();                       // order[0] är den stora bilden
+    function load(time) {
+      const big = v[order[0]];
+      main.src = big.url;
+      photo.querySelector(".evlabel").textContent = label(order[0]);
+      main.addEventListener("loadedmetadata", () => { if (time != null) main.currentTime = Math.max(0, time - big.start); main.play().catch(() => {}); }, { once: true });
+      if (order[1]) {
+        pipBox.hidden = false;
+        pip.src = v[order[1]].url;
+        pipBox.querySelector(".piplabel").textContent = label(order[1]).split(" · ")[0];
+      }
+    }
+    // Den lilla bilden följer den stora: samma ögonblick enligt klippens starttider.
+    function sync() {
+      if (!order[1] || pipBox.hidden) return;
+      const wall = v[order[0]].start + main.currentTime, want = wall - v[order[1]].start;
+      if (want < 0 || want > (pip.duration || v[order[1]].dur)) { pip.pause(); return; }
+      if (Math.abs(pip.currentTime - want) > 0.35) pip.currentTime = want;
+      if (main.paused !== pip.paused) main.paused ? pip.pause() : pip.play().catch(() => {});
+    }
+    main.addEventListener("timeupdate", sync);
+    main.addEventListener("play", sync);
+    main.addEventListener("pause", sync);
+    main.addEventListener("seeked", sync);
+    pipBox.addEventListener("click", () => {
+      const wall = v[order[0]].start + main.currentTime;
+      order = [order[1], order[0]];
+      load(wall);
+    });
+    load(null);
   }
 
   // =====================================================================

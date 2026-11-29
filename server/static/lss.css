@@ -448,3 +448,28 @@ a.trailer:hover { border-color:var(--green); }
 @keyframes andas { 0%, 100% { opacity:.45; box-shadow:0 0 0 0 rgba(92,255,143,.3); } 50% { opacity:1; box-shadow:0 0 0 9px rgba(92,255,143,0); } }
 @media (prefers-reduced-motion: reduce) { .monitor .msg.pause .breath { animation:none; opacity:.8; } }
 .monitor.paused .monbtns { display:none; }   /* AI-rutor och helskärm behövs inte utan bild */
+
+/* ---------- videoklippet i rapporten (lss.js, eventVideo) ---------- */
+.photo .playclip { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); z-index:3; display:inline-flex; align-items:center; gap:.5rem;
+  min-height:48px; padding:0 1.1rem; border-radius:999px; border:0; cursor:pointer; background:rgba(6,18,11,.82); color:var(--green);
+  font-family:var(--mono); font-weight:700; font-size:.85rem; letter-spacing:.1em; box-shadow:0 6px 20px rgba(0,0,0,.45); }
+.photo .playclip:hover { background:var(--green); color:var(--bg); }
+.photo .clipnote { position:absolute; left:8px; bottom:8px; z-index:3; font-family:var(--mono); font-size:.72rem; color:var(--bright);
+  background:rgba(6,18,11,.78); padding:3px 7px; border-radius:4px; }
+.photo.playing { background:#020604; }
+.evplayer { position:absolute; inset:0; }
+.evplayer .evmain { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#020604; }
+.evplayer .osd { z-index:2; }
+.evpip { position:absolute; top:34px; right:8px; width:32%; aspect-ratio:16/9; z-index:3; border:1px solid var(--green-line); border-radius:6px;
+  overflow:hidden; background:#020604; cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.55); }
+.evpip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.evpip .piplabel { position:absolute; left:4px; top:4px; z-index:2; font-family:var(--mono); font-weight:700; font-size:.62rem; letter-spacing:.06em;
+  color:var(--bright); background:rgba(6,18,11,.72); padding:1px 5px; }
+.evpip::after { content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px); }
+@media (max-width:600px) { .evpip { width:40%; } }
+/* i loggen: liten uppspelningssymbol på rader som har klipp */
+.thumbwrap { position:relative; flex:none; display:inline-flex; }
+.thumbplay { position:absolute; right:3px; bottom:3px; width:18px; height:18px; border-radius:50%; display:grid; place-items:center;
+  background:rgba(6,18,11,.8); color:var(--green); }
+.thumbplay svg { width:9px; height:9px; margin-left:1px; }

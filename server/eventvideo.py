@@ -1,0 +1,102 @@
+"""Ett videoklipp till varje händelse i loggen, från båda kamerorna om båda var igång.
+
+När stationen skickar en händelse (events.py) väntar servern tills videon efter händelsen har
+kommit in, och klipper sedan ut [händelsen − PRE_S, händelsen + POST_S] ur:
+
+- **kamera 1**: stationens HLS-bitar, som servern har i minnet (hls.py). Bitarnas tider är stationens
+  klocka när bilden togs, samma klocka som händelsen.
+- **kamera 2**: bitarna från webbkameran, som servern sparar de senaste tio minuterna av (cam2.py).
+  Deras tider är serverns klocka när biten blev klar, alltså lite efter bilden, så där tas lite mer med.
+
+Bitarna sätts ihop med ffmpeg utan omkodning till en MP4 per kamera (DATA_DIR/events/<id>-cam1.mp4
+och <id>-cam2.mp4). Människor är redan suddade i videon om inställningen är på (stationen och
+cam2_blur). Klippen sparas för de VIDEO_KEEP senaste händelserna. Äldre händelser behåller bilden.
+"""
+
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+PRE_S = 5.0          # så här långt före händelsen
+POST_S = 15.0        # och efter (luckan står öppen 20 s, nöten och Lennart syns i början)
+CAM2_EXTRA_S = 3.0   # kamera 2:s tider ligger efter bilden, se ovan
+WAIT_EXTRA_S = 6.0   # bitarna kommer in några sekunder efter att de spelats in
+VIDEO_KEEP = 150     # så många händelser behåller sina klipp (ungefär 5–10 MB per kamera och händelse)
+CAMS = ("cam1", "cam2")
+
+
+class EventVideos:
+    def __init__(self, store, hls, cam2) -> None:
+        self.store = store           # events.EventStore
+        self.hls = hls               # hls.HlsRelay
+        self.cam2 = cam2             # cam2.Cam2
+        self.dir: Path = store.dir
+
+    def schedule(self, eid: str, t: float) -> None:
+        threading.Thread(target=self._make, args=(eid, t), name="händelsevideo", daemon=True).start()
+
+    # ---------- arbetet ----------
+
+    def _make(self, eid: str, t: float) -> None:
+        time.sleep(max(0.0, t + POST_S + CAM2_EXTRA_S + WAIT_EXTRA_S - time.time()))
+        videos = {}
+        for cam, make in (("cam1", self._cam1), ("cam2", self._cam2)):
+            try:
+                info = make(eid, t)
+                if info:
+                    videos[cam] = info
+            except Exception as e:
+                print(f"Händelsevideo {eid} {cam}: {type(e).__name__}: {e}", flush=True)
+        if videos:
+            self.store.set_videos(eid, videos)
+            print(f"Händelsevideo {eid}: {', '.join(f'{c} {v['dur']:.0f} s' for c, v in videos.items())}", flush=True)
+            self.store.prune_videos(VIDEO_KEEP)
+        else:
+            print(f"Händelsevideo {eid}: ingen video fanns för händelsen", flush=True)
+
+    def _concat(self, eid: str, cam: str, files: list[Path]) -> Path:
+        """Sätt ihop bitarna till en MP4 utan omkodning. Spelas direkt i webbläsaren (faststart)."""
+        out = self.dir / f"{eid}-{cam}.mp4"
+        tmp = self.dir / f"{eid}-{cam}.tmp.mp4"
+        listing = self.dir / f"{eid}-{cam}.txt"
+        listing.write_text("".join(f"file '{f.as_posix()}'\n" for f in files))
+        try:
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing),
+                            "-c", "copy", "-an", "-movflags", "+faststart", "-y", str(tmp)], check=True, timeout=120)
+            tmp.replace(out)
+        finally:
+            listing.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
+        return out
+
+    def _cam1(self, eid: str, t: float) -> dict | None:
+        with self.hls.lock:
+            segs = [s for s in self.hls.segments if s["start"] + s["duration"] > t - PRE_S and s["start"] < t + POST_S]
+        if not segs:
+            return None
+        work = self.dir / f"{eid}-cam1.work"
+        work.mkdir(exist_ok=True)
+        try:
+            files = []
+            for i, s in enumerate(segs):
+                f = work / f"{i:03d}.ts"
+                f.write_bytes(s["data"])
+                files.append(f)
+            self._concat(eid, "cam1", files)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        return {"start": round(segs[0]["start"], 3), "dur": round(sum(s["duration"] for s in segs), 2)}
+
+    def _cam2(self, eid: str, t: float) -> dict | None:
+        if self.cam2 is None:
+            return None
+        segs = [s for s in self.cam2.segments()
+                if s["start"] + s["dur"] > t - PRE_S and s["start"] < t + POST_S + CAM2_EXTRA_S]
+        files = [self.cam2.hls / s["name"] for s in segs if (self.cam2.hls / s["name"]).exists()]
+        if not files:
+            return None
+        self._concat(eid, "cam2", files)
+        # Kamera 2:s tider är när biten blev klar: bilden togs ungefär en bitlängd tidigare.
+        return {"start": round(segs[0]["start"] - segs[0]["dur"], 3), "dur": round(sum(s["dur"] for s in segs), 2)}

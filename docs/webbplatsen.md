@@ -8,7 +8,7 @@ Byggd 2026-11-28 efter konceptförslaget **A · Kontrollrummet** (Marcus val bla
 |---|---|---|
 | `/` | `/en` | **Live.** Kameran som övervakningsmonitor med AI-rutor, klocka och REC. Bredvid visas **skärmen på huset**, en kopia av stationens skärm med dess svarta kant: VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED eller ACCESS DENIED, med samma typsnitt, storlek och placering som stationen ritar (`access_screen` i `pi/main.py`). Glitchen kommer vid varje byte av läge och dessutom ibland av sig själv (var 6:e–20:e sekund) medan skärmen väntar. Där finns också briefingen, nötter i dag, nekade i dag, hotnivå, dagens incidentlogg och tittarsiffror. Inloggad admin ser **Testa stationen**, med **Simulera besök av Lennart** (kommandot `simulate_visit`: ACCESS GRANTED, luckan upp, en nöt, luckan stängs efter `guard_open_s`). |
 | `/logg` | `/en/log` | **Loggen.** Alla besök, filtrerbara på insläppta och nekade, grupperade per dag. |
-| `/logg/<id>` | `/en/log/<id>` | **Rapporten** för ett besök: bilden med rutan och stämpeln, fakta, rapporttext och knappar för att dela och spara delningskortet. Inloggad admin kan ta bort händelsen. |
+| `/logg/<id>` | `/en/log/<id>` | **Rapporten** för ett besök: bilden med rutan och stämpeln, **klippet** (se Händelsevideo), fakta, rapporttext och knappar för att dela och spara delningskortet. Inloggad admin kan ta bort händelsen. |
 | `/efterlysta` | `/en/wanted` | **Efterlysta.** Lennart som behörig, och en efterlysningsaffisch per art som nekats. |
 | `/om-lennart` | `/en/about` | **Om Lennart** (hette först Dossier). Huvudpersonen, **huset i 3D**, hur stationen fungerar, hårdvara, programvara, "Byggt med AI", teknisk status (det som förut var statussidan) och integritet. |
 
@@ -57,6 +57,8 @@ Samma djur som nekas om och om igen blir en händelse högst varannan minut. Var
 | `GET /api/events?kind=&before=&limit=` | Loggen, nyast först, och om det finns fler | 10 s |
 | `GET /api/wanted` | Nekade arter med antal försök och senaste bild | 30 s |
 | `GET /media/e/<id>.jpg` och `<id>-card.jpg` | Bilden och delningskortet | 1 dygn |
+| `GET /media/e/<id>-cam1.mp4` och `<id>-cam2.mp4` | Händelsens klipp, med stöd för Range | 1 dygn |
+| `GET /api/event/<id>` | En händelse, med `videos` när klippen är klara | 5 s |
 
 Sidorna är statiska mallar med korta JSON-svar, så att en rusning av besökare mest träffar cachen. `/api/today` räknas om högst en gång varannan sekund oavsett antal besökare. Livevideon är samma HLS-ström som förut.
 
@@ -102,3 +104,15 @@ Briefingen på startsidan tar hänsyn till solen. Ekorrar är dagdjur och ser d�
 När kamerorna inte går att visa (stationen hörs inte av, livebilden är avstängd eller bilden kan inte visas) visar monitorn ett lugnt läge i stället för ett felmeddelande: **PAUS I SÄNDNINGEN**, "Kameran vilar ögonen en stund. Lennart klarar sig fint utan publik." och längst ner "Bilden kommer tillbaka av sig själv.". Bakom texten syns den senaste bilden från loggen svagt, eller huset i 3D om loggen är tom, och en grön prick andas långsamt. Knapparna för AI-rutor och helskärm döljs så länge. Formuleringen valdes av Marcus 2026-11-29: ingen ska tro att något är fel.
 
 **Ingen procent i loggen** (sedan 2026-11-29). Rapporterna, etiketten i rapportens bild och delningskorten visar inte hur säker modellen var, eftersom siffran sällan är hög och säger besökarna lite. Säkerheten sparas fortfarande i loggen och syns i adminvyn. Rutorna på livebilden visar procent som förut.
+
+## Händelsevideo
+
+Sedan 2026-11-29 (Marcus önskemål) har varje händelse i loggen ett **klipp** från 5 sekunder före till 15 sekunder efter beslutet. Om båda kamerorna var igång finns ett klipp per kamera. På rapportsidan trycker man **SPELA KLIPPET**. Då spelas kamera 1 stort och kamera 2 i den lilla rutan, precis som i livevyn, och ett tryck på den lilla rutan byter plats. De två klippen hålls i takt efter klockslag. I loggen har rader med klipp en liten play-ikon på bilden.
+
+- Klippen görs **på servern** (`server/eventvideo.py`), så stationen behöver inte ändras. När en händelse kommer in väntar servern cirka 25 sekunder tills videon efter händelsen har kommit fram. Sedan sätts HLS-bitarna ihop med ffmpeg, utan omkodning, till `DATA_DIR/events/<id>-cam1.mp4` och `-cam2.mp4`.
+- Kamera 1 tas ur bitarna som servern har i minnet. Därför håller den nu de senaste 24 bitarna (cirka 48 s) i stället för 12. Kamera 2 tas ur de tio minuter som sparas på disk.
+- Kamera 2:s tider är serverns klocka när biten blev klar, inte när bilden togs. Därför stämmer takten mellan kamerorna bara ungefär, inom ett par sekunder.
+- Medan klippet görs står det **Klippet förbereds …** på rapportsidan, och sidan frågar igen var 5:e sekund.
+- Klippen sparas för de **150 senaste händelserna**, ungefär 5–10 MB per kamera och händelse [uppskattat utifrån testklipp i 720p]. Äldre händelser behåller bilden. Klippen försvinner när händelsen tas bort.
+- Människor är suddade i klippen på samma sätt som i livebilden. Om igenkänningen missar en människa kan admin ta bort händelsen och dess klipp. **[Juridik/GDPR: behöver granskas av Marcus]**
+- Bara händelser som kommer in efter driftsättningen får klipp.

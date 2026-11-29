@@ -233,7 +233,7 @@ class EventStore:
         return True, ""
 
     def _remove_files(self, eid: str) -> None:
-        for name in (f"{eid}.jpg", f"{eid}-card.jpg"):
+        for name in (f"{eid}.jpg", f"{eid}-card.jpg", f"{eid}-cam1.mp4", f"{eid}-cam2.mp4"):
             try:
                 (self.dir / name).unlink()
             except FileNotFoundError:
@@ -248,6 +248,37 @@ class EventStore:
             self._remove_files(eid)
             self._save()
         return True
+
+    # ---------- videoklippen (eventvideo.py) ----------
+
+    def set_videos(self, eid: str, videos: dict) -> None:
+        """Klippen till en händelse: {"cam1": {"start", "dur"}, "cam2": {...}}."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:                    # borttagen medan klippet gjordes
+                for cam in videos:
+                    (self.dir / f"{eid}-{cam}.mp4").unlink(missing_ok=True)
+                return
+            e["videos"] = videos
+            self._save()
+
+    def prune_videos(self, keep: int) -> None:
+        """Behåll klippen för de keep senaste händelserna som har klipp. Äldre behåller bilden."""
+        with self.lock:
+            with_video = [e for e in self.events if e.get("videos")]
+            old = with_video[:-keep] if len(with_video) > keep else []
+            for e in old:
+                for cam in e.pop("videos"):
+                    (self.dir / f"{e['id']}-{cam}.mp4").unlink(missing_ok=True)
+            if old:
+                self._save()
+
+    def video_path(self, eid: str, cam: str) -> Path | None:
+        e = self.by_id.get(eid) if ID.match(eid) else None
+        if e is None or cam not in (e.get("videos") or {}):
+            return None
+        path = self.dir / f"{eid}-{cam}.mp4"
+        return path if path.exists() else None
 
     def image(self, eid: str, card: bool) -> bytes | None:
         if not ID.match(eid) or eid not in self.by_id:
@@ -269,6 +300,8 @@ class EventStore:
                 "img": f"/media/e/{e['id']}.jpg" if e.get("img") else None,
                 "card": f"/media/e/{e['id']}-card.jpg" if e.get("card") else None,
                 "blocked": bool(e.get("person")) and not e.get("img"),
+                "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"]}
+                           for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}
 
     def get(self, eid: str) -> dict | None:
