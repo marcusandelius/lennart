@@ -325,8 +325,8 @@ class EventStore:
         return sorted(out, key=lambda w: (-w["count"], -w["last"]))
 
 
-# Ungefärlig plats för solens tider: en ort, aldrig stationens exakta position. [verifiera ort]
-SUN_PLACE = {"lat": 59.33, "lon": 18.07}       # Stockholm
+# Ungefärlig plats för solens tider: en ort, aldrig stationens exakta position.
+SUN_PLACE = {"lat": 58.41, "lon": 15.62}       # Linköping (Marcus, 2026-11-29)
 
 
 def sun_times(t: float, lat: float = SUN_PLACE["lat"], lon: float = SUN_PLACE["lon"]) -> tuple:
@@ -359,7 +359,7 @@ def sun_info(now: float) -> dict:
     tomorrow, _ = sun_times(now + 86400)
     up = rise is not None and rise <= now < sset
     return {"up": up, "rise": rise and round(rise), "set": sset and round(sset), "next_rise": tomorrow and round(tomorrow),
-            "place": "Stockholm"}
+            "place": "Linköping"}
 
 
 def briefing(night: list[dict], granted_today: list[dict], now: float, lang: str) -> str:

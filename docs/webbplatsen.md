@@ -88,5 +88,5 @@ Utöver modellen ritar visaren (inte i 3D-filerna): **skärmen** bakom glaset, s
 
 ## Briefingen och solen
 
-Briefingen på startsidan tar hänsyn till solen. Ekorrar är dagdjur och ser dåligt i mörker, så före soluppgången står det att Lennart sover, och efter solnedgången att han har gått och lagt sig och när solen går upp igen. Tiderna räknas ut på servern med solekvationen (`sun_times` i `server/events.py`, noggrann på ett par minuter) för en ungefärlig ort, i dag **Stockholm [verifiera ort]**. Stationens exakta position används aldrig. `/api/today` har också fältet `sun`.
+Briefingen på startsidan tar hänsyn till solen. Ekorrar är dagdjur och ser dåligt i mörker, så före soluppgången står det att Lennart sover, och efter solnedgången att han har gått och lagt sig och när solen går upp igen. Tiderna räknas ut på servern med solekvationen (`sun_times` i `server/events.py`, noggrann på ett par minuter) för en ungefärlig ort, **Linköping** (Marcus, 2026-11-29). Stationens exakta position används aldrig. `/api/today` har också fältet `sun`.
 
