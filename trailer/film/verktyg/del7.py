@@ -14,7 +14,7 @@
 #   python3 film/verktyg/del7.py <mapp med klippen> 7.1=fagel.mp4@12.3 7.2=lennart.mp4@40.2 7.3=nara.mp4@3
 #   fil@tid: tiden (s) i klippet då nyckelhändelsen sker (för 7.1 och 7.2 när skärmen slår om, för 7.3 var klippet ska börja).
 #   Valfritt efter tiden: :zoom:ax:ay, t.ex. 7.3=nara.mp4@3:1.3:0.5:0.4 (förstoring och var utsnittet ligger, 0-1).
-#   tona=7.1:1.0 gör att slutet av 7.1 tonar över i 7.2 under 1,0 s (båda byggs i samma körning).
+#   tona=7.1:1.0 gör att slutet av 7.1 tonar över i 7.2 under 1,0 s; glitch=7.1:0.48 ger stationens glitch mellan 7.1 och 7.2 (båda byggs i samma körning).
 #   7.3=fortsatt gör att 7.3 fortsätter samma tagning som 7.2, med samma utsnitt och färger (7.2 byggs i samma körning).
 # Bygg sedan om ljudet och filmen som vanligt (ljudmix.mjs, arbetskopia.mjs --hel).
 import os, sys, re, subprocess
@@ -72,6 +72,36 @@ def overtona(no, nasta, fil2, start2, utsnitt2, g2, D):
     enc.stdin.write(a.tobytes()); enc.stdin.close(); enc.wait()
     print('%s tonar över i %s under de sista %.2f s' % (no, nasta, D))
 
+def glitcha(no, nasta, D, seed=7):
+    """Övergång med stationens glitch (pi/glitch.py) mellan klipp no och nasta, D s totalt: halva i slutet av no, halva i början
+    av nasta. Band som förskjuts i sidled, röd och blå kanal som glider isär, brusrader, starkast i mitten, och bilden flimrar
+    mellan de två klippen innan den byter. Förskjutningarna är stationens, skalade från skärmens 320 px till filmens 1280 px."""
+    p1, p2 = [os.path.join(SB, 'clips', x.replace('.', '_') + '.mp4') for x in (no, nasta)]
+    las = lambda f: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                                                 capture_output=True, check=True).stdout, np.uint8).reshape(-1, H, W, 3).copy()
+    a, b = las(p1), las(p2); n = 2 * round(D * FPS / 2); h = n // 2; rng = np.random.default_rng(seed); S4 = W // 320
+    for k in range(1, n + 1):
+        t = k / (n + 1); st = float(np.sin(np.pi * t))
+        gammal = a[len(a) - h + k - 1] if k <= h else a[-1]
+        ny = b[0] if k <= h else b[k - h - 1]
+        flimmer = 0.25 < t < 0.75 and rng.random() < 0.35
+        img = (gammal if (t < 0.5) != flimmer else ny).copy()
+        for _ in range(int(2 + 6 * st)):
+            y = int(rng.integers(0, H)); band = img[y:y + int(rng.integers(3, 25)) * S4]
+            band[:] = np.roll(band, int(rng.integers(-60, 61) * st) * S4, axis=1)
+        sh = int(2 + 8 * st) * S4
+        img[..., 0] = np.roll(img[..., 0], sh, axis=1); img[..., 2] = np.roll(img[..., 2], -sh, axis=1)
+        for _ in range(int(1 + 4 * st)):
+            y = int(rng.integers(0, H)); rows = img[y:y + int(rng.integers(1, 4)) * S4]
+            rows[:] = rng.integers(0, 256, size=rows.shape, dtype=np.uint8)
+        if k <= h: a[len(a) - h + k - 1] = img
+        else: b[k - h - 1] = img
+    for f, x in ((p1, a), (p2, b)):
+        enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (W, H), '-r', str(FPS), '-i', '-',
+                                '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', f], stdin=subprocess.PIPE)
+        enc.stdin.write(x.tobytes()); enc.stdin.close(); enc.wait()
+    print('glitch mellan %s och %s: %d rutor (%.2f s)' % (no, nasta, n, n / FPS))
+
 def storyboard(klara):
     p = os.path.join(SB, 'storyboard.html'); s = open(p, encoding='utf-8').read()
     m = re.search(r"const VANTAR = \[(.*?)\];", s)
@@ -90,8 +120,8 @@ if __name__ == '__main__':
     mapp, klara, tona = sys.argv[1], {}, []
     for a in sys.argv[2:]:
         no, rest = a.split('=', 1)
-        if no == 'tona':   # tona=7.1:1.0 -> slutet av 7.1 tonar över i 7.2 under 1,0 s (7.2 måste byggas i samma körning)
-            t, d = rest.split(':'); tona.append((t, float(d))); continue
+        if no in ('tona', 'glitch'):   # tona=7.1:1.0 (övertoning) eller glitch=7.1:0.48 (stationens glitch); 7.2 byggs i samma körning
+            t, d = rest.split(':'); tona.append((no, t, float(d))); continue
         if rest == 'fortsatt':   # 7.3=fortsatt -> samma tagning som 7.2 fortsätter, utan klipp
             fore = '%s.%d' % (no.split('.')[0], int(no.split('.')[1]) - 1)
             f, _, s0, u, g = klara[fore]
@@ -99,8 +129,9 @@ if __name__ == '__main__':
         fil, rest = rest.split('@', 1); delar = rest.split(':')
         tal = [float(x) for x in delar]
         klara[no] = (os.path.join(mapp, fil),) + bygg(no, os.path.join(mapp, fil), tal[0], *tal[1:])
-    for t, d in tona:
+    for typ, t, d in tona:
         nasta = '%s.%d' % (t.split('.')[0], int(t.split('.')[1]) + 1)
         f2, _, s2, u2, g2 = klara[nasta]
-        overtona(t, nasta, f2, s2, u2, g2, d)
+        if typ == 'tona': overtona(t, nasta, f2, s2, u2, g2, d)
+        else: glitcha(t, nasta, d)
     if klara: storyboard({k: (os.path.basename(v[0]), v[2]) for k, v in klara.items()})

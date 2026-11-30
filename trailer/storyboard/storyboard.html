@@ -426,16 +426,19 @@ const ACTS = [
  ]],
  ['7 · På riktigt', '3:04–3:42', 'Väntar på att huset skrivs ut. Platshållare tills dess.', [
   ['7.1','3:04','9,8 s','Skatan (AI-genererad)','22','real','Finalen: planen prövas, och fel art nekas.','En skata flyger in till stationen, går fram till luckan och hackar på den. Skärmen slår om till ACCESS DENIED. Luckan förblir stängd. AI-genererat klipp (Higgsfield, Seedance 2.5) från en startbild ur Marcus riktiga klipp, samma kamera och vinkel som 7.2. Skärmen är inlagd i efterhand (skata_skarm.py).','Samma fasta kamera som 7.2.','Samma ljus som 7.2.','Skatan kommer, hackar på luckan, nekas.','Rakt klipp till samma bild senare.','"Och så kom första riktiga besökaren. Men då, fel art." ("fel art" när ACCESS DENIED syns)','Riktigt ljud från platsen. Det avvisande ljudet.','AI-genererad video, redovisad i KALLOR.md. verktyg/skata_skarm.py och del7.py.'],
-  ['7.2','3:14','9,4 s','Lennart, på riktigt','24','real','Filmens belöning.','Huset tomt. Lennart hoppar in och går fram till luckan. Skärmen: ACCESS GRANTED, luckan öppnas och han äter. Besök 0023 kl. 09:40 den 30/11 från CAM 02 (lennart.cam), en obruten tagning som fortsätter i 7.3. 7.1 tonar över i 7.2 under 1 s.','Samma stativbild, sedan närbild på skålen.','Samma ljus.','Hela förloppet i en tagning om det går.','Klipp till närbild när han äter.','"Och så Lennart. En behörig besökare, som ska belönas med en hasselnöt." ("behörig" när ACCESS GRANTED syns)','De två stigande tonerna. Servot. Knaprande.','Riktig film. Platshållare tills huset är klart: ruta ur 3D.'],
+  ['7.2','3:14','9,4 s','Lennart, på riktigt','24','real','Filmens belöning.','Huset tomt. Lennart hoppar in och går fram till luckan. Skärmen: ACCESS GRANTED, luckan öppnas och han äter. Besök 0023 kl. 09:40 den 30/11 från CAM 02 (lennart.cam), en obruten tagning som fortsätter i 7.3. Glitch från 7.1 till 7.2, som på stationens skärm.','Samma stativbild, sedan närbild på skålen.','Samma ljus.','Hela förloppet i en tagning om det går.','Klipp till närbild när han äter.','"Och så Lennart. En behörig besökare, som ska belönas med en hasselnöt." ("behörig" när ACCESS GRANTED syns)','De två stigande tonerna. Servot. Knaprande.','Riktig film. Platshållare tills huset är klart: ruta ur 3D.'],
   ['7.3','3:18','9,1 s','Cirkeln sluten','a1_5','real','Landa filmen i värme.','Samma tagning som 7.2 fortsätter: Lennart äter vid luckan och hoppar iväg med nöten under \"Och Lennart får äta i fred.\"','Närbild, långsam inzoomning.','Mjukt dagsljus.','Han äter.','En fågel landar på taket.','"Så där, då var cirkeln sluten. Nu har även ekorrar, på sätt och vis, tillgång till dagens AI-verktyg."','Huvudtemat i sin varmaste form.','Riktig film vid huset. Tills dess: närbilden på räcket ur PXL_20260702.'],
   ['7.4','3:30','12 s','Förmiddagens besök','21','real','Visa att stationen fungerar på riktigt, gång på gång.','Tre riktiga besök från lennart.cam den 30/11, i samma vy som livesidan (CAM 01 i helbild, CAM 02 i rutan). Först besöket 09:35 i helbild: Lennart på räcket, hoppet mot kameran, in i luckan. Sedan krymper bilden in i en vägg med fyra rutor: besöken 09:44 och 09:14 tänds på slagen, och förmiddagens besökslogg skrivs fram (24 besök 07:54–09:52).','Stationens två kameror, i takt.','Som det var.','Helbild 5,6 s, sedan väggen.','Tonar till svart den sista sekunden. Filmens slut.','Ingen röst.','Låtens avslutning (fem takter i 7.3 spelas en gång till). Ett klick per ruta.','Riktig film från lennart.cam. verktyg/overvakningsvy.py och besoksvagg.py.'],
  ]],
 ];
 // nr -> kort notering om vilken version filmen är
 const FILM = {
- "7.3": "Riktig film: samma tagning som 7.2 (besök 0023), utan klipp.", 
- "7.2": "Riktig film: besök 0023 kl. 09:40 den 30/11 från CAM 02 (lennart.cam), exponeringen utjämnad. Fortsätter obrutet i 7.3.", 
+ "7.3": "Riktig film (lennart_0023_cam2_last.mp4 från 17.1 s), graderad, byggd med film/verktyg/del7.py.", 
+ "7.2": "Riktig film (lennart_0023_cam2_last.mp4 från 7.7 s), graderad, byggd med film/verktyg/del7.py.", 
  "7.1": "AI-genererad (Higgsfield, Seedance 2.5) från en startbild ur Marcus klipp, med ACCESS DENIED inlagd på skärmen (skata_skarm.py). Graderad och byggd med del7.py.", 
+ 
+ 
+ 
  
  
  
