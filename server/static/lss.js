@@ -89,7 +89,8 @@
     const v = $("viewers");
     if (on && info.viewers > 0) {
       v.hidden = false;
-      v.textContent = info.viewers === 1 ? L.viewers_one : fmt(L.viewers, { n: num(info.viewers) });
+      const n = info.online ?? info.viewers;
+      v.textContent = n === 1 ? L.viewers_one : fmt(L.viewers, { n: num(n) });
     } else v.hidden = true;
   }
   async function headerOnly() {
@@ -450,27 +451,34 @@
     }
     function showStats() {
       const st = live.stats || {};
-      $("st-now").textContent = num(live.viewers);
+      $("st-now").textContent = num(live.online ?? live.viewers);
       $("st-total").textContent = num(st.visitors || 0);
       $("st-peak").textContent = num(st.peak);
       $("st-note").textContent = st.visitors_since ? fmt(L.st_note, { since: fDateY.format(new Date(st.visitors_since)) }) : "";
       $("viewerspanel").hidden = !(st.visitors > 0);   // nollor överallt ser tomt ut
       header(live, stationOnline);
     }
+    let noPicAt = 0;
+    const pictureHint = () => !!(live.hls && live.hls.available) || (live.last_frame_age_s != null && live.last_frame_age_s < 15);
     async function refreshLive() {
       try {
-        const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
+        const [info, st] = await Promise.all([getJSON(`/api/live/info?s=${sid}${document.hidden ? "&h=1" : ""}&t=${Date.now()}`), getJSON("/api/status")]);
         live = info; liveAt = Date.now(); stationOnline = st.online;
         if (watching && !live.enabled) stopPause();
         else if (watching && !stationOnline) stopPause();
         else if (watching && mode === "mjpeg" && live.hls && live.hls.available && !hlsBroken) { watching = false; stopMedia(); startLive(); }
         else if (watching && mode === "hls" && live.hls && !live.hls.available && !(oneVideo && swapped)) { watching = false; stopMedia(); startLive(); }
         else if (watching && mode === "mjpeg" && Date.now() - startedAt > 30000 && live.last_frame_age_s != null
-                 && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { watching = false; stopMedia(); startLive(); }
+                 && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { noPicAt = Date.now(); stopPause(); }
+        // Stationen hörs av men ingen bild kommer (till exempel strax efter att strömmen dragits ur, då den
+        // räknas som online i två minuter till): visa pausen och reprisen i stället för VÄCKER KAMERAN.
+        else if (watching && !msg.hidden && Date.now() - startedAt > 20000) { noPicAt = Date.now(); stopPause(); }
         if (!watching && !document.hidden) {
           if (!live.enabled) showPause();
           else if (!stationOnline) showPause();
-          else startLive();
+          // Nyss utan bild: vänta på tecken på bild (videoström eller färska bilder), men försök ändå var 5:e minut
+          else if (noPicAt && !pictureHint() && Date.now() - noPicAt < 300000) showPause();
+          else { noPicAt = 0; startLive(); }
         }
         note(); showStats(); pipUpdate();
       } catch (e) { /* försök igen */ }
@@ -555,6 +563,11 @@
         key = `${e.kind}:${e.id}`; cls = e.kind;
         big = `<span>ACCESS</span><span>${e.kind === "granted" ? "GRANTED" : "DENIED"}</span>`;
         sub = `${clock(e.t)} · ${eventText(e)}`;
+      } else if (!stationOnline && liveAt) {
+        // Stationen hörs inte av: skärmen på huset är avstängd på riktigt
+        key = "off"; cls = "waiting off";
+        big = `<span>${esc(L.off1)}</span><span>${esc(L.off2)}</span>`;
+        sub = L.off_sub;
       } else {
         key = "waiting"; cls = "waiting";
         big = `<span>${esc(L.waiting1)}</span><span>${esc(L.waiting2)}</span>`;

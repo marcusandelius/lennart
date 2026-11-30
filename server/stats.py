@@ -1,4 +1,8 @@
-"""Tittarsiffror för startsidan: tittar nu, unika besökare och rekord samtidigt.
+"""Tittarsiffror för startsidan: besökare nu, unika besökare och rekord samtidigt.
+
+Besökare nu (sedan 2026-11-30): hur många som har startsidan öppen och synlig. Sidan hör av sig var
+10:e sekund med sitt slumpade sid-id, och den som varit tyst i 25 sekunder räknas inte längre.
+Räknas även när stationen vilar och reprisen visas. Id:na finns bara i minnet.
 
 Ingen spårning: inget sparas om besökaren, ingen cookie och ingen IP-adress.
 
@@ -32,6 +36,7 @@ from pathlib import Path
 SESSION_RE = re.compile(r"^[a-z0-9]{8,32}$")
 SESSION_TTL_S = 6 * 3600      # så länge ett sid-id kommer ihåg, i minnet
 MAX_SESSIONS = 20000
+PRESENT_S = 25                # startsidan hör av sig var 10:e sekund; tyst längre än så = har gått
 # Räkningen startar på 10: så många Marcus vet har tittat innan unika besökare började räknas (2026-11-30).
 # Gäller bara när inga unika besökare är sparade, alltså en gång.
 START_VISITORS = 10
@@ -74,6 +79,7 @@ class ViewerStats:
         self.values = {"sessions": 0, "peak": 0, "peak_at": None, "since": _now(), "visitors": START_VISITORS, "visitors_since": _now()}
         self.fresh = True            # inga sparade siffror: ta gärna över stationens kopia
         self._recent: dict[str, float] = {}
+        self._present: dict[str, float] = {}
         self._salt_day, self._salt, self._seen = "", b"", set()
         try:
             saved = _clean(json.loads(self.path.read_text()))
@@ -113,6 +119,24 @@ class ViewerStats:
             self.values["visitors"] += 1
             self.fresh = False
             self._write()
+
+    def present(self, sid: str | None) -> None:
+        """Startsidan säger till var 10:e sekund medan den är öppen och syns (samma slumpade sid-id som
+        ovan, bara i minnet). Används för Besökare nu. Inget sparas på disk."""
+        if not sid or not SESSION_RE.match(sid):
+            return
+        with self.lock:
+            now = time.time()
+            self._present[sid] = now
+            if len(self._present) > MAX_SESSIONS:
+                self._present = {k: t for k, t in self._present.items() if now - t < PRESENT_S}
+
+    def online_now(self) -> int:
+        """Hur många som har startsidan öppen just nu (hört av sig de senaste PRESENT_S sekunderna)."""
+        with self.lock:
+            now = time.time()
+            self._present = {k: t for k, t in self._present.items() if now - t < PRESENT_S}
+            return len(self._present)
 
     def viewers(self, n: int) -> None:
         """Anropas när antalet tittare ändras. Sparar rekordet."""

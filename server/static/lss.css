@@ -160,6 +160,7 @@ button { font:inherit; color:inherit; }
 .stamp.waiting .big span { font-size:7.3cqw; text-shadow:0 0 .1em rgba(63,143,95,.6); }
 .stamp.waiting .big span:first-child { top:41.5%; }
 .stamp.waiting .big span:last-child { top:55.2%; }
+.stamp.off { background:#0b0f0c; } .stamp.off .big { color:#5d7566; } .stamp.off .big span { text-shadow:none; }
 .screenbox .sub { margin:0; font-family:var(--mono); font-size:.86rem; color:var(--text); }
 /* Glitchen liknar stationens (pi/glitch.py): förskjutna band, rött och blått som glider isär och
    några brusrader. Vid byte av läge, och ibland av sig själv medan skärmen väntar på besökare. */

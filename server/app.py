@@ -212,8 +212,12 @@ def status_payload(public: bool = False) -> dict:
 def live_info() -> dict:
     """Livebildens läge och tittarsiffrorna, för startsidan. Inget om enskilda besökare."""
     info = relay.info()
-    # Tittar nu: de som ser HLS-strömmen plus de som ser reservbilden (MJPEG).
-    return {**info, "viewers": info["viewers"] + hls.viewer_count(), "hls": hls.info(), "stats": stats.snapshot(),
+    # viewers: de som ser HLS-strömmen plus reservbilden (MJPEG). online: Besökare nu, de som har startsidan
+    # öppen (även under reprisen), eller tittarna om de är fler (till exempel en inbäddad ström).
+    watching = info["viewers"] + hls.viewer_count()
+    online = stats.online_now()
+    stats.viewers(max(watching, online))   # Flest samtidigt: besökare på startsidan, eller tittare om fler
+    return {**info, "viewers": watching, "online": max(watching, online), "hls": hls.info(), "stats": stats.snapshot(),
             # Kamera 2 visas som bild i bilden på startsidan när den sänder och admin har slagit på det.
             "cam2": bool(settings.values["cam2_public"] and cam2.connected()),
             "cam2_motion": bool(settings.values["cam2_public"] and cam2.connected() and cam2.motion_since is not None)}
@@ -446,6 +450,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/status":
             self._json(200, status_payload(public=True))
         elif path == "/api/live/info":
+            # Startsidan skickar sitt sid-id (?s=) så länge den syns, för Besökare nu. Andra sidor skickar inget.
+            query = parse_qs(urlparse(self.path).query)
+            if query.get("h", ["0"])[0] != "1":
+                stats.present(query.get("s", [None])[0])
             self._json(200, live_info())
         elif path in ("/api/live/sightings", "/api/admin/sightings"):
             # Vad igenkänningen ser. Startsidan får bara djur, adminvyn allt (se server/sightings.py).
