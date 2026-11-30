@@ -80,7 +80,7 @@ Omgjord 2026-11-28 i samma stil som webbplatsen (`server/static/admin.css`). Fli
 |---|---|
 | **Kontrollrum** | Problemrad som bara syns när något behöver göras (ström, värme, kamera, video, runner, wifi, luckan, servern). Kameran med AI-rutor och vad igenkänningen ser. Ge nöt, Stäng luckan, ACCESS GRANTED och ACCESS DENIED. Läget (Igenkänning, demo, fast bild). Dagens siffror och senaste besöken från loggen. |
 | **Igenkänning** | Vaktens status och regler, modell och metod, lucka och spärrar, sudda människor, och länk till klipptestet. |
-| **Klipp** | Klippbiblioteket (`/admin/klipp`) med testet av igenkänning. |
+| **Klipp** | Klippbiblioteket (`/admin/klipp`) med testet av igenkänning. Hopparade klipp (testklipp spelas in med båda kamerorna) spelas tillsammans: den andra kameran syns i hörnet, i takt efter klockslag, och ett klick byter plats på samma ställe i tiden (sedan 2026-11-30). Märkning och igenkänningstest gäller klippet som är stort. |
 | **Video** | Videoström och kvalitet, livebild för besökarna (de enskilda bilderna hopfällda), kamerans rotation, inspelning vid rörelse. |
 | **Mekanik** | Nötdosering, luckan och servokortet med guider och testbänk. |
 | **System** | Stationens fakta och delar, wifi, skärmens kontrast, glitch och felsökning. |
