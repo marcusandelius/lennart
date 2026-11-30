@@ -17,6 +17,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Bildigenkänning | *Beslutas, se [docs/beslut/bildigenkanning.md](docs/beslut/bildigenkanning.md)* | – | – |
 | Claude Code (Anthropic), lokal session i Claude-appen på Windows | Hela trailern i `trailer/`: storyboard, 3D-scener i Blender via Python-skript, bearbetning av rösten, ljudmix, ljudeffekter, klippning och övergångar. Modellerna var Claude Fable 5.2 och Claude Opus 5.5. | 2026-11-14–11-16 | https://claude.ai/code |
 | Whisper medium (OpenAI), i ggml-format via ffmpegs whisper-filter, lokalt på datorn | Tidsstämplad utskrift av Marcus röstinspelning, för att lägga replikerna på rätt klipp. Rösten lämnade aldrig datorn. | 2026-11-15 [verifiera] | https://github.com/ggml-org/whisper.cpp |
+| Whisper medium (OpenAI) via faster-whisper (SYSTRAN, MIT), i Claude Code-molnsessionen | Kontroll 30/11 av var varje replik ligger i röstfilen "rost del 5-7", och av den färdiga filmens röst per scen. Modellen hämtades från Hugging Face (Systran/faster-whisper-medium). | 2026-11-30 | https://github.com/SYSTRAN/faster-whisper |
 | Suno | Marcus gjorde musiken "System Online" till trailern | 2026-11-15 [verifiera] | https://suno.com |
 
 ## Bibliotek och program

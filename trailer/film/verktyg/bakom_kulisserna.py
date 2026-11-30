@@ -5,7 +5,7 @@
 #      Klippen spelas hela tiden medan de syns (sedan 29/11, tidigare frös de på sista rutan). Kameraringen som tredje ruta är borttagen.
 #      Framför dem spelas samma sak upp i 3D (fonster_3d.py): saxen klipper ut bubblan på tre slag, batteriet trillar ur,
 #      och plastbubblan flyger in i kameraringen och snäpper på plats. Sedan fönstret på det riktiga huset.
-#   4. Fönstret på huset (utan skärmen), huset öppet på bänken, hyllan med nötlådorna (1000008151, "tester"). Skärmen går från VÄNTAR PÅ BESÖKARE till ACCESS GRANTED.
+#   4. Fönstret på huset (utan skärmen), doseringstestet på hyllan, huset öppet på bänken, hyllan med nötlådorna (1000008151, "tester"). Skärmen går från VÄNTAR PÅ BESÖKARE till ACCESS GRANTED.
 # Scenen är 40 slag lång (10 takter, ca 99,5 slag/min; 36 slag före 30/11), så att musiken kan förlängas med exakt lika mycket (ljudmix.mjs).
 # Kör:  python3 bakom_kulisserna.py <mapp med originalklippen> <ut.mp4> [mapp med 3D-rutorna från fonster_3d.py]
 #       Originalklippen (1000008141.mp4 ... PXL_20261128_212215806.TS.mp4) ligger lokalt i film/byggklipp/bakom/ och committas inte.
@@ -48,13 +48,15 @@ HEL = [   # sedan 29/11 i samma ordning som rösten (repliken inom parentes)
     (4, 8, 'PXL_20261128_212215806.TS.mp4', 6.3, 1.0),     # taket lyfts, nötterna i förrådet ("Doseringen gjordes om från grunden.")
     (8, 11, '1000008146.mp4', 5.5, 2.0),                   # fläktkylaren läggs på Pi:n ("Raspberry Pi:n överhettades,
     (11, 14, '1000008146.mp4', 13.0, 2.0),                 # och trycks fast, fläktsladden   fick kasta in en fläkt istället.")
-    # Sedan 30/11 en takt längre (36 -> 40 slag), så att klippen under "Silikon. Lim. Fler tester." hinner synas (förut 0,6-1,2 s per klipp).
-    (26, 30, 'PXL_20261128_212215806.TS.mp4', 4.8, 0.5),   # kamerafönstret på det färdiga huset, halv fart ("Silikon. Lim."). Börjar 4,8 s in,
+    # Sedan 30/11 en takt längre (36 -> 40 slag), så att klippen under "Silikon, lim, fler tester." hinner synas (förut 0,6-1,2 s per klipp).
+    # Repliken är en mening i inspelningen (rättat 30/11, kontrollerat med taligenkänning): "Silikon, lim" på fönstret, "fler tester" på hyllan,
+    # sedan "Till slut fick jag allt att lira." över bänken, med "lira" när skärmen slår om till ACCESS GRANTED (slag 34).
+    (26, 29, 'PXL_20261128_212215806.TS.mp4', 4.8, 0.5),   # kamerafönstret på det färdiga huset, halv fart ("Silikon, lim,"). Börjar 4,8 s in,
                                                           # efter att skärmen med ACCESS GRANTED glidit ur bild, så att avslöjandet sparas till slutet
-    (30, 32, 'PXL_20261128_210912541.TS.mp4', 5.45, 1.0),  # huset öppet på bänken ("Fler ..."), från där handen släppt huset
-    (32, 34, '1000008151.mp4', 1.9, 1.0, 0.45, 0.0, 1.42), # doseringstest: stationen på hyllan släpper nötter ner i lådan ("... tester.", sedan 29/11). Inzoomad mot vänster:
+    (29, 31, '1000008151.mp4', 1.9, 1.0, 0.45, 0.0, 1.42), # doseringstest: stationen på hyllan släpper nötter ner i lådan ("fler tester."). Inzoomad mot vänster:
                                                           # personen som står till höger i klippet syns inte
-    (34, 40, '1000008145.mp4', 1.025, 1.0),                # VÄNTAR PÅ BESÖKARE ... ACCESS GRANTED på slag 35 ("Till slut fick jag allt att lira...")
+    (31, 33, 'PXL_20261128_210912541.TS.mp4', 5.45, 1.0),  # huset öppet på bänken ("Till slut fick jag allt att ..."), från där handen släppt huset
+    (33, 40, '1000008145.mp4', 1.025, 1.0),                # VÄNTAR PÅ BESÖKARE ... ACCESS GRANTED på slag 34 ("... lira.")
 ]
 # Kamerafönstret, slag 14-26: två klipp i stående rutor [dyker upp på slag, fil, start, fart, ay, ax, sekunder som spelas (None = hela tiden)]
 # Rutorna dyker upp ett slag efter varandra och står sedan tillsammans, ovanför 3D-animationen. ay/ax: beskärningen, mot motivet.

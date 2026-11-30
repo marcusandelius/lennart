@@ -6,12 +6,12 @@ Fyra klipp vid huset ersätter platshållarna i slutet av filmen (3:04–3:32). 
 
 | Klipp | Syns i filmen | Vad som ska hända | Filma minst | Rösten säger |
 |---|---|---|---|---|
-| 7.1 Fågeln | 7,4 s | En fågel kommer fram till huset. Skärmen slår om till ACCESS DENIED. Luckan förblir stängd. | 5 s före och 5 s efter att skärmen slår om | "Första riktiga besökaren." … "Fel art." (när ACCESS DENIED syns) |
-| 7.2 Lennart | 7,0 s | Lennart kommer fram. Skärmen slår om till ACCESS GRANTED. Nöten kommer ut, han tar den. | 4 s före och 5 s efter att skärmen slår om | "Och så… Lennart." … "Behörig besökare." (ACCESS GRANTED) … "En hasselnöt." (nöten kommer ut, ca 2 s senare) |
+| 7.1 Fågeln | 7,4 s | En fågel kommer fram till huset. Skärmen slår om till ACCESS DENIED. Luckan förblir stängd. | 5 s före och 5 s efter att skärmen slår om | "Och så kom första riktiga besökaren. Men då, fel art." ("fel art" när ACCESS DENIED syns) |
+| 7.2 Lennart | 7,0 s | Lennart kommer fram. Skärmen slår om till ACCESS GRANTED. Nöten kommer ut, han tar den. | 3 s före och 5 s efter att skärmen slår om | "Och så Lennart. En behörig besökare, som ska belönas med en hasselnöt." ("behörig" när ACCESS GRANTED syns, ca 2,4 s in) |
 | 7.3 Lennart äter | 11,5 s | Närbild när han äter. Gärna en fågel som landar på taket mot slutet. | 15 s | "Så ja, då var cirkeln sluten …" |
 | 7.4 Nästa besökare | 2,0 s | En fågel på taket, skärmen visar VERIFIERAR… | 4 s | Ingen röst. Filmen klipps till svart. |
 
-Om nöten kommer ut mer än ca 2 s efter ACCESS GRANTED, säg till, så flyttar jag repliken "En hasselnöt." i stället.
+Varje replik ligger hel, som den lästes in (rättat 30/11). 7.2 är sedan 30/11 Lennarts riktiga besök, så nu fattas bara 7.1 och 7.4.
 
 ## Så blir det bäst
 

@@ -26,15 +26,12 @@ const NY_SEG = [
   ['6.4', 5.53, 28.98, 33.18],   // Raspberry Pi:n overhettades, fick kasta in en flakt istallet.
   ['6.4', 9.98, 34.55, 35.62],   // Kamerafonstret? (forsta rutan har dykt upp)
   ['6.4', 11.23, 36.04, 39.36],  // Dar fick delen av en forpackning knappcellsbatterier fungera. (slutar fore snappet, slag 24)
-  ['6.4', 15.80, 40.70, 42.90],  // Silikon. Lim. (pa kamerafonstret, slag 26-30, sedan 30/11)
-  ['6.4', 18.75, 43.20, 44.80],  // Fler tester. ("Fler" pa banken, "tester" fran slag 32 pa hyllan)
-  ['6.4', 21.79, 45.82, 48.08],  // Till slut fick jag allt att lira... (under ACCESS GRANTED, slag 35; 6.4 ar 40 slag sedan 30/11)
-  // Del 7 har platshallare (29/11). Replikerna flyttas nar de riktiga klippen finns (7.1 och 7.2 blir ca 7 s vardera).
-  ['7.1', 0.60, 48.45, 50.37],   // Forsta riktiga besokaren.
-  ['7.1', 4.60, 50.37, 50.85],   // Fel art. (direkt efter i inspelningen; har nar skarmen visar ACCESS DENIED)
-  ['7.2', 0.50, 52.20, 55.12],   // Och sa... Lennart. (nar han kommer fram)
-  ['7.2', 3.60, 55.12, 56.92],   // Behorig besokare. (ACCESS GRANTED)
-  ['7.2', 5.55, 56.95, 58.62],   // En hasselnot. (noten rullar ner)
+  // Fran "Silikon" och framat var replikerna forskjutna med en mening fram till 30/11 ("Fel a-" och "-rt" hamnade i olika bitar).
+  // Ratt lagen kontrollerades 30/11 med taligenkanning (faster-whisper) pa korta bitar av filen. Varje mening laggs nu hel, utan klipp inuti.
+  ['6.4', 16.20, 40.70, 42.95],  // Silikon, lim, fler tester. ("Silikon, lim" pa fonstret slag 26-29, "fler tester" pa hyllan fran slag 29)
+  ['6.4', 19.24, 43.02, 44.95],  // Till slut fick jag allt att lira. (over banken; "lira" nar skarmen slar om till ACCESS GRANTED, slag 34)
+  ['7.1', 0.56, 45.80, 50.85],   // Och sa kom forsta riktiga besokaren. Men da, fel art. ("fel" 4,5 s in, nar skarmen visar ACCESS DENIED ca 4,4 s in)
+  ['7.2', 0.50, 52.20, 58.68],   // Och sa Lennart. En behorig besokare, som ska belonas med en hasselnot. ("behorig" 2,56 s in, skarmen slar om 2,4 s in)
   ['7.3', 0.70, 59.05, 68.45],   // Sa ja, da var cirkeln sluten ... Och Lennart far ata i fred.
 ].map(([k, o, a, b]) => [k, o, NY_T + a, NY_T + b, -1.2]);   // -1,2 dB efter kedjan: samma niva (LUFS) som de gamla replikerna i rostkanalen
 const SEG = [

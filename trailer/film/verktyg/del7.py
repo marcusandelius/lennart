@@ -1,8 +1,8 @@
 # Projekt Lennart - del 7 ur Marcus riktiga klipp vid huset (förberett 29/11, klippen filmas 30/11).
 # Varje klipp läggs så att en nyckelhändelse hamnar där rösten väntar på den (repliker i NY_SEG i ljudmix.mjs):
-#   7.1 (7,41 s): fågeln.   "Första riktiga besökaren" 0,6 s in, "Fel art." 4,6 s in  -> ACCESS DENIED syns ca 4,4 s in.
-#   7.2 (7,0 s):  Lennart.  "Och så… Lennart." 0,5 s in, "Behörig besökare." 3,6 s in -> ACCESS GRANTED ca 3,4 s in,
-#                           "En hasselnöt." 5,55 s in -> nöten kommer ut ca 5,5 s in.
+#   7.1 (7,41 s): fågeln.   "Och så kom första riktiga besökaren. Men då, fel art." från 0,6 s, "fel" 4,5 s in -> ACCESS DENIED syns ca 4,4 s in.
+#   7.2 (7,0 s):  Lennart.  "Och så Lennart. En behörig besökare, som ska belönas med en hasselnöt." från 0,5 s, i ett svep:
+#                           "behörig" 2,56 s in -> ACCESS GRANTED ca 2,4 s in (sedan 30/11, förut 3,4 s). "hasselnöt" ca 5,9 s in.
 #   7.3 (11,5 s): Lennart äter, närbild med långsam inzoomning, under "Så ja, då var cirkeln sluten …".
 #   7.4 (2,0 s):  fågeln på taket, skärmen visar VERIFIERAR …, klipp till svart.
 # Längderna ändras inte: musiken är förlängd så att 7.1 är 5 s + en takt (2,41 s), och filmen slutar på musiken.
@@ -20,7 +20,7 @@ P = os.path.normpath(os.path.join(HERE, '..', '..')); SB = os.path.join(P, 'stor
 W, H, FPS = 1280, 720, 25
 SCEN = {   # längd (s), var nyckelhändelsen ska ligga i klippet (s), långsam inzoomning
     '7.1': (7.41, 4.4, False),
-    '7.2': (7.0, 3.4, False),
+    '7.2': (7.0, 2.4, False),
     '7.3': (11.5, 0.0, True),
     '7.4': (2.0, 0.0, False),
 }
