@@ -45,7 +45,7 @@ def mat(name, col, rough=0.5, coat=0.0, emit=None, es=1.0):
 def P_(m): return m.node_tree.nodes['Principled BSDF']
 
 # ---------- huset: genomskinligt ovanfor RISE, lera under, farg under COL ----------
-bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'lennarts-matstation.glb'))
+bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'lennarts-matstation-v9.glb'))   # sedan 29/11 husmodellen v9 (brevlådan med brevet), samma som i sprängskissen
 PARTS = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}; RISES, COLS = [], []
 def wrap(m):
     nt = m.node_tree; outn = [x for x in nt.nodes if x.type == 'OUTPUT_MATERIAL'][0]; src = outn.inputs['Surface'].links[0].from_socket
