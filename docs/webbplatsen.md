@@ -113,6 +113,7 @@ Sedan 2026-11-29 (Marcus önskemål) har varje händelse i loggen ett **klipp** 
 - Kamera 1 tas ur bitarna som servern har i minnet. Därför håller den nu de senaste 24 bitarna (cirka 48 s) i stället för 12. Kamera 2 tas ur de tio minuter som sparas på disk.
 - Kamera 2:s tider är serverns klocka när biten blev klar, inte när bilden togs. Därför stämmer takten mellan kamerorna bara ungefär, inom ett par sekunder.
 - Medan klippet görs står det **Klippet förbereds …** på rapportsidan, och sidan frågar igen var 5:e sekund.
+- **Sena bitar från kamera 1** (2026-11-30): laddar stationen upp långsammare än realtid kan kamera 1:s bitar komma upp till 20 sekunder sent. Då väntar klippet in dem, högst 40 sekunder efter händelsens slut, och servern sparar cirka 90 sekunder av kamera 1 i stället för 48. Utan det fick en händelse 2026-11-30 bara klipp från kamera 2. Saknas kamera 1 ändå skriver servern i loggen vilken tid som saknades och vad bufferten hade.
 - Klippen sparas för de **150 senaste händelserna**, ungefär 5–10 MB per kamera och händelse [uppskattat utifrån testklipp i 720p]. Äldre händelser behåller bilden. Klippen försvinner när händelsen tas bort.
 - Människor är suddade i klippen på samma sätt som i livebilden. Om igenkänningen missar en människa kan admin ta bort händelsen och dess klipp. **[Juridik/GDPR: behöver granskas av Marcus]**
 - Bara händelser som kommer in efter driftsättningen får klipp.

@@ -23,6 +23,9 @@ PRE_S = 5.0          # så här långt före händelsen
 POST_S = 15.0        # och efter (luckan står öppen 20 s, nöten och Lennart syns i början)
 CAM2_EXTRA_S = 3.0   # kamera 2:s tider ligger efter bilden, se ovan
 WAIT_EXTRA_S = 6.0   # bitarna kommer in några sekunder efter att de spelats in
+# Kamera 1:s bitar kan komma upp till 20 s sent när uppladdningen inte hinner med (MAX_AGE_S i
+# pi/stream.py). Då väntar klippet in dem, högst så här länge efter händelsens slut (2026-11-30).
+CAM1_WAIT_MAX_S = 40.0
 VIDEO_KEEP = 150     # så många händelser behåller sina klipp (ungefär 5–10 MB per kamera och händelse)
 CAMS = ("cam1", "cam2")
 
@@ -41,6 +44,9 @@ class EventVideos:
 
     def _make(self, eid: str, t: float) -> None:
         time.sleep(max(0.0, t + POST_S + CAM2_EXTRA_S + WAIT_EXTRA_S - time.time()))
+        deadline = t + POST_S + CAM1_WAIT_MAX_S
+        while not self._cam1_complete(t) and time.time() < deadline:
+            time.sleep(2)
         videos = {}
         for cam, make in (("cam1", self._cam1), ("cam2", self._cam2)):
             try:
@@ -71,10 +77,20 @@ class EventVideos:
             tmp.unlink(missing_ok=True)
         return out
 
+    def _cam1_complete(self, t: float) -> bool:
+        """Har kamera 1:s bitar fram till händelsens slut kommit in?"""
+        with self.hls.lock:
+            return any(s["start"] + s["duration"] >= t + POST_S for s in self.hls.segments)
+
     def _cam1(self, eid: str, t: float) -> dict | None:
         with self.hls.lock:
-            segs = [s for s in self.hls.segments if s["start"] + s["duration"] > t - PRE_S and s["start"] < t + POST_S]
+            have = list(self.hls.segments)
+        segs = [s for s in have if s["start"] + s["duration"] > t - PRE_S and s["start"] < t + POST_S]
         if not segs:
+            span = (f"{time.strftime('%H:%M:%S', time.localtime(have[0]['start']))}–"
+                    f"{time.strftime('%H:%M:%S', time.localtime(have[-1]['start'] + have[-1]['duration']))}") if have else "tom"
+            print(f"Händelsevideo {eid} cam1: inga bitar för {time.strftime('%H:%M:%S', time.localtime(t - PRE_S))}–"
+                  f"{time.strftime('%H:%M:%S', time.localtime(t + POST_S))}, bufferten {span}", flush=True)
             return None
         work = self.dir / f"{eid}-cam1.work"
         work.mkdir(exist_ok=True)

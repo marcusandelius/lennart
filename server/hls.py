@@ -16,7 +16,7 @@ import uuid
 from collections import deque
 from datetime import datetime, timezone
 
-KEEP = 24                 # så många bitar sparas (ca 48 s), så att händelsernas klipp hinner tas (eventvideo.py)
+KEEP = 45                 # så många bitar sparas (ca 90 s), så att händelsernas klipp hinner tas även när bitarna kommer sent (eventvideo.py)
 IN_PLAYLIST = 6           # så många bitar står i spellistan
 MAX_SEGMENT = 4 * 1024 * 1024
 STALE_S = 20              # ingen ny bit på så här länge = strömmen räknas som borta
