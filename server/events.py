@@ -304,6 +304,25 @@ class EventStore:
         with self.lock:
             return [{**self.public(e), "wrong": e["wrong"]} for e in reversed(self.events) if e.get("wrong")]
 
+    def set_featured(self, eid: str, featured: bool) -> bool:
+        """Admin väljer händelser till fliken Mest visade i loggen (sedan 2026-11-30)."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return False
+            if featured:
+                e.setdefault("featured", round(time.time(), 3))
+            else:
+                e.pop("featured", None)
+            self._save()
+            return True
+
+    def featured_list(self) -> list[dict]:
+        """Händelserna i Mest visade, i den ordning de valdes (först vald överst)."""
+        with self.lock:
+            picked = sorted((e for e in self.events if e.get("featured")), key=lambda e: e["featured"])
+            return [self.public(e) for e in picked]
+
     def video_path(self, eid: str, cam: str) -> Path | None:
         e = self.by_id.get(eid) if ID.match(eid) else None
         if e is None or cam not in (e.get("videos") or {}):
@@ -345,6 +364,7 @@ class EventStore:
                 "img2": f"/media/e/{e['id']}-cam2.jpg" if e.get("img2") and e.get("img") else None,
                 "blocked": bool(e.get("person")) and not e.get("img"),
                 "via": e.get("via", "cam1"),
+                "featured": bool(e.get("featured")),
                 "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"]}
                            for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}

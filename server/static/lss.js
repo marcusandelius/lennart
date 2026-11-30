@@ -609,9 +609,16 @@
       if (reset) { list.innerHTML = `<p class="empty">${esc(L.loading)}</p>`; groups.clear(); oldest = null; }
       try {
         const r = kind === "wrong" ? { ...(await getJSON("/api/admin/wrong")), more: false }
-          : await getJSON(`/api/events?limit=40${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
+          : await getJSON(`/api/events?limit=${kind === "featured" ? 100 : 40}${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
         if (reset) list.innerHTML = "";
-        if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : L.empty)}</p>`;
+        if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : kind === "featured" ? L.featured_empty : L.empty)}</p>`;
+        if (kind === "featured") {
+          // Mest visade: en lista i vald ordning, inte grupperad per dag
+          if (r.events.length) list.innerHTML = `<ul class="cards featured">${r.events.map(cardHtml).join("")}</ul>`;
+          more.hidden = true;
+          loading = false;
+          return;
+        }
         for (const e of r.events) {
           const k = dayKey(e.t);
           let g = groups.get(k);
@@ -644,6 +651,8 @@
     }));
     more.addEventListener("click", () => load(false));
     isAdmin().then(ok => { if (ok) $("filterwrong").hidden = false; });
+    // Fliken Mest visade syns när minst ett klipp är valt
+    getJSON("/api/events?kind=featured&limit=1").then(r => { if (r.events.length) $("filterfeatured").hidden = false; }).catch(() => {});
     load(true);
     headerOnly();
   }
@@ -672,6 +681,7 @@
     isAdmin().then(ok => {
       if (!ok || !box.dataset.id) return;
       wrongMark(box.dataset.id);
+      featuredMark(box.dataset.id);
       const del = $("delete");
       del.hidden = false;
       del.addEventListener("click", async () => {
@@ -684,6 +694,21 @@
   }
 
   // ---------- admin: markera fel beslut (testmaterial för igenkänningen) ----------
+  // Admin väljer om händelsen ska ligga i loggens Mest visade
+  async function featuredMark(id) {
+    const btn = $("featbtn"), state = $("featstate");
+    let on = false;
+    try { on = !!(await getJSON(`/api/event/${id}`)).featured; } catch (e) {}
+    function show() { btn.textContent = on ? L.admin_feat_undo : L.admin_feat; state.textContent = on ? L.admin_feat_on : ""; }
+    btn.addEventListener("click", async () => {
+      const r = await fetch(`/api/admin/events/${id}/featured`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ featured: !on }) });
+      if (!r.ok) return;
+      on = !on;
+      show();
+    });
+    show();
+  }
   async function wrongMark(id) {
     $("adminbox").hidden = false;
     const btn = $("wrongbtn"), state = $("wrongstate"), note = $("wrongnote");

@@ -532,6 +532,9 @@ a.trailer:hover { border-color:var(--green); }
 .adminbox .cliplinks:empty, .adminbox .wrongstate:empty { display:none; }
 .adminbox .wrongstate { margin:0; color:var(--red-text); font-family:var(--mono); font-size:.85rem; }
 .wrongform { display:flex; flex-wrap:wrap; gap:.5rem; }
+.featrow { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; }
+.featrow .hint { color:var(--green); font-family:var(--mono); font-size:.85rem; }
+.cards.featured { margin-top:.8rem; }
 .wrongform input { flex:1 1 14rem; min-width:0; padding:.6rem .7rem; background:var(--deep); color:var(--text);
   border:1px solid var(--line-2); border-radius:6px; font:inherit; }
 

@@ -5,13 +5,14 @@ Adresser:
                          Den publika webbplatsen på svenska (se webbplats.py). Engelska under /en.
   GET  /status  /dossier  Flyttade till /om-lennart (den tekniska statusen ligger under #station).
   GET  /demo             Demo av besöksliggaren med AI-genererade bilder.
-  GET  /api/events       Loggen som JSON (?kind=granted|denied, ?before=tid, ?limit=).
+  GET  /api/events       Loggen som JSON (?kind=granted|denied|featured, ?before=tid, ?limit=).
   GET  /api/today        Dagens läge: senaste händelsen, nötter, nekade, hotnivå, briefing.
   GET  /api/wanted       Nekade djur, grupperade per art.
   GET  /media/e/<id>.jpg Bilden till en händelse (och -card.jpg, delningskortet).
   POST /api/device/event Stationen skickar en händelse med bild (kräver enhetsnyckel).
   POST /api/admin/events/<id>/delete  Ta bort en händelse och dess bilder (kräver inloggning).
   POST /api/admin/events/<id>/wrong   Markera eller avmarkera fel beslut ({"wrong": bool, "note": text}).
+  POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Mest visade ({"featured": bool}).
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
@@ -170,6 +171,7 @@ MEDIA_VIDEO = re.compile(r"^/media/e/([0-9a-f]{8,32})-(cam1|cam2)\.mp4$")
 EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
 EVENT_WRONG = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/wrong$")
+EVENT_FEATURED = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/featured$")
 HOST_OK = re.compile(r"^[a-z0-9.-]+(:[0-9]+)?$")
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
@@ -377,7 +379,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"fel": "Ogiltig fråga"})
                 return
             kind = query.get("kind", [""])[0]
-            found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None)
+            if kind == "featured":   # Mest visade: handplockade av admin, alla på en gång
+                found = events.featured_list()[:limit]
+            else:
+                found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None)
             self._send(200, json.dumps({"events": found[:limit], "more": len(found) > limit}, ensure_ascii=False).encode(),
                        "application/json; charset=utf-8", "public, max-age=10")
         elif path == "/api/admin/wrong":
@@ -768,6 +773,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(404, {"fel": "Händelsen finns inte"})
                 return
             _today_cache["data"] = None
+            self._json(200, {"ok": True})
+        elif EVENT_FEATURED.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(1024)
+            if data is None:
+                return
+            if not events.set_featured(EVENT_FEATURED.match(path).group(1), bool(data.get("featured"))):
+                self._json(404, {"fel": "Händelsen finns inte"})
+                return
             self._json(200, {"ok": True})
         elif EVENT_WRONG.match(path):
             if not self._admin_ok():

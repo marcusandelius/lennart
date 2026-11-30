@@ -41,6 +41,8 @@ Rutorna har samma stil överallt: en tunn ram och en ifylld etikett i Liberation
 
 ## Loggen
 
+**Mest visade** (sedan 2026-11-30): en flik i loggen med klipp som Marcus väljer själv. På en händelses sida finns knappen *Lägg i Mest visade* i adminrutan (syns bara för inloggad admin). Fliken visas när minst ett klipp är valt, och klippen ligger i den ordning de valdes, först vald överst. Urvalet sparas som `featured` i händelsen (`server/events.py`) och hämtas med `/api/events?kind=featured`. Fliken räknar inte visningar.
+
 1. Vakten på stationen bestämmer sig (se [igenkanning.md](igenkanning.md)).
 2. `pi/events.py` skickar händelsen till `POST /api/device/event` med enhetsnyckeln. Med i anropet finns djur, säkerhet, ruta, nöt eller skäl till ingen nöt, bilden (960 punkter bred) och ett delningskort (1200 × 630) med rutan och stämpeln inritade.
 3. Servern sparar allt i `DATA_DIR/events` (`/data/events` i Coolify, på samma volym som inställningarna). Nekade besök får ett ärendenummer och insläppta ett besöksnummer. De 5 000 senaste händelserna sparas, och äldre tas bort med sina bilder.
