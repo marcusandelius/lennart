@@ -119,7 +119,11 @@ const C64 = cuts.find(c => c[0] === '6.4'), BAK = C64 ? +(at('7.1') - at('6.4'))
 // 7.1 (faglen) forlangdes 29/11 fran 5 s med hela takter (4 slag a 0,603 s = 2,412 s), eftersom de riktiga klippen blir ca 7 s. Takterna fore 7.1 spelas en gang till
 // pa samma satt, sa att resten av latten (och slutet) ligger kvar mot 7.2-7.4. Klipp darfor 7.1 till 5 s + hela takter (7,41 s for en takt).
 const TAKT = 4 * 0.603, EX71 = Math.max(0, Math.round((at('7.2') - at('7.1') - 5.0) / TAKT)) * TAKT, A71 = at('7.1') - MUSIK_IN - BAK;   // A71: 7.1 i latens egen tid
-const INS = [[A64, BAK], [A71, EX71]].filter(([, l]) => l > 0);   // [lage i latens tid, langd som spelas en gang till]
+// 7.4 (Formiddagens besok fran lennart.cam, 30/11) ar 20 slag efter 7.3. Latens slut lag forut i slutet av 7.3, sa fem takter i 7.3
+// spelas en gang till (fran taktstrecket narmast 7.3:s borjan). Da kommer latens avslutning under besoken i 7.4 i stallet.
+const C74 = cuts.find(c => c[0] === '7.4') && cuts.find(c => c[0] === '7.5'), EX74 = C74 ? (Math.round((at('7.5') - at('7.4')) / TAKT) + 1) * TAKT : 0;   // en takt mer an scenen: latens egen uttoning (ca 2,5 s) slutar da i 7.5, inte fore 7.4:s slut
+const P74 = C64 ? at('6.4') + 0.195 + Math.round((at('7.3') - at('6.4') - 0.195) / TAKT) * TAKT : 0, A74 = P74 - MUSIK_IN - BAK - EX71;   // taktstreck i filmen -> latens tid
+const INS = [[A64, BAK], [A71, EX71], [A74, EX74]].filter(([, l]) => l > 0);   // [lage i latens tid, langd som spelas en gang till]
 const BITAR = []; let fran = 0;
 for (const [p, l] of INS) { if (p - fran > 0.1) BITAR.push([fran, p + XF]); BITAR.push([p - l, p + XF]); fran = p; }   // 7.1 ligger dar 6.4 slutar i latens tid: da foljer takten direkt pa upprepningen
 BITAR.push([fran]);
@@ -170,6 +174,7 @@ const FX = [
   // batteriet trillar ur och landar, bubblan snäpper på plats i kameraringen (slag 24, fonster_3d.py)
   ...[8.64, 9.24].map((t, i) => ['6.4', t, 'klick', -27, { pitch: 0.85 + i * 0.07, pan: (i - 0.5) * 0.35 }]),   // två rutor sedan 29/11
   ...[10.45, 11.05, 11.65].map((t, i) => ['6.4', t, 'tick', -24, { pitch: 1.5 + i * 0.05, pan: -0.3 }]),
+  ...[6.22, 6.83, 7.43].map((t, i) => ['7.4', t, 'klick', -27, { pitch: 0.85 + i * 0.07, pan: [0.35, -0.35, 0.35][i] }]),   // rutorna tands i besoksvaggen (besoksvagg.py)
   ['6.4', 12.85, 'knack', -28, { pitch: 1.4, pan: -0.35 }],
   ['6.4', 14.67, 'klick', -22, { pitch: 1.1, pan: 0.35 }], ['6.4', 14.69, 'klang', -30, { pitch: 1.9, pan: 0.35 }],
 ];
