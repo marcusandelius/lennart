@@ -129,6 +129,7 @@
       mode = null;
     }
     function showMsg(title, text) {
+      replayStop();
       stopMedia(); msg.hidden = false; $("osdrec").hidden = true; msg.classList.remove("pause"); monitor.classList.remove("paused");
       $("livemsgtitle").textContent = title; $("livemsgtext").textContent = text || ""; $("livemsgfoot").textContent = "";
     }
@@ -137,13 +138,84 @@
     // bilden kan inte visas). Lugnt och vänligt, inget som ser ut som ett fel. Bakom texten syns den
     // senaste bilden från loggen, svagt, eller huset i 3D om loggen är tom.
     function showPause() {
+      if (replayOn) return;          // reprisen rullar redan
       showMsg(L.pause_title, L.pause_text);
       $("livemsgfoot").textContent = L.pause_foot;
       const last = typeof today !== "undefined" && today && today.last && today.last.img;
       $("pausebg").style.backgroundImage = `url("${last || "/static/model/house-poster.jpg"}")`;
       msg.classList.add("pause"); monitor.classList.add("paused");
+      replayStart();
     }
     function stopPause() { watching = false; showPause(); }
+
+    // ---------- repris: när stationen vilar spelas tidigare besök i livebilden (2026-11-30) ----------
+    // Först klippen som valts till Mest visade i loggen, annars de senaste besöken med klipp. Varje klipp
+    // visas från några sekunder före beslutet, med kamera 2 i hörnet när den finns (bara på större skärmar,
+    // så att mobilen inte laddar två videor). Pausrutan ligger kvar under, om inget klipp går att spela.
+    let replayOn = false, replayList = [], replayIdx = 0, replayTimer = null, replayToken = 0;
+    const rp = { box: $("replay"), main: $("rpmain"), pipBox: $("rppip"), pip: $("rppipvideo") };
+    const RP_BEFORE = 4, RP_LEN = 14;       // sekunder före beslutet, och hur länge varje klipp visas
+    async function replayStart() {
+      if (replayOn || document.hidden) return;
+      const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (calm || (navigator.connection && navigator.connection.saveData)) return;
+      replayOn = true;
+      const token = ++replayToken;
+      try {
+        const [feat, recent] = await Promise.all([getJSON("/api/events?kind=featured&limit=20"), getJSON("/api/events?kind=granted&limit=40")]);
+        const seen = new Set(), list = [];
+        for (const e of [...feat.events, ...recent.events]) {
+          if (seen.has(e.id) || !e.videos || !Object.keys(e.videos).length) continue;
+          seen.add(e.id); list.push(e);
+        }
+        if (token !== replayToken) return;
+        replayList = list.slice(0, 12);
+      } catch (e) { replayList = []; }
+      if (!replayList.length || token !== replayToken) { replayOn = false; return; }
+      replayIdx = 0;
+      rp.box.hidden = false;
+      replayPlay(token);
+    }
+    function replayPlay(token) {
+      if (token !== replayToken) return;
+      const e = replayList[replayIdx % replayList.length];
+      const v = e.videos, mainCam = v.cam1 ? "cam1" : "cam2", other = mainCam === "cam1" && v.cam2 && innerWidth > 600 ? "cam2" : null;
+      const from = Math.max(0, e.t - v[mainCam].start - RP_BEFORE);
+      const camName = (L[mainCam] || mainCam).toUpperCase();
+      $("rplabel").textContent = innerWidth > 600 ? camName : camName.split(" · ")[0];   // skylten nere säger REPRIS
+      $("rptime").textContent = shortStamp(e.t).toUpperCase();
+      const rpcap = $("rpcap");
+      rpcap.href = caseUrl(e.id);
+      rpcap.textContent = `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
+      rp.main.onloadedmetadata = () => { rp.main.currentTime = from; rp.main.play().catch(() => {}); };
+      rp.main.onerror = () => replayNext(token);
+      rp.main.src = v[mainCam].url; rp.main.load();
+      if (other) {
+        rp.pipBox.hidden = false;
+        rp.pip.onloadedmetadata = () => { rp.pip.currentTime = Math.max(0, v[mainCam].start + from - v[other].start); rp.pip.play().catch(() => {}); };
+        rp.pip.onerror = () => { rp.pipBox.hidden = true; };
+        rp.pip.src = v[other].url; rp.pip.load();
+      } else { rp.pipBox.hidden = true; rp.pip.removeAttribute("src"); rp.pip.load(); }
+      const bar = $("rpbar");
+      bar.style.transition = "none"; bar.style.width = "0%"; void bar.offsetWidth;
+      bar.style.transition = `width ${RP_LEN}s linear`; bar.style.width = "100%";
+      clearTimeout(replayTimer);
+      replayTimer = setTimeout(() => replayNext(token), RP_LEN * 1000);
+      rp.main.onended = () => replayNext(token);
+    }
+    function replayNext(token) {
+      if (token !== replayToken || !replayOn) return;
+      clearTimeout(replayTimer);
+      replayIdx++;
+      replayPlay(token);
+    }
+    function replayStop() {
+      if (!replayOn) return;
+      replayOn = false; replayToken++;
+      clearTimeout(replayTimer);
+      rp.box.hidden = true;
+      for (const el of [rp.main, rp.pip]) { el.onloadedmetadata = el.onerror = el.onended = null; el.pause(); el.removeAttribute("src"); el.load(); }
+    }
     let hlsLoading = null;
     function loadHls() {
       if (window.Hls) return Promise.resolve();
@@ -563,6 +635,7 @@
     setInterval(() => { if (!document.hidden || ++hiddenPolls % 6 === 0) refreshToday(); }, 5000);
 
     document.addEventListener("visibilitychange", () => {
+      if (document.hidden && replayOn) replayStop();   // börjar om när fliken syns igen (refreshLive)
       if (document.hidden && watching) { stopLive(L.nosignal, L.paused); pipUpdate(); }
       else if (!document.hidden) { refreshLive(); refreshToday(); }
     });

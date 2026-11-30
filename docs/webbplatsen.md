@@ -105,6 +105,8 @@ Briefingen på startsidan tar hänsyn till solen. Ekorrar är dagdjur och ser d�
 
 ## Paus i sändningen
 
+**Repris** (sedan 2026-11-30): när stationen inte hörs av, eller livebilden är avstängd, spelar livebilden tidigare besök i en slinga i stället för pausrutan. Först klippen i loggens Mest visade, sedan de senaste insläppta besöken med klipp (högst 12). Varje klipp visas i 14 sekunder från 4 sekunder före beslutet, med kamera 2 i hörnet på skärmar bredare än 600 px. En gul skylt säger REPRIS, och en länk leder till besöket. Pausrutan visas som förut om det inte finns några klipp, om besökaren valt reducerad rörelse eller sparat data. Kommer stationen tillbaka slutar reprisen av sig själv.
+
 När kamerorna inte går att visa (stationen hörs inte av, livebilden är avstängd eller bilden kan inte visas) visar monitorn ett lugnt läge i stället för ett felmeddelande: **PAUS I SÄNDNINGEN**, "Kameran vilar ögonen en stund. Lennart klarar sig fint utan publik." och längst ner "Bilden kommer tillbaka av sig själv.". Bakom texten syns den senaste bilden från loggen svagt, eller huset i 3D om loggen är tom, och en grön prick andas långsamt. Knapparna för AI-rutor och helskärm döljs så länge. Formuleringen valdes av Marcus 2026-11-29: ingen ska tro att något är fel.
 
 **Ingen procent i loggen** (sedan 2026-11-29). Rapporterna, etiketten i rapportens bild och delningskorten visar inte hur säker modellen var, eftersom siffran sällan är hög och säger besökarna lite. Säkerheten sparas fortfarande i loggen och syns i adminvyn. Rutorna på livebilden visar procent som förut.

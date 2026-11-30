@@ -19,6 +19,16 @@
         <button type="button" class="pipclose" id="pipclose" aria-label="{{t:pip_close}}">×</button>
         <canvas id="pipthumb" width="320" height="180" title="{{t:pip_back}}"></canvas>
       </div>
+      <div class="replay" id="replay" hidden>
+        <video class="rpmain" id="rpmain" muted playsinline disablepictureinpicture preload="auto" aria-label="{{t:replay_label}}"></video>
+        <div class="rppip" id="rppip" hidden><video id="rppipvideo" muted playsinline disablepictureinpicture preload="auto"></video><span class="piplabel">CAM 02</span></div>
+        <div class="scan" aria-hidden="true"></div>
+        <span class="osd tl" id="rplabel"></span>
+        <span class="osd tr" id="rptime"></span>
+        <span class="rpbadge"><b>{{t:replay_badge}}</b><span>{{t:replay_text}}</span></span>
+        <a class="rpcap" id="rpcap" href="#"></a>
+        <div class="rpbar" aria-hidden="true"><i id="rpbar"></i></div>
+      </div>
       <div class="msg" id="livemsg"><div class="pausebg" id="pausebg" aria-hidden="true"></div><i class="breath" aria-hidden="true"></i><b id="livemsgtitle">{{t:js_waking}}</b><span id="livemsgtext"></span><small id="livemsgfoot"></small></div>
       <div class="monbtns">
         <button type="button" class="iconbtn" id="anglebtn" hidden>
