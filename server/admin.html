@@ -318,7 +318,11 @@
           <div class="actions">
             <button type="button" class="granted" id="ov-give">Ge nöt</button>
             <p class="hint" style="margin:-.2rem 0 .3rem">ACCESS GRANTED, luckan öppnas, en nöt matas ut och luckan stängs efter tiden Luckan öppen (fliken Igenkänning).</p>
-            <button type="button" class="secondary" id="ov-close">Stäng luckan</button>
+            <div class="flashrow">
+              <button type="button" class="secondary" id="ov-open">Öppna luckan</button>
+              <button type="button" class="secondary" id="ov-close">Stäng luckan</button>
+            </div>
+            <p class="hint" style="margin:-.2rem 0 .3rem">Bara luckan, långsamt till sparat läge. Ingen nöt och ingen bild på skärmen.</p>
             <div class="flashrow">
               <button type="button" class="flash-granted" data-cmd='{"action":"display_flash","screen":"granted","seconds":8}' data-label="ACCESS GRANTED">ACCESS GRANTED</button>
               <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
@@ -1641,10 +1645,12 @@
 
   // ---------- styr stationen (översikten) ----------
   $("ov-give").addEventListener("click", () => command({ action: "give_nut" }, "Ge nöt"));
-  $("ov-close").addEventListener("click", () => {
-    if (!S || S.lucka_open_angle === S.lucka_closed_angle) { toast("Spara luckans stängda och öppna läge först (fliken Luckan).", "no"); return; }
-    command({ action: "move", servo: "lucka", angle: S.lucka_closed_angle, slow: true }, "Stäng luckan");
-  });
+  for (const [id, key, label] of [["ov-open", "lucka_open_angle", "Öppna luckan"], ["ov-close", "lucka_closed_angle", "Stäng luckan"]]) {
+    $(id).addEventListener("click", () => {
+      if (!S || S.lucka_open_angle === S.lucka_closed_angle) { toast("Spara luckans stängda och öppna läge först (fliken Luckan).", "no"); return; }
+      command({ action: "move", servo: "lucka", angle: S[key], slow: true }, label);
+    });
+  }
   // Kamerabilden i översikten startar när fliken visas, om admin inte har stängt den.
   // Den stängs när fliken byts eller sidan inte syns, så att stationen inte skickar bilder i onödan.
   function ovCamWanted() { try { return localStorage.getItem("lennart-ovcam") !== "av"; } catch (e) { return true; } }
