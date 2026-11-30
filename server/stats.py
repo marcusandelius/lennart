@@ -181,6 +181,19 @@ class ViewerStats:
                 self.fresh = False
                 self._write()
 
+    def correct(self, peak: int | None = None, reset_votes: bool = False) -> None:
+        """Admin rättar siffrorna i kontrollrummet: rekordet Flest samtidigt (till exempel efter att
+        omladdningar räknats dubbelt före 2026-11-30 kl. 21) och klicken på Rösta (till exempel testklick)."""
+        with self.lock:
+            if peak is not None:
+                self.values["peak"], self.values["peak_at"] = peak, _now()
+            if reset_votes:
+                for key in ("vote_clicks", "vote_unique", "vote_days"):
+                    self.values.pop(key, None)
+                self._seen_vote = set()
+            self.fresh = False
+            self._write()
+
     def adopt(self, saved: dict) -> bool:
         """Ta över stationens kopia om servern saknar egna siffror (deploy utan volym).
         Det högsta värdet gäller, så att inget räknas bort."""
@@ -191,7 +204,7 @@ class ViewerStats:
             if not self.fresh and self.values["sessions"] >= saved.get("sessions", 0):
                 return False
             self.values["sessions"] = max(self.values["sessions"], saved.get("sessions", 0))
-            if saved.get("vote_clicks", 0) > self.values.get("vote_clicks", 0):
+            if self.fresh and saved.get("vote_clicks", 0) > self.values.get("vote_clicks", 0):
                 for key in ("vote_clicks", "vote_unique", "vote_days"):
                     if key in saved:
                         self.values[key] = saved[key]

@@ -260,6 +260,9 @@
   .todaystats b { display:block; font-family:var(--mono); font-size:1.6rem; line-height:1.1; color:var(--bright); }
   .todaystats span { color:var(--dim); font-size:.82rem; }
   .sc-h { margin:.6rem 0 .2rem; font-size:.85rem; color:var(--dim); font-weight:600; }
+  .sc-fix { margin:.6rem 0 .2rem; } .sc-fix summary { cursor:pointer; color:var(--dim); font-size:.85rem; }
+  .sc-row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:.5rem; }
+  .sc-row input { width:7rem; }
   .evlist { list-style:none; margin:0; padding:0; display:grid; gap:.3rem; }
   .evlist li a { display:flex; gap:.7rem; align-items:baseline; padding:.45rem .6rem; border-radius:8px; border:1px solid var(--line); background:var(--paper); color:var(--text); text-decoration:none; }
   .evlist li a:hover { border-color:var(--green); }
@@ -414,6 +417,13 @@
           <div><b id="sc-votetoday">–</b><span>klick i dag</span></div>
         </div>
         <p class="hint" id="sc-votedays"></p>
+        <details class="sc-fix">
+          <summary>Rätta siffrorna</summary>
+          <div class="sc-row"><label for="sc-peakin">Flest samtidigt</label><input type="number" id="sc-peakin" min="0" max="100000" inputmode="numeric">
+            <button type="button" class="secondary" id="sc-peakbtn">Spara</button></div>
+          <div class="sc-row"><button type="button" class="secondary" id="sc-votereset">Nollställ klicken på Rösta</button></div>
+          <p class="hint">Till exempel om omladdningar räknats dubbelt, eller om du själv har testklickat.</p>
+        </details>
         <p class="hint">Ett klick räknas när någon trycker på knappen på startsidan, inte när rösten faktiskt läggs hos SweClockers. Unika per dygn: samma person räknas en gång per dygn, med samma engångskod som unika besökare. Inget om besökarna sparas.</p>
       </div>
     </section>
@@ -2153,6 +2163,19 @@
     const last = Object.keys(days).sort().slice(-7).reverse();
     $("sc-votedays").textContent = last.length ? "Senaste dygnen: " + last.map(d => `${+d.slice(8)}/${+d.slice(5, 7)}: ${days[d]}`).join(" · ") : "Inga klick än.";
   }
+  $("sc-peakbtn").addEventListener("click", async () => {
+    const peak = parseInt($("sc-peakin").value, 10);
+    if (Number.isNaN(peak)) { toast("Skriv ett heltal.", "no"); return; }
+    const { ok, s } = await post("/api/admin/stats", { peak });
+    if (!ok) { toast(s.fel || "Kunde inte spara.", "no"); return; }
+    statsCard(s.stats); toast(`Flest samtidigt är nu ${peak}.`, "ok");
+  });
+  $("sc-votereset").addEventListener("click", async () => {
+    if (!confirm("Nollställa alla klick på Rösta på Lennart?")) return;
+    const { ok, s } = await post("/api/admin/stats", { reset_votes: true });
+    if (!ok) { toast(s.fel || "Kunde inte nollställa.", "no"); return; }
+    statsCard(s.stats); toast("Klicken är nollställda.", "ok");
+  });
   async function load() {
     const r = await fetch("/api/admin/state", { cache: "no-store" });
     if (r.status === 401) { location.href = "/admin/login"; return; }
