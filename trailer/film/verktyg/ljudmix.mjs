@@ -31,7 +31,7 @@ const NY_SEG = [
   ['6.4', 16.20, 40.70, 42.95],  // Silikon, lim, fler tester. ("Silikon, lim" pa fonstret slag 26-29, "fler tester" pa hyllan fran slag 29)
   ['6.4', 19.24, 43.02, 44.95],  // Till slut fick jag allt att lira. (over banken; "lira" nar skarmen slar om till ACCESS GRANTED, slag 34)
   ['7.1', 0.56, 45.80, 50.85],   // Och sa kom forsta riktiga besokaren. Men da, fel art. ("fel" 4,5 s in, nar skarmen visar ACCESS DENIED ca 4,4 s in)
-  ['7.2', 0.50, 52.20, 58.68],   // Och sa Lennart. En behorig besokare, som ska belonas med en hasselnot. ("behorig" 2,56 s in, skarmen slar om 2,4 s in)
+  ['7.2', 2.74, 52.20, 58.68],   // Och sa Lennart. En behorig besokare, som ska belonas med en hasselnot. (Lennart hoppar in ca 1,2 s in; "behorig" 4,8 s in, skarmen slar om 4,6 s in)
   ['7.3', 0.70, 59.05, 68.45],   // Sa ja, da var cirkeln sluten ... Och Lennart far ata i fred.
 ].map(([k, o, a, b]) => [k, o, NY_T + a, NY_T + b, -1.2]);   // -1,2 dB efter kedjan: samma niva (LUFS) som de gamla replikerna i rostkanalen
 const SEG = [
@@ -122,8 +122,10 @@ const TAKT = 4 * 0.603, EX71 = Math.max(0, Math.round((at('7.2') - at('7.1') - 5
 // 7.4 (Formiddagens besok fran lennart.cam, 30/11) ar 20 slag efter 7.3. Latens slut lag forut i slutet av 7.3, sa fem takter i 7.3
 // spelas en gang till (fran taktstrecket narmast 7.3:s borjan). Da kommer latens avslutning under besoken i 7.4 i stallet.
 // 7.4 ar sista scenen sedan 30/11 (fageln pa taket, 7.5, togs bort). Slutet pa 7.4 = filmens slut.
-const C74 = cuts.find(c => c[0] === '7.4'), EX74 = C74 ? (Math.round((TOT - at('7.4')) / TAKT) + 1) * TAKT : 0;   // en takt mer an scenen: latens egen uttoning (ca 2,5 s) sammanfaller da med filmens sista sekunder i stallet for att sluta fore
+const C74 = cuts.find(c => c[0] === '7.4');
 const P74 = C64 ? at('6.4') + 0.195 + Math.round((at('7.3') - at('6.4') - 0.195) / TAKT) * TAKT : 0, A74 = P74 - MUSIK_IN - BAK - EX71;   // taktstreck i filmen -> latens tid
+// Sa manga hela takter att latens slut (och dess egen uttoning) hamnar vid filmens slut eller strax efter: da tonar den ut med bilden.
+const EX74 = C74 && egen ? Math.max(0, Math.ceil((TOT - (P74 + dur(LAT) - A74)) / TAKT)) * TAKT : 0;
 const INS = [[A64, BAK], [A71, EX71], [A74, EX74]].filter(([, l]) => l > 0);   // [lage i latens tid, langd som spelas en gang till]
 const BITAR = []; let fran = 0;
 for (const [p, l] of INS) { if (p - fran > 0.1) BITAR.push([fran, p + XF]); BITAR.push([p - l, p + XF]); fran = p; }   // 7.1 ligger dar 6.4 slutar i latens tid: da foljer takten direkt pa upprepningen
