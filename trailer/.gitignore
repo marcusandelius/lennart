@@ -12,3 +12,5 @@ film/ljud/*prov*
 film/ljud/Tallriksnurr - alternativ/
 # Egna typsnitt (Microsofts typsnitt far inte spridas)
 film/typsnitt/
+# Uppladdningsversionen för YouTube (ca 240 MB) byggs med arbetskopia.mjs --youtube och committas inte
+film/Lennart - YouTube 1080p.mp4
