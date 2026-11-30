@@ -19,6 +19,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Whisper medium (OpenAI), i ggml-format via ffmpegs whisper-filter, lokalt på datorn | Tidsstämplad utskrift av Marcus röstinspelning, för att lägga replikerna på rätt klipp. Rösten lämnade aldrig datorn. | 2026-11-15 [verifiera] | https://github.com/ggml-org/whisper.cpp |
 | Whisper medium (OpenAI) via faster-whisper (SYSTRAN, MIT), i Claude Code-molnsessionen | Kontroll 30/11 av var varje replik ligger i röstfilen "rost del 5-7", och av den färdiga filmens röst per scen. Modellen hämtades från Hugging Face (Systran/faster-whisper-medium). | 2026-11-30 | https://github.com/SYSTRAN/faster-whisper |
 | Suno | Marcus gjorde musiken "System Online" till trailern | 2026-11-15 [verifiera] | https://suno.com |
+| Higgsfield, modellen Seedance 2.5 (Bytedance) | AI-genererat videoklipp till 7.1 (30/11): en skata flyger in till stationen och hackar på luckan. Startbilden är en ruta ur Marcus riktiga klipp av Lennarts besök (huset tomt), så att miljö, kamera och vinkel är desamma som i 7.2. Två varianter genererades, 70 krediter var (140 krediter). Marcus valde variant B. **Klippet är inte en riktig händelse.** Skärmens ACCESS DENIED är inlagd i efterhand med `trailer/film/verktyg/skata_skarm.py`: textens form är tagen från den riktiga skärmens ACCESS GRANTED i Marcus klipp och färgad i stationens röda färg. Rösten säger "första riktiga besökaren" över klippet [Marcus beslut]. | 2026-11-30 | https://higgsfield.ai |
 
 ## Bibliotek och program
 

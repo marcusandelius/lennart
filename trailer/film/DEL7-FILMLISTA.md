@@ -10,7 +10,7 @@ Fyra klipp vid huset ersätter platshållarna i slutet av filmen (3:04–3:42). 
 | 7.2 Lennart | 7,0 s | Lennart kommer fram. Skärmen slår om till ACCESS GRANTED. Nöten kommer ut, han tar den. | 3 s före och 5 s efter att skärmen slår om | "Och så Lennart. En behörig besökare, som ska belönas med en hasselnöt." ("behörig" när ACCESS GRANTED syns, ca 2,4 s in) |
 | 7.3 Lennart äter | 11,5 s | Närbild när han äter. Gärna en fågel som landar på taket mot slutet. | 15 s | "Så ja, då var cirkeln sluten …" |
 
-Varje replik ligger hel, som den lästes in (rättat 30/11). 7.2 är sedan 30/11 Lennarts riktiga besök, så nu fattas bara 7.1. 7.4 är sedan 30/11 tre besök från lennart.cam (besoksvagg.py) och filmens slut. Fågeln på taket är borttagen.
+Varje replik ligger hel, som den lästes in (rättat 30/11). 7.2 är sedan 30/11 Lennarts riktiga besök, och 7.1 är sedan 30/11 ett AI-genererat klipp av en skata (Higgsfield), så inget fattas längre. 7.4 är sedan 30/11 tre besök från lennart.cam (besoksvagg.py) och filmens slut. Fågeln på taket är borttagen.
 
 ## Så blir det bäst
 
