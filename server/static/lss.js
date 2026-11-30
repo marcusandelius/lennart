@@ -361,10 +361,10 @@
     function showStats() {
       const st = live.stats || {};
       $("st-now").textContent = num(live.viewers);
-      $("st-total").textContent = num(st.sessions);
+      $("st-total").textContent = num(st.visitors || 0);
       $("st-peak").textContent = num(st.peak);
-      $("st-note").textContent = st.since ? fmt(L.st_note, { since: fDateY.format(new Date(st.since)) }) : "";
-      $("viewerspanel").hidden = !(st.sessions > 0);   // nollor överallt ser tomt ut
+      $("st-note").textContent = st.visitors_since ? fmt(L.st_note, { since: fDateY.format(new Date(st.visitors_since)) }) : "";
+      $("viewerspanel").hidden = !(st.visitors > 0);   // nollor överallt ser tomt ut
       header(live, stationOnline);
     }
     async function refreshLive() {

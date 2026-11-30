@@ -464,6 +464,7 @@ class Handler(BaseHTTPRequestHandler):
             sid = parse_qs(urlparse(self.path).query).get("s", [None])[0]
             if hls.seen(sid):
                 stats.session(sid)
+                stats.visitor(self._client_ip(), self.headers.get("User-Agent", ""))
             stats.viewers(relay.viewers + hls.viewer_count())
             self._send(200, hls.playlist().encode(), "application/vnd.apple.mpegurl", "no-cache, no-store")
         elif path == "/hls/still.jpg":
@@ -690,6 +691,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not admin_view:
             stats.session(parse_qs(urlparse(self.path).query).get("s", [None])[0])
+            stats.visitor(self._client_ip(), self.headers.get("User-Agent", ""))
             stats.viewers(relay.viewers)
         try:
             self.send_response(200)
