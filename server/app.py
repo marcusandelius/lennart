@@ -420,7 +420,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path in STATIC_FILES:
             body, content_type = STATIC_FILES[path]
             # En timme i webbläsarens cache räcker, och ändringar syns snart efter en deploy.
-            self._send(200, body, content_type, "public, max-age=3600")
+            # Frågas det efter en annan version (?v=) än den här servern har får svaret inte cachas.
+            # Under en deploy svarar den gamla och den nya containern en kort stund samtidigt, och då
+            # sparade Cloudflare 2026-11-30 gamla lss.js under den nya versionens adress i flera timmar.
+            wanted = parse_qs(urlparse(self.path).query).get("v", [None])[0]
+            cache = "no-store" if wanted is not None and wanted != SERVER_VERSION else "public, max-age=3600"
+            self._send(200, body, content_type, cache)
         elif path in STATIC_GZ:
             body, content_type = STATIC_GZ[path]
             self._send(200, body, content_type, "public, max-age=86400",
