@@ -292,7 +292,8 @@ class Handler(BaseHTTPRequestHandler):
                        alt_path=webbplats.CASE_PREFIX[other] + eid, canonical=webbplats.CASE_PREFIX[lang] + eid,
                        body_values={"log": webbplats.ROUTES["log"][lang]})
             return
-        title, desc, values = webbplats.case_values(e, lang)
+        older, newer = events.neighbors(eid)
+        title, desc, values = webbplats.case_values(e, lang, older, newer)
         self._page("case", lang, title=title, description=desc, alt_path=webbplats.CASE_PREFIX[other] + eid,
                    canonical=webbplats.CASE_PREFIX[lang] + eid, body_values=values, og_image=e["card"] or e["img"] or "")
 

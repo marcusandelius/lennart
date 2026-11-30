@@ -336,6 +336,16 @@ class EventStore:
                            for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}
 
+    def neighbors(self, eid: str) -> tuple[str | None, str | None]:
+        """Händelsen före och efter i tid (äldre, nyare), för pilarna på rapportsidan."""
+        with self.lock:
+            ids = [e["id"] for e in self.events]      # äldst först
+        try:
+            i = ids.index(eid)
+        except ValueError:
+            return None, None
+        return (ids[i - 1] if i > 0 else None), (ids[i + 1] if i + 1 < len(ids) else None)
+
     def get(self, eid: str) -> dict | None:
         with self.lock:
             e = self.by_id.get(eid)
