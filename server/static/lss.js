@@ -153,7 +153,7 @@
     // Först klippen som valts till Highlights i loggen, annars de senaste besöken med klipp. Varje klipp
     // visas från några sekunder före beslutet, med kamera 2 i hörnet när den finns (bara på större skärmar,
     // så att mobilen inte laddar två videor). Pausrutan ligger kvar under, om inget klipp går att spela.
-    let replayOn = false, replayList = [], replayIdx = 0, replayTimer = null, replayToken = 0;
+    let replayOn = false, replayList = [], replayIdx = 0, replayTimer = null, replayToken = 0, replaySync = null;
     const rp = { box: $("replay"), main: $("rpmain"), pipBox: $("rppip"), pip: $("rppipvideo") };
     const RP_BEFORE = 4, RP_LEN = 14;       // sekunder före beslutet, och hur länge varje klipp visas
     async function replayStart() {
@@ -188,20 +188,53 @@
       const rpcap = $("rpcap");
       rpcap.href = caseUrl(e.id);
       rpcap.textContent = `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
-      rp.main.onloadedmetadata = () => { rp.main.currentTime = from; rp.main.play().catch(() => {}); };
+      // Båda klippen ställs på rätt ställe och startar först när båda är redo (högst 6 s väntan på den lilla),
+      // så att de går i takt även vid första besöket, när klippen inte finns i webbläsarens cache än.
+      // Sedan rättas den lilla bilden om den glider mer än 0,4 s (samma regler som i loggens spelare).
+      const offset = other ? v[mainCam].start - v[other].start : 0;     // lilla = stora + offset
+      let started = false, readyMain = false, readyPip = !other;
+      function begin() {
+        if (started || token !== replayToken) return;
+        started = true;
+        rp.main.play().catch(() => {});
+        if (other && rp.pip.readyState >= 2) rp.pip.play().catch(() => {});
+        const bar = $("rpbar");
+        bar.style.transition = "none"; bar.style.width = "0%"; void bar.offsetWidth;
+        bar.style.transition = `width ${RP_LEN}s linear`; bar.style.width = "100%";
+        clearTimeout(replayTimer);
+        replayTimer = setTimeout(() => replayNext(token), RP_LEN * 1000);
+      }
+      function prepare(el, at, done) {
+        el.onloadedmetadata = () => {
+          el.onseeked = () => {
+            el.onseeked = null;
+            if (el.readyState >= 3) done(); else el.addEventListener("canplay", done, { once: true });
+          };
+          el.currentTime = Math.max(0.01, at);
+        };
+      }
+      prepare(rp.main, from, () => { readyMain = true; if (readyPip) begin(); });
       rp.main.onerror = () => replayNext(token);
       rp.main.src = v[mainCam].url; rp.main.load();
       if (other) {
         rp.pipBox.hidden = false;
-        rp.pip.onloadedmetadata = () => { rp.pip.currentTime = Math.max(0, v[mainCam].start + from - v[other].start); rp.pip.play().catch(() => {}); };
-        rp.pip.onerror = () => { rp.pipBox.hidden = true; };
+        prepare(rp.pip, from + offset, () => { readyPip = true; if (readyMain) begin(); else if (started) rp.pip.play().catch(() => {}); });
+        rp.pip.onerror = () => { rp.pipBox.hidden = true; readyPip = true; if (readyMain) begin(); };
         rp.pip.src = v[other].url; rp.pip.load();
       } else { rp.pipBox.hidden = true; rp.pip.removeAttribute("src"); rp.pip.load(); }
-      const bar = $("rpbar");
-      bar.style.transition = "none"; bar.style.width = "0%"; void bar.offsetWidth;
-      bar.style.transition = `width ${RP_LEN}s linear`; bar.style.width = "100%";
       clearTimeout(replayTimer);
-      replayTimer = setTimeout(() => replayNext(token), RP_LEN * 1000);
+      // Den lilla får inte hålla upp mer än 6 s. Är den stora inte redo efter 20 s hoppar reprisen till nästa klipp.
+      replayTimer = setTimeout(function wait(n) {
+        if (readyMain) begin(); else if (n >= 20) replayNext(token); else replayTimer = setTimeout(wait, 1000, n + 1);
+      }, 6000, 6);
+      let lastSeek = 0;
+      clearInterval(replaySync);
+      replaySync = other ? setInterval(() => {
+        if (token !== replayToken || !started || rp.pipBox.hidden || rp.pip.readyState < 1 || rp.pip.seeking) return;
+        const want = rp.main.currentTime + offset;
+        if (Math.abs(rp.pip.currentTime - want) > 0.4 && Date.now() - lastSeek > 2000) { rp.pip.currentTime = want; lastSeek = Date.now(); }
+        if (!rp.main.paused && rp.pip.paused && rp.pip.readyState >= 2) rp.pip.play().catch(() => {});
+      }, 500) : null;
       rp.main.onended = () => replayNext(token);
     }
     function replayNext(token) {
@@ -213,9 +246,9 @@
     function replayStop() {
       if (!replayOn) return;
       replayOn = false; replayToken++;
-      clearTimeout(replayTimer);
+      clearTimeout(replayTimer); clearInterval(replaySync);
       rp.box.hidden = true;
-      for (const el of [rp.main, rp.pip]) { el.onloadedmetadata = el.onerror = el.onended = null; el.pause(); el.removeAttribute("src"); el.load(); }
+      for (const el of [rp.main, rp.pip]) { el.onloadedmetadata = el.onerror = el.onended = el.onseeked = null; el.pause(); el.removeAttribute("src"); el.load(); }
     }
     let hlsLoading = null;
     function loadHls() {
