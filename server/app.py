@@ -407,7 +407,10 @@ class Handler(BaseHTTPRequestHandler):
             if file is None:
                 self._json(404, {"fel": "Klippet finns inte"})
             else:
-                self._send_ranged(file, "video/mp4", "public, max-age=86400")
+                # private: Cloudflare sparar inte klippet utan skickar varje Range-fråga vidare hit, så att
+                # Safari alltid får svar i delar (206). Ett nytt klipp som Cloudflare inte hade sparat än
+                # fick annars hela filen (200), och då visade iPhone en överstruken play-knapp (2026-11-30).
+                self._send_ranged(file, "video/mp4", "private, max-age=86400")
         elif EVENT_ONE.match(path):
             # En händelse, så att rapportsidan ser när videon är klar.
             e = events.get(EVENT_ONE.match(path).group(1))

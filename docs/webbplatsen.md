@@ -111,6 +111,8 @@ När kamerorna inte går att visa (stationen hörs inte av, livebilden är avst�
 
 ## Händelsevideo
 
+**Klippen och Cloudflare** (2026-11-30): händelseklippen skickas med `Cache-Control: private`, så att Cloudflare inte sparar dem utan skickar varje Range-fråga vidare till servern. Ett nytt klipp som Cloudflare inte hade sparat gav annars hela filen (200) i stället för en del (206), och då visade Safari på iPhone en överstruken play-knapp. Spelaren försöker dessutom igen två gånger om ett klipp inte laddar, och visar annars en förklaring.
+
 Sedan 2026-11-29 (Marcus önskemål) har varje händelse i loggen ett **klipp** från 5 sekunder före till 15 sekunder efter beslutet. Om båda kamerorna var igång finns ett klipp per kamera. På rapportsidan trycker man **SPELA KLIPPET**. Då spelas kamera 1 stort och kamera 2 i den lilla rutan, precis som i livevyn, och ett tryck på den lilla rutan byter plats. De två klippen hålls i takt efter klockslag. I loggen har rader med klipp en liten play-ikon på bilden.
 
 - Klippen görs **på servern** (`server/eventvideo.py`), så stationen behöver inte ändras. När en händelse kommer in väntar servern cirka 25 sekunder tills videon efter händelsen har kommit fram. Sedan sätts HLS-bitarna ihop med ffmpeg, utan omkodning, till `DATA_DIR/events/<id>-cam1.mp4` och `-cam2.mp4`.

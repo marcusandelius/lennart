@@ -802,6 +802,20 @@
       if (!pip.seeking && Math.abs(pip.currentTime - want) > 0.5 && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
       if (main.paused !== pip.paused) main.paused ? pip.pause() : pip.play().catch(() => {});
     }
+    // Gick klippet inte att hämta (nätet, eller ett svar som Safari inte godtar): försök igen två gånger
+    // med en ny adress. Går den stora ändå inte visas en förklaring i stället för en överstruken knapp.
+    const tries = new Map();
+    function retry(el, url) {
+      const n = (tries.get(el) || 0) + 1;
+      tries.set(el, n);
+      if (n <= 2) { setTimeout(() => { el.src = `${url}?f=${n}`; el.load(); if (el === main) main.play().catch(() => {}); }, 1200 * n); return; }
+      if (el === pip) { pipBox.hidden = true; return; }
+      let msg = photo.querySelector(".clipnote");
+      if (!msg) { msg = document.createElement("span"); msg.className = "clipnote"; photo.querySelector(".evplayer").append(msg); }
+      msg.textContent = L.clip_failed;
+    }
+    main.addEventListener("error", () => retry(main, v[order[0]].url));
+    pip.addEventListener("error", () => { if (pip.getAttribute("src")) retry(pip, v[order[1]].url); });
     pip.addEventListener("loadedmetadata", () => { lastSeek = 0; sync(); });
     main.addEventListener("timeupdate", sync);
     main.addEventListener("play", sync);
@@ -809,6 +823,7 @@
     main.addEventListener("seeked", sync);
     pipBox.addEventListener("click", () => {
       const wall = v[order[0]].start + main.currentTime;
+      tries.clear();
       order = [order[1], order[0]];
       load(wall);
     });
