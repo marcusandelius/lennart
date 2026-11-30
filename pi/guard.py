@@ -10,6 +10,10 @@ VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungef
 - **Människa:** ingenting händer. Syns en ekorre samtidigt räknas det ändå som en ekorre
   (Marcus beslut 2026-11-28). En människa ger aldrig ACCESS DENIED.
 
+**Kamera 2** (sedan 2026-11-29): servern bedömer kamera 2:s bild med samma metod (server/cam2.py) och
+skickar varje titt där Lennart syns hit (cam2_look). En sådan titt räknas som en ekorretitt, men bara en
+gång och bara några sekunder. Kamera 2 kan aldrig ge ACCESS DENIED.
+
 Två av tre gör att en enstaka felbedömning inte räcker, men en enstaka missad titt mitt i ett
 besök stoppar inte heller beslutet (sedan 2026-11-29, förut två gånger i rad). Spärrtiden och dygnets
 maxantal skyddar mot för många nötter. Kommandona för luckan och utmatningen byggs av
@@ -23,6 +27,8 @@ from collections import deque
 INTERVAL_S = 1.0    # så ofta modellen tittar
 CONFIRM = 2         # så många av de senaste WINDOW tittarna som måste se samma sak
 WINDOW = 3          # två av tre (Marcus 2026-11-29). Förut två i rad.
+CAM2_HOLD_S = 6.0   # så länge en titt från kamera 2 räknas (bilden därifrån kommer fram några sekunder sent)
+SQ_LOOK_HOLD_S = 4.0  # en ekorre i kamera 1 så här nyss: den bilden används i loggen även om kamera 2 avgjorde
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
 CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRANTED efter att den börjat stängas
 # Händelser till loggen på lennart.cam (events.py): samma djur som nekas om och om igen, eller en
@@ -48,6 +54,9 @@ class Guard:
         self.detector = None
         self.error = ""
         self.recent: deque = deque(maxlen=WINDOW)   # de senaste tittarna: "ekorre", "nekad" eller None
+        self.cam2_votes: deque = deque(maxlen=10)   # (monotonic, poäng) för tittar från kamera 2 som inte räknats än
+        self.cam2_used = 0                          # tittar från kamera 2 som räknats, för adminvyn
+        self.last_sq: tuple | None = None           # (monotonic, fyndet, (fynd, bild, tid)) senaste ekorren i kamera 1
         self.busy_until = 0.0         # under en pågående visning tittar vakten inte
         self.last_feed = -1e9
         self.fed_today = 0
@@ -67,6 +76,20 @@ class Guard:
         """Senaste kamerabilden. Vakten tar den när den hinner."""
         self.frame, self.frame_t = rgb, time.time()
 
+    def cam2_look(self, score) -> None:
+        """Servern såg Lennart i kamera 2 (kommandot cam2_look)."""
+        try:
+            self.cam2_votes.append((time.monotonic(), float(score)))
+        except (TypeError, ValueError):
+            pass
+
+    def _cam2_vote(self) -> float | None:
+        """Ta en titt från kamera 2 som inte räknats än och är färsk nog, eller None."""
+        now = time.monotonic()
+        while self.cam2_votes and now - self.cam2_votes[0][0] > CAM2_HOLD_S:
+            self.cam2_votes.popleft()
+        return self.cam2_votes.popleft()[1] if self.cam2_votes else None
+
     def info(self) -> str:
         if not self.active:
             if self.look_always() and self.seconds_per_look:
@@ -82,6 +105,8 @@ class Guard:
             parts.append(f"ekorrkollen saknas: {self.checker_error}")
         if self.seconds_per_look:
             parts.append(f"{self.seconds_per_look:.1f} s per bild")
+        if self.cam2_used:
+            parts.append(f"tittar från kamera 2: {self.cam2_used}")
         parts.append(f"nötter i dag {self.fed_today} av {self.device.get('guard_max_per_day', 20)}")
         if self.last_event:
             parts.append(f"senast: {self.last_event}")
@@ -222,6 +247,7 @@ class Guard:
             if not deciding:
                 # Bara rutor: under en pågående visning, eller när skärmläget inte är Igenkänning.
                 self.recent.clear()
+                self.cam2_votes.clear()
                 time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
                 continue
             from detect import judge
@@ -243,10 +269,30 @@ class Guard:
             others = [d for d in found if d["group"] == other_group]
             if others:
                 best_item[other_group] = max(others, key=lambda d: d["score"])
+            look = (found, frame, frame_t)
+            if "ekorre" in best_item and squirrel_ok:
+                self.last_sq = (time.monotonic(), best_item["ekorre"], look)
+            # Kamera 2: såg servern Lennart där räknas det som en ekorretitt, om kamera 1 inte redan såg honom.
+            via_cam2 = False
+            if not squirrel_ok:
+                cam2_score = self._cam2_vote()
+                if cam2_score is not None:
+                    squirrel_ok, via_cam2 = True, True
+                    squirrel = max(squirrel, cam2_score)
+                    self.cam2_used += 1
             self.recent.append("ekorre" if squirrel_ok else "nekad" if other_ok else None)
             if self.recent.count("ekorre") >= CONFIRM:
                 self.recent.clear()
-                self._granted(squirrel, best_item.get("ekorre"), (found, frame, frame_t))
+                self.cam2_votes.clear()
+                item, used = best_item.get("ekorre") if not via_cam2 else None, look
+                if item is None and self.last_sq and time.monotonic() - self.last_sq[0] < SQ_LOOK_HOLD_S:
+                    _, item, used = self.last_sq          # kamera 1 såg honom nyss: använd den bilden
+                if item is None:
+                    # Bara kamera 2 såg honom. Kamera 1:s bild används i loggen, utan ruta, märkt "CAM 02".
+                    item = {"class": "Squirrel", "group": "ekorre", "score": squirrel, "box": [0, 0, 1, 1], "via": "cam2"}
+                elif via_cam2:
+                    item = {**item, "via": "cam2"}
+                self._granted(squirrel, item, used)
             elif self.recent.count("nekad") >= CONFIRM:
                 self.recent.clear()
                 self._denied(other_group, other, best_item.get(other_group), (found, frame, frame_t))

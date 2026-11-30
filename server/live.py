@@ -60,6 +60,7 @@ DEFAULTS = {
     "cam2_motion_sensitivity": 15, # promille av bilden som måste ändras (lägre = känsligare)
     "cam2_rotation": 0,            # vrid bilden medsols
     "cam2_blur": True,             # sudda människor i kamera 2 (modellen körs på servern, server/cam2.py)
+    "cam2_recog": True,            # leta efter Lennart även i kamera 2 och låt det räknas som en titt (2026-11-29)
     "cam2_public": False,          # visa kamera 2 som bild i bilden på startsidan (av tills admin slår på det)
     "blur_people": True,       # sudda människor i videoströmmen och de enskilda bilderna (pi/sightings.py)
     "camera_rotation": 0,   # vrid kamerabilden, t.ex. om kameran sitter på sidan
@@ -140,7 +141,7 @@ LIMITS = {
 
 RECOG_MODELS = ("yolov8n-oiv7", "yolov8s-oiv7")   # ONNX-filer i pi/models, se docs/igenkanning.md
 STREAM_QUALITIES = ("auto", "720p", "540p", "360p", "360p-5")
-BOOL_KEYS = ("cam2_blur", "cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
+BOOL_KEYS = ("cam2_blur", "cam2_recog", "cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
 DOSER_SERVOS = ("360", "vinkel")
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,

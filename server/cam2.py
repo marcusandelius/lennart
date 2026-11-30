@@ -11,6 +11,11 @@ Hur det fungerar:
 
 Tiderna i HLS-listan (PROGRAM-DATE-TIME) är serverns klocka när biten blev klar, alltså lite efter
 att bilden togs. Därför tas några sekunder extra med före och efter.
+
+Igenkänning (inställningen cam2_recog, sedan 2026-11-29): modellen som letar människor att sudda
+bedömer också om Lennart syns, med samma metod och trösklar som stationen (detect.judge). Varje titt
+där en ekorre syns skickas till stationen som ett kommando (cam2_look), och vakten räknar den som en
+titt (pi/guard.py). Kamera 2 kan bara hjälpa Lennart in: ACCESS DENIED avgörs av kamera 1.
 """
 
 import hashlib
@@ -52,7 +57,7 @@ def iso(t: float) -> str:
 
 
 class Cam2:
-    def __init__(self, data_dir: str, clips, get_detector=None) -> None:
+    def __init__(self, data_dir: str, clips, get_detector=None, get_checker=None, on_squirrel=None) -> None:
         self.dir = Path(data_dir) / "cam2"
         self.hls = self.dir / "hls"
         self.clips = clips
@@ -77,7 +82,12 @@ class Cam2:
         self.test_current: dict | None = None   # delen som spelas in nu: {"start", "end", "id", "pair"}
         threading.Thread(target=self._test_loop, name="kamera2-test", daemon=True).start()
         self.get_detector = get_detector   # ger modellen (samma som klipptestet), för suddningen
+        self.get_checker = get_checker     # ger ekorrkollen (MobileNetV2), för metoden ekorrkoll
+        self.on_squirrel = on_squirrel     # anropas med {"squirrel": poäng, "t": tid} när Lennart syns
         self.blur = False              # suddar den pågående omkodningen människor?
+        self.recog = False             # letar modellen efter Lennart i den pågående strömmen?
+        self.recog_cfg: dict = {}      # metod och trösklar från adminvyn, samma som stationens
+        self.squirrel_seen: deque = deque(maxlen=120)   # tider då Lennart setts, för adminvyn
         self.decoder: subprocess.Popen | None = None
         self.people: deque = deque(maxlen=50)   # (tid, ruta i andelar) för människor som modellen sett
         self.blur_info = ""
@@ -129,19 +139,24 @@ class Cam2:
     def configure(self, cfg: dict) -> None:
         """Ny vridning från adminvyn: strömmen börjar om med den (ffmpeg behöver strömmens början)."""
         rotation, blur = cfg.get("cam2_rotation", 0), bool(cfg.get("cam2_blur", True))
-        if (rotation != self.rotation or blur != self.blur) and self.proc is not None:
+        recog = bool(cfg.get("cam2_recog", True))
+        if (rotation != self.rotation or blur != self.blur or recog != self.recog) and self.proc is not None:
             self.restart_wanted = True
-        self.wanted_rotation, self.wanted_blur = rotation, blur
+        self.wanted_rotation, self.wanted_blur, self.wanted_recog = rotation, blur, recog
+        self.recog_cfg = {k: cfg[k] for k in ("recog_method", "recog_squirrel_min_pct", "guard_squirrel_pct",
+                                               "guard_other_pct") if k in cfg}
 
     def _start_ffmpeg(self, session: str) -> None:
         self.stop()
         self.rotation = getattr(self, "wanted_rotation", 0)
         self.blur = getattr(self, "wanted_blur", True) and self.get_detector is not None
+        self.recog = getattr(self, "wanted_recog", True) and self.get_detector is not None and self.on_squirrel is not None
         self.restart_wanted = False
         rotate = self.ROTATE.get(self.rotation, "")
         log = open(self.dir / "ffmpeg.log", "ab")
-        if self.blur:
-            # Två steg: avkodaren ger råa bilder (vridna, 1280 × 720), Python suddar, kodaren gör HLS.
+        if self.blur or self.recog:
+            # Två steg: avkodaren ger råa bilder (vridna, 1280 × 720), Python suddar och modellen tittar,
+            # kodaren gör HLS.
             dec = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-fflags", "+genpts", "-i", "pipe:0", "-an",
                    "-vf", f"fps=10,{rotate}scale={BLUR_W}:{BLUR_H}:force_original_aspect_ratio=decrease,"
                           f"pad={BLUR_W}:{BLUR_H}:(ow-iw)/2:(oh-ih)/2",
@@ -170,7 +185,8 @@ class Cam2:
             self.encoder = None
             self.proc = encoder
         self.session, self.next_seq, self.pending = session, 0, {}
-        print(f"Kamera 2: ny ström {session}{' med suddning av människor' if self.blur else ''}", flush=True)
+        extras = [x for x, on in (("suddning av människor", self.blur), ("igenkänning av Lennart", self.recog)) if on]
+        print(f"Kamera 2: ny ström {session}{' med ' + ' och '.join(extras) if extras else ''}", flush=True)
 
     def stop(self) -> None:
         proc, self.proc = self.proc, None
@@ -202,7 +218,8 @@ class Cam2:
                     frame = np.frombuffer(buf, np.uint8).reshape(BLUR_H, BLUR_W, 3)
                     self._latest_frame = frame
                     self._look_wake.set()
-                    buf = self._pixelate(frame, np)
+                    if self.blur:
+                        buf = self._pixelate(frame, np)
                 encoder.stdin.write(buf)
         except (BrokenPipeError, OSError, ValueError):
             pass
@@ -213,6 +230,27 @@ class Cam2:
                 pass
             if decoder.poll() is None:
                 decoder.kill()      # kodaren stannade: stoppa avkodaren också, så att inget fastnar
+
+    def _judge(self, frame, found: list[dict], started: float) -> None:
+        """Syns Lennart? Samma bedömning som vakten på stationen gör för kamera 1 (detect.judge)."""
+        try:
+            from detect import judge
+            cfg = self.recog_cfg
+            frame_check = 0.0
+            if cfg.get("recog_method", "ekorrkoll") == "ekorrkoll" and self.get_checker is not None:
+                checker = self.get_checker()
+                if checker is not None:
+                    frame_check = checker.check(frame, found)
+            j = judge(found, cfg, frame_check)
+        except Exception as e:
+            self.blur_info = f"Igenkänningen: {type(e).__name__}: {e}"[:150]
+            return
+        if j["squirrel_ok"]:
+            self.squirrel_seen.append(started)
+            try:
+                self.on_squirrel({"squirrel": round(float(j["squirrel"]), 3), "t": round(started, 3)})
+            except Exception as e:
+                print(f"Kamera 2: omdömet kunde inte skickas till stationen: {type(e).__name__}: {e}", flush=True)
 
     def _pixelate(self, frame, np) -> bytes:
         now = time.time()
@@ -257,9 +295,17 @@ class Cam2:
                 x1, y1, x2, y2 = d["box"]
                 self.people.append((started, [x1 / BLUR_W, y1 / BLUR_H, x2 / BLUR_W, y2 / BLUR_H]))
             seen.append((started, len(people)))
+            if self.recog:
+                self._judge(frame, found, started)
             took = time.time() - started
             recent = sum(1 for t, n in seen if n and started - t < 60)
-            self.blur_info = f"Suddning på · modellen {took:.1f} s per bild · människor i {recent} bilder senaste minuten"
+            parts = [f"modellen {took:.1f} s per bild"]
+            if self.blur:
+                parts.insert(0, "Suddning på")
+                parts.append(f"människor i {recent} bilder senaste minuten")
+            if self.recog:
+                parts.append(f"Lennart sedd i {sum(1 for t in self.squirrel_seen if started - t < 60)} bilder senaste minuten")
+            self.blur_info = " · ".join(parts)
             time.sleep(max(0.0, LOOK_EVERY_S - took))
 
     def chunk(self, session: str, seq: int, data: bytes, info: str) -> None:

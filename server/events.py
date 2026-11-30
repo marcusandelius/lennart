@@ -221,6 +221,7 @@ class EventStore:
                      "class": name, "group": group, "score": round(float(score), 3),
                      "box": [round(float(v), 4) for v in box], "nut": bool(raw.get("nut")) and kind == "granted",
                      "reason": reason if kind == "granted" else "", "person": bool(raw.get("person")),
+                     "via": "cam2" if raw.get("via") == "cam2" else "cam1",
                      "img": bool(photo), "card": bool(card)}
             self.events.append(event)
             self.events.sort(key=lambda e: e["t"])
@@ -319,6 +320,7 @@ class EventStore:
                 "img": f"/media/e/{e['id']}.jpg" if e.get("img") else None,
                 "card": f"/media/e/{e['id']}-card.jpg" if e.get("card") else None,
                 "blocked": bool(e.get("person")) and not e.get("img"),
+                "via": e.get("via", "cam1"),
                 "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"]}
                            for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}

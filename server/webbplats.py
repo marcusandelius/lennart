@@ -93,6 +93,7 @@ STRINGS = {
         "action_denied": "Tillträde nekat, luckan stängd",
         "action_nut": "Luckan öppnad, 1 hasselnöt utdelad",
         "action_nonut": "Insläppt, ingen nöt",
+        "via_cam2": "sedd av CAM 02",
         "img_blocked": "BILDEN SPÄRRAD",
         "img_blocked_note": "En människa syntes i bilden. Sådana bilder publiceras aldrig.",
         "img_none": "INGEN BILD",
@@ -242,6 +243,7 @@ STRINGS = {
         "action_denied": "Access denied, hatch closed",
         "action_nut": "Hatch opened, 1 hazelnut dispensed",
         "action_nonut": "Admitted, no nut",
+        "via_cam2": "seen by CAM 02",
         "img_blocked": "IMAGE WITHHELD",
         "img_blocked_note": "A person was in the picture. Such pictures are never published.",
         "img_none": "NO IMAGE",
@@ -457,6 +459,8 @@ def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
     history = history[:1].upper() + history[1:]
     action = s["action_denied"] if denied else s["action_nut"] if e["nut"] else s["action_nonut"]
     threat = events.THREAT[lang][e["threat"]] if denied else s["threat_none"]
+    if e.get("via") == "cam2":
+        action = f"{action} ({s['via_cam2']})"
     if e["img"]:
         x1, y1, x2, y2 = (v * 100 for v in e["box"])
         # Utan procent: modellens säkerhet är sällan hög och säger besökarna lite (Marcus 2026-11-29).
@@ -467,6 +471,8 @@ def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
                  f'style="left:{x1:.2f}%;top:{y1:.2f}%;width:{x2 - x1:.2f}%;height:{y2 - y1:.2f}%" aria-hidden="true">'
                  f'<span>{html.escape(label)}</span></div>'
                  f'<span class="stampmark {e["kind"]}" aria-hidden="true">{stamp}</span>')
+        if (x2 - x1) < 1 and (y2 - y1) < 1:      # bara kamera 2 såg honom: ingen ruta på kamera 1:s bild
+            photo = photo.split('<div class="detbox')[0] + photo[photo.index('<span class="stampmark'):]
     elif e["blocked"]:
         photo = (f'<div class="blocked"><b>{html.escape(s["img_blocked"])}</b>'
                  f'<span>{html.escape(s["img_blocked_note"])}</span></div>')

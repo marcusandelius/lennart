@@ -148,3 +148,14 @@ Demobilderna är AI-genererade, inte riktiga besök. Gränserna behöver provas 
 ## Ekorrkoll som standard (2026-11-29)
 
 Metoden **Ekorrkoll** är standard sedan 2026-11-29 (Marcus). Server och station som startar utan sparad metod använder den. En sparad inställning med Toppklass, det förra standardvärdet, byts en gång till Ekorrkoll (`settings_rev` 3 i `server/live.py`). Väljer man Toppklass i adminvyn efter det står den kvar.
+
+## Kamera 2 hjälper till (2026-11-29)
+
+Är kamera 2 igång letar servern efter Lennart även i den bilden (Marcus beslut 2026-11-29, rekommendationerna i chatten).
+
+- **Var:** på servern (`server/cam2.py`), med samma modell som suddningen av människor (YOLOv8n) och samma metod och trösklar som stationen (`detect.judge`, med Ekorrkoll om den är vald). Pi:n får ingen extra belastning.
+- **Hur det når vakten:** varje titt där Lennart syns blir kommandot `cam2_look` till stationen, samma väg som knapparna i adminvyn. Vakten (`pi/guard.py`) räknar en sådan titt som en ekorretitt i "två av tre", men bara en gång och bara i 6 sekunder (`CAM2_HOLD_S`), eftersom bilden från kamera 2 kommer fram några sekunder sent. En enda titt från kamera 2 kan alltså aldrig ensam släppa in honom.
+- **Bara till Lennarts fördel:** kamera 2 kan aldrig ge ACCESS DENIED. Fåglar och andra djur bedöms bara av kamera 1.
+- **I loggen:** såg kamera 1 honom de senaste sekunderna används den bilden med rutan. Annars används kamera 1:s bild utan ruta. Båda fallen märks "(sedd av CAM 02)" på rapporten, och klippet från kamera 2 finns med.
+- **Av och på:** adminvyn, kamera 2, **Leta efter Lennart** (`cam2_recog`, på som standard).
+- Hur ofta kamera 2 hjälper till syns i vaktens status i adminvyn ("tittar från kamera 2") och i kamera 2:s status ("Lennart sedd i … bilder senaste minuten").
