@@ -72,6 +72,7 @@ class Clip:
         started = utc_now()
         self.id = started.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
         self.started = started.strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.started_ts = round(started.timestamp(), 3)   # exakt, så att klippen kan spelas i takt med kamera 2
         self.t0 = first_t
         self.shape = shape
         self.fps = fps
@@ -163,7 +164,7 @@ class Clip:
                 img.thumbnail((480, 480))
                 img.save(CLIP_DIR / f"{self.id}.jpg", quality=80)
             h, w = self.shape[:2]
-            meta = {"started": self.started, "duration_s": round(self.duration_s, 1), "frames": self.written,
+            meta = {"started": self.started, "started_ts": self.started_ts, "duration_s": round(self.duration_s, 1), "frames": self.written,
                     "fps": self.fps, "width": w, "height": h, "peak_motion": round(self.peak_motion, 1),
                     "brightness": self.brightness, "dropped": self.dropped}
             if self.manual:

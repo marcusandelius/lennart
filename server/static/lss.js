@@ -250,10 +250,10 @@
     }, 2000);
     // ---------- kamera 1 och 2 i takt ----------
     // Båda strömmarna har klockslag (PROGRAM-DATE-TIME): kamera 1 stationens klocka när bilden togs,
-    // kamera 2 serverns klocka när biten blev klar, ungefär en bitlängd efter bilden (CAM2_LAG_S, samma
-    // antagande som klippen i server/eventvideo.py). Den kamera som visar en senare stund saktas ner lite,
+    // kamera 2 serverns klocka när biten blev klar, ca 4,8 s efter bilden (CAM2_LAG_S, uppmätt 2026-11-30,
+    // samma värde som i server/cam2.py). Den kamera som visar en senare stund saktas ner lite,
     // eller hoppar tillbaka om skillnaden är stor, så att båda visar samma ögonblick.
-    const CAM2_LAG_S = 2;
+    const CAM2_LAG_S = 4.8;
     function wallOf(el, pl, lag) {
       if (pl && pl.playingDate) return pl.playingDate.getTime() / 1000 - lag;
       const s = el.getStartDate ? el.getStartDate().getTime() : NaN;

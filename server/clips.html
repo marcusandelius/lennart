@@ -387,7 +387,8 @@
   // och ett klick byter plats. Märkning och igenkänningstest gäller klippet som är stort.
   const camName = c => c.camera === "kamera2" ? "CAM 02" : "CAM 01";
   const camTag = c => c.camera === "kamera2" ? `KAMERA 2${c.trigger ? ` (${c.trigger})` : ""} · ` : (c.pair ? "STATIONEN + KAMERA 2 · " : "");
-  const startOf = c => Date.parse(c.started) / 1000;
+  // Exakt starttid om den finns (started_ts), annars hela sekunder. Kamera 2:s klipp har redan rättad tid.
+  const startOf = c => typeof c.started_ts === "number" ? c.started_ts : Date.parse(c.started) / 1000;
   const pairOf = c => c && c.pair && clips.find(x => x.id === c.pair);
   function switchAngle() {
     const c = clips.find(x => x.id === current), other = pairOf(c);

@@ -63,7 +63,7 @@ from events import EventStore
 from eventvideo import EventVideos
 from sightings import SightingStore
 from clipdetect import MODELS as CLIP_MODELS, ClipDetector
-from cam2 import MAX_CHUNK as CAM2_MAX_CHUNK, Cam2
+from cam2 import MAX_CHUNK as CAM2_MAX_CHUNK, CAM2_LAG_S, Cam2
 from stats import ViewerStats
 from stills import StillCache
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
@@ -158,6 +158,9 @@ cam2 = Cam2(DATA_DIR, clips, get_detector=lambda: clipdetect._model("yolov8n-oiv
             get_checker=lambda: clipdetect._checker(),
             on_squirrel=lambda look: relay.add_command({"action": "cam2_look", **look}))
 cam2.configure(settings.values)
+_fixed = clips.fix_cam2_lag(CAM2_LAG_S)
+if _fixed:
+    print(f"Klippen: kamera 2:s starttid rättad i {_fixed} klipp", flush=True)
 events = EventStore(DATA_DIR)
 event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse
 _today_cache: dict = {"at": 0.0, "data": None}

@@ -158,6 +158,17 @@ class EventStore:
         except (OSError, ValueError) as e:
             print(f"Loggen kunde inte läsas, börjar tom: {e}", flush=True)
         self.by_id = {e["id"]: e for e in self.events}
+        # Kamera 2:s klipp före 2026-11-30 fick starttiden klockslaget minus 2 s. Bilden togs ca 4,8 s före
+        # klockslaget (CAM2_LAG_S i cam2.py), så de flyttas 2,8 s bakåt en gång och märks med "lag".
+        fixed = 0
+        for e in self.events:
+            v = (e.get("videos") or {}).get("cam2")
+            if isinstance(v, dict) and not v.get("lag") and isinstance(v.get("start"), (int, float)):
+                v["start"], v["lag"] = round(v["start"] - 2.8, 3), True
+                fixed += 1
+        if fixed:
+            self._save()
+            print(f"Loggen: kamera 2:s starttid rättad i {fixed} händelser", flush=True)
         gone = [e["id"] for e in self.events if e["id"] in REMOVED]
         if gone:
             for eid in gone:

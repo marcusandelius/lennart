@@ -21,7 +21,7 @@ from pathlib import Path
 
 PRE_S = 5.0          # så här långt före händelsen
 POST_S = 15.0        # och efter (luckan står öppen 20 s, nöten och Lennart syns i början)
-CAM2_EXTRA_S = 3.0   # kamera 2:s tider ligger efter bilden, se ovan
+CAM2_EXTRA_S = 5.0   # kamera 2:s klockslag ligger ca 4,8 s efter bilden (CAM2_LAG_S i cam2.py), så bitarna väntas in
 WAIT_EXTRA_S = 6.0   # bitarna kommer in några sekunder efter att de spelats in
 # Kamera 1:s bitar kan komma upp till 20 s sent när uppladdningen inte hinner med (MAX_AGE_S i
 # pi/stream.py). Då väntar klippet in dem, högst så här länge efter händelsens slut (2026-11-30).
@@ -108,11 +108,10 @@ class EventVideos:
     def _cam2(self, eid: str, t: float) -> dict | None:
         if self.cam2 is None:
             return None
-        segs = [s for s in self.cam2.segments()
-                if s["start"] + s["dur"] > t - PRE_S and s["start"] < t + POST_S + CAM2_EXTRA_S]
+        segs = [s for s in self.cam2.segments() if s["shot"] + s["dur"] > t - PRE_S and s["shot"] < t + POST_S]
         files = [self.cam2.hls / s["name"] for s in segs if (self.cam2.hls / s["name"]).exists()]
         if not files:
             return None
         self._concat(eid, "cam2", files)
-        # Kamera 2:s tider är när biten blev klar: bilden togs ungefär en bitlängd tidigare.
-        return {"start": round(segs[0]["start"] - segs[0]["dur"], 3), "dur": round(sum(s["dur"] for s in segs), 2)}
+        # shot: när bilden togs (klockslaget i listan minus CAM2_LAG_S, se cam2.py).
+        return {"start": round(segs[0]["shot"], 3), "dur": round(sum(s["dur"] for s in segs), 2), "lag": True}

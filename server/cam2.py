@@ -34,6 +34,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 KEEP_SEGMENTS = 300            # 10 minuter med bitar på 2 s
+# Klockslaget i HLS-listan sätts när biten är klar. Bilden togs så här mycket tidigare: webbläsaren
+# skickar en bit varannan sekund, ffmpeg gör 2-sekundersbitar, och klockslaget sätts när biten är klar.
+# Uppmätt 2026-11-30 på tre besök (rörelsen i båda kamerorna jämförd): 4,6–5,0 s. Används för klippen
+# (shot i segments()), händelsevideon (eventvideo.py) och livevyn (CAM2_LAG_S i static/lss.js).
+CAM2_LAG_S = 4.8
 LIVE_SEGMENTS = 6              # så många bitar står i spellistan för livebilden
 MAX_CHUNK = 4 * 1024 * 1024
 STALE_S = 15                   # ingen bit på så här länge = kamera 2 räknas som frånkopplad
@@ -363,7 +368,8 @@ class Cam2:
             elif line and not line.startswith("#"):
                 if dur:
                     start = pdt if pdt is not None else (out[-1]["start"] + out[-1]["dur"] if out else time.time())
-                    out.append({"name": line.strip(), "dur": dur, "start": start})
+                    # start: klockslaget i listan. shot: ungefär när bilden i bitens början togs.
+                    out.append({"name": line.strip(), "dur": dur, "start": start, "shot": start - CAM2_LAG_S})
                 pdt, dur = None, None
         return out
 
@@ -480,16 +486,16 @@ class Cam2:
         # Vänta tills bitarna som täcker slutet har skrivits.
         if test is not None:
             # Testdelar kan avslutas i förtid (Stoppa i adminvyn): vänta på den sluttid som gäller.
-            while time.time() < test["end"] + POST_S + 3:
+            while time.time() < test["end"] + POST_S + 3 + CAM2_LAG_S:
                 time.sleep(1)
             end = min(end, test["end"])
         else:
-            time.sleep(max(0.0, end + POST_S + 3 - time.time()))
-        segs = [s for s in self.segments() if s["start"] + s["dur"] > start - PRE_S and s["start"] < end + POST_S]
+            time.sleep(max(0.0, end + POST_S + 3 + CAM2_LAG_S - time.time()))
+        segs = [s for s in self.segments() if s["shot"] + s["dur"] > start - PRE_S and s["shot"] < end + POST_S]
         if not segs:
             print(f"Kamera 2: inget att klippa ut för {iso(start)} ({trigger}), bufferten räcker inte bakåt", flush=True)
             return
-        clip_id = datetime.fromtimestamp(segs[0]["start"], timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
+        clip_id = datetime.fromtimestamp(segs[0]["shot"], timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
         work = self.dir / f"{clip_id}.work"
         work.mkdir(exist_ok=True)
         try:
@@ -504,13 +510,13 @@ class Cam2:
             probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                                     "-of", "csv=p=0", str(mp4)], capture_output=True, text=True, timeout=20).stdout.strip()
             width, height = (int(v) for v in probe.split(",")[:2]) if "," in probe else (0, 0)
-            meta = {"started": iso(segs[0]["start"]), "duration_s": round(duration, 1), "fps": 10,
-                    "width": width, "height": height}
+            meta = {"started": iso(segs[0]["shot"]), "started_ts": round(segs[0]["shot"], 3), "duration_s": round(duration, 1),
+                    "fps": 10, "width": width, "height": height}
             with open(mp4, "rb") as f:
                 self.clips.save(clip_id, meta, f, mp4.stat().st_size)
             if jpg.exists():
                 self.clips.save_thumb(clip_id, jpg.read_bytes())
-            self.clips.set_extra(clip_id, {"camera": "kamera2", "trigger": trigger, "pair": pair})
+            self.clips.set_extra(clip_id, {"camera": "kamera2", "trigger": trigger, "pair": pair, "lag_s": CAM2_LAG_S})
             if pair:
                 self.clips.set_extra(pair, {"pair": clip_id})
             if test is not None:
