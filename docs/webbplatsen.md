@@ -138,6 +138,8 @@ Marcus valde förslag 1–4 och 6–10 (inte 5, att visa Lennarts senaste klipp 
 
 ## Kamerorna i takt i livevyn (2026-11-30)
 
+Knappen **Ändra kameravinkel** nere till höger i livebilden byter mellan kamera 1 och 2. Den syns bara när båda kamerorna spelar och ersätter knappen AI-rutor PÅ/AV (2026-11-30). AI-rutorna visas nu alltid.
+
 Kamera 1 och 2 spelas som två separata HLS-strömmar, och varje ström ligger olika mycket efter verkligheten. Livevyn håller dem i takt med strömmarnas klockslag (PROGRAM-DATE-TIME): kamera 1 har stationens klocka när bilden togs, kamera 2 serverns klocka när biten blev klar, ungefär 2 sekunder efter bilden (`CAM2_LAG_S` i `lss.js`, samma antagande som klippen). En gång i sekunden jämförs vilket ögonblick de två visar. Skiljer det mer än 1,5 sekunder hoppar den som ligger före tillbaka, annars saktas den ner till 90 % tills skillnaden är under 0,25 sekunder. Testat med två låtsaskameror: 3,4 sekunders skillnad blev 0 efter ett hopp, och sedan låg de inom 0,1 sekund.
 
 **AI-raden i livebilden** visar bara något när AI:n ser djur ("AI · 1 DJUR"). "INGET I BILD" är borttaget (Marcus 2026-11-30).

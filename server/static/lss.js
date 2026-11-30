@@ -269,6 +269,11 @@
       if (oneVideo) { userChose = true; setSwap(!swapped); }   // den lilla bilden visar alltid den andra kameran
       else if (!swapped) { userChose = true; setSwap(true); }
     });
+    // Ändra kameravinkel: syns bara när båda kamerorna spelar (den lilla bilden finns, eller kamera 2 är stor).
+    const anglebtn = $("anglebtn");
+    function angleUpdate() { anglebtn.hidden = !(pipOn && (!pip.hidden || swapped)); }
+    anglebtn.addEventListener("click", () => { userChose = true; setSwap(!swapped); angleUpdate(); });
+    setInterval(angleUpdate, 500);
     // Frågar huvudbilden när kamera 2 startar? Då kan webbläsaren bara spela en video: byt till envideoläget.
     let lastMain = -1, lastPip = -1, stuck = 0;
     setInterval(() => {
@@ -399,15 +404,9 @@
     }
 
     // ---------- rutorna ----------
-    let looks = [], lastLook = 0, clockOffset = 0, showBoxes = true;
-    try { showBoxes = localStorage.getItem("lennart-rutor") !== "av"; } catch (e) {}
-    const boxbtn = $("boxbtn");
-    boxbtn.setAttribute("aria-pressed", String(showBoxes));
-    boxbtn.addEventListener("click", () => {
-      showBoxes = !showBoxes;
-      boxbtn.setAttribute("aria-pressed", String(showBoxes));
-      try { localStorage.setItem("lennart-rutor", showBoxes ? "på" : "av"); } catch (e) {}
-    });
+    // AI-rutorna visas alltid (knappen för att stänga av dem byttes mot Ändra kameravinkel 2026-11-30).
+    let looks = [], lastLook = 0, clockOffset = 0;
+    const showBoxes = true;
     async function pollLooks() {
       if (!watching || !showBoxes || document.hidden) return;
       try {
