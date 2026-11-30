@@ -21,7 +21,7 @@ jobs:
     name: Webbdelen → Coolify
     if: github.repository == 'marcusandelius/lennart'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     # Spärren gäller per jobb, så att webbdelen aldrig väntar på Pi:n.
     # Två pushar tätt efter varandra: den andra väntar in den första.
     concurrency:
@@ -46,9 +46,51 @@ jobs:
             --max-time 60 \
             -X POST --data '' \
             -H "Authorization: Bearer ${COOLIFY_TOKEN}" \
-            "${COOLIFY_URL%/}/api/v1/deploy?uuid=${COOLIFY_APP_UUID}&force=false"
+            "${COOLIFY_URL%/}/api/v1/deploy?uuid=${COOLIFY_APP_UUID}&force=false" | tee /tmp/deploy.json
           echo
           echo "Coolify har tagit emot deploy-beställningen."
+
+      # Coolify svarar "queued" direkt, även om bygget sedan fastnar eller misslyckas. Det här steget
+      # följer driftsättningen tills den är klar, så att jobbet blir rött om den inte går igenom.
+      # Bara status och tider skrivs ut, aldrig Coolifys byggloggar: repot och Actions-loggarna är publika.
+      - name: Vänta på att Coolify blir klar
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${COOLIFY_URL}" ] || [ -z "${COOLIFY_TOKEN}" ] || [ ! -s /tmp/deploy.json ]; then exit 0; fi
+          api() { curl --silent --show-error --max-time 30 -H "Authorization: Bearer ${COOLIFY_TOKEN}" "${COOLIFY_URL%/}/api/v1/$1"; }
+          dep=$(python3 -c 'import json; print(json.load(open("/tmp/deploy.json"))["deployments"][0]["deployment_uuid"])')
+          echo "Driftsättning ${dep}."
+          echo "Pågående och köade driftsättningar i Coolify just nu:"
+          api deployments | python3 -c '
+          import json, sys
+          try:
+              rows = json.load(sys.stdin)
+          except ValueError:
+              rows = []
+          for d in rows if isinstance(rows, list) else []:
+              print(" ", d.get("deployment_uuid"), d.get("status"), "commit", (d.get("commit") or "")[:7], "skapad", d.get("created_at"))
+          if not rows:
+              print("  (inga, eller svaret gick inte att läsa)")
+          '
+          last=""
+          for i in $(seq 1 60); do
+            status=$(api "deployments/${dep}" | python3 -c 'import json, sys
+          try:
+              print(json.load(sys.stdin).get("status", "okänd"))
+          except ValueError:
+              print("okänd")')
+            if [ "$status" != "$last" ]; then echo "$(date -u +%H:%M:%S) status: ${status}"; last="$status"; fi
+            case "$status" in
+              finished) echo "Webbdelen är driftsatt."; exit 0 ;;
+              failed|cancelled*) echo "::error::Driftsättningen i Coolify blev ${status}. Öppna appen i Coolify, fliken Deployments, och läs loggen."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Driftsättningen är inte klar efter 15 minuter (status: ${last}). Den har troligen fastnat i Coolifys kö. Öppna Deployments i Coolify, avbryt den som fastnat och tryck Redeploy."
+          exit 1
 
   pi:
     name: Raspberry Pi → systemd
