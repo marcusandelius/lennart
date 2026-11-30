@@ -37,6 +37,34 @@ class EventVideos:
         self.cam2 = cam2             # cam2.Cam2
         self.dir: Path = store.dir
 
+        # Kamera 2:s bild till loggens kort, för händelser som fick klipp innan bilden fanns (2026-11-30).
+        threading.Thread(target=self._backfill_images, name="händelsebilder", daemon=True).start()
+
+    def _backfill_images(self) -> None:
+        time.sleep(5)
+        with self.store.lock:
+            todo = [(e["id"], e["t"], e["videos"]["cam2"]["start"]) for e in self.store.events
+                    if (e.get("videos") or {}).get("cam2") and not e.get("img2") and e.get("img")]
+        made = sum(1 for eid, t, start in todo if self._cam2_image(eid, t, start))
+        if made:
+            print(f"Händelsebilder: kamera 2:s bild gjord för {made} äldre händelser", flush=True)
+
+    def _cam2_image(self, eid: str, t: float, start: float) -> bool:
+        """Ta kamera 2:s bild i beslutets ögonblick ur klippet."""
+        clip = self.dir / f"{eid}-cam2.mp4"
+        if not clip.exists():
+            return False
+        try:
+            jpeg = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, t - start):.2f}", "-i", str(clip),
+                                   "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "5", "-f", "image2", "-c:v", "mjpeg", "pipe:1"],
+                                  capture_output=True, timeout=60).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        if not jpeg:
+            return False
+        self.store.set_cam2_image(eid, jpeg)
+        return True
+
     def schedule(self, eid: str, t: float) -> None:
         threading.Thread(target=self._make, args=(eid, t), name="händelsevideo", daemon=True).start()
 
@@ -57,6 +85,8 @@ class EventVideos:
                 print(f"Händelsevideo {eid} {cam}: {type(e).__name__}: {e}", flush=True)
         if videos:
             self.store.set_videos(eid, videos)
+            if "cam2" in videos:
+                self._cam2_image(eid, t, videos["cam2"]["start"])
             print(f"Händelsevideo {eid}: {', '.join(f'{c} {v['dur']:.0f} s' for c, v in videos.items())}", flush=True)
             self.store.prune_videos(VIDEO_KEEP)
         else:

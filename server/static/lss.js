@@ -55,9 +55,11 @@
     const img = e.img ? `<img src="${esc(e.img)}" alt="" loading="lazy" width="960" height="540">`
       : `<span class="cardnone">${esc(e.blocked ? L.img_blocked : L.img_none)}</span>`;
     const clip = cams ? `<span class="cardclip">${PLAY_SVG}${cams > 1 ? "CAM 01 + 02" : ""}</span>` : "";
+    // Kamera 2:s bild i samma ögonblick, i hörnet som i livevyn.
+    const pip = e.img2 ? `<span class="cardpip"><img src="${esc(e.img2)}" alt="" loading="lazy" width="480" height="270"><i>CAM 02</i></span>` : "";
     return `<li><a class="evcard ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">`
       + `<span class="cardimg">${img}${box}<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`
-      + `<span class="cardtime">${esc(clock(e.t))}</span>${clip}</span>`
+      + `<span class="cardtime">${esc(clock(e.t))}</span>${pip}${clip}</span>`
       + `<span class="cardmeta"><b>${esc(who)}</b><small>${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
   }
   function eventText(e) {

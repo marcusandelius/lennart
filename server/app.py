@@ -165,7 +165,7 @@ events = EventStore(DATA_DIR)
 event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse
 _today_cache: dict = {"at": 0.0, "data": None}
 MAX_EVENT = 2_200_000         # händelse med bild och delningskort, base64
-MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card)?\.jpg$")
+MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card|-cam2)?\.jpg$")
 MEDIA_VIDEO = re.compile(r"^/media/e/([0-9a-f]{8,32})-(cam1|cam2)\.mp4$")
 EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
@@ -412,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, json.dumps(e, ensure_ascii=False).encode(), "application/json; charset=utf-8", "public, max-age=5")
         elif MEDIA.match(path):
             m = MEDIA.match(path)
-            data = events.image(m.group(1), bool(m.group(2)))
+            data = events.image(m.group(1), m.group(2) == "-card", "cam2" if m.group(2) == "-cam2" else "")
             if data is None:
                 self._json(404, {"fel": "Bilden finns inte"})
             else:

@@ -245,7 +245,7 @@ class EventStore:
         return True, ""
 
     def _remove_files(self, eid: str) -> None:
-        for name in (f"{eid}.jpg", f"{eid}-card.jpg", f"{eid}-cam1.mp4", f"{eid}-cam2.mp4"):
+        for name in (f"{eid}.jpg", f"{eid}-card.jpg", f"{eid}-cam2.jpg", f"{eid}-cam1.mp4", f"{eid}-cam2.mp4"):
             try:
                 (self.dir / name).unlink()
             except FileNotFoundError:
@@ -311,13 +311,25 @@ class EventStore:
         path = self.dir / f"{eid}-{cam}.mp4"
         return path if path.exists() else None
 
-    def image(self, eid: str, card: bool) -> bytes | None:
+    def image(self, eid: str, card: bool, which: str = "") -> bytes | None:
+        """Bilden (eller delningskortet, eller kamera 2:s bild med which="cam2")."""
         if not ID.match(eid) or eid not in self.by_id:
             return None
+        name = f"{eid}-cam2.jpg" if which == "cam2" else f"{eid}-card.jpg" if card else f"{eid}.jpg"
         try:
-            return (self.dir / (f"{eid}-card.jpg" if card else f"{eid}.jpg")).read_bytes()
+            return (self.dir / name).read_bytes()
         except OSError:
             return None
+
+    def set_cam2_image(self, eid: str, jpeg: bytes) -> None:
+        """Kamera 2:s bild i beslutets ögonblick, ur klippet (eventvideo.py). Visas i hörnet på loggens kort."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return
+            (self.dir / f"{eid}-cam2.jpg").write_bytes(jpeg)
+            e["img2"] = True
+            self._save()
 
     # ---------- för sidorna ----------
 
@@ -330,6 +342,7 @@ class EventStore:
                 "score": e["score"], "box": e["box"], "nut": e["nut"], "reason": e["reason"],
                 "img": f"/media/e/{e['id']}.jpg" if e.get("img") else None,
                 "card": f"/media/e/{e['id']}-card.jpg" if e.get("card") else None,
+                "img2": f"/media/e/{e['id']}-cam2.jpg" if e.get("img2") and e.get("img") else None,
                 "blocked": bool(e.get("person")) and not e.get("img"),
                 "via": e.get("via", "cam1"),
                 "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"]}
