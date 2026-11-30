@@ -480,6 +480,12 @@ a.trailer:hover { border-color:var(--green); }
   color:var(--bright); background:rgba(6,18,11,.72); padding:1px 5px; }
 .evpip::after { content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
   background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px); }
+.evangle { position:absolute; top:5px; right:8px; z-index:4; height:26px; display:inline-flex; align-items:center; gap:.35rem; padding:0 .55rem;
+  border:1px solid var(--line-2); border-radius:6px; background:rgba(6,18,11,.82); color:var(--text); cursor:pointer;
+  font-family:var(--mono); font-weight:700; font-size:.64rem; letter-spacing:.06em; }
+.evangle:hover, .evangle:focus-visible { border-color:var(--green); color:var(--green); }
+.evangle .short { display:none; }
+@media (max-width:600px) { .evangle .long { display:none; } .evangle .short { display:inline; } }
 @media (max-width:600px) { .evpip { width:40%; } }
 /* i loggen: liten uppspelningssymbol på rader som har klipp */
 .thumbwrap { position:relative; flex:none; display:inline-flex; }

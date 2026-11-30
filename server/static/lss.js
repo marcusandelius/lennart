@@ -33,6 +33,7 @@
 
   // En rad i loggen: tid, vad som hände, ärende- eller besöksnummer.
   const PLAY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
+  const ANGLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>';
   function rowHtml(e, withThumb) {
     const denied = e.kind === "denied";
     const what = denied ? `${L.denied} · ${e.who[lang].toUpperCase()}` : `${L.granted} · LENNART`;
@@ -771,6 +772,7 @@
         <video class="evmain" playsinline muted autoplay controls></video>
         <span class="osd tl evlabel"></span>
         <div class="evpip" hidden><video playsinline muted preload="auto"></video><span class="piplabel"></span></div>
+        ${cams.length > 1 ? `<button type="button" class="evangle" aria-label="${esc(L.angle_btn)}">${ANGLE_SVG}<span class="long">${esc(L.angle_btn)}</span><span class="short">${esc(L.angle_short)}</span></button>` : ""}
       </div>`;
     const main = photo.querySelector(".evmain"), pipBox = photo.querySelector(".evpip"), pip = pipBox.querySelector("video");
     const label = c => L[c] || c.toUpperCase();
@@ -821,12 +823,14 @@
     main.addEventListener("play", sync);
     main.addEventListener("pause", sync);
     main.addEventListener("seeked", sync);
-    pipBox.addEventListener("click", () => {
+    function swapAngle() {
       const wall = v[order[0]].start + main.currentTime;
       tries.clear();
       order = [order[1], order[0]];
       load(wall);
-    });
+    }
+    pipBox.addEventListener("click", swapAngle);
+    photo.querySelector(".evangle")?.addEventListener("click", swapAngle);   // samma som Ändra kameravinkel i livebilden
     load(null);
   }
 
