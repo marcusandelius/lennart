@@ -17,6 +17,8 @@
   const fDay = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
   const fDate = new Intl.DateTimeFormat(loc, { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
   const fDateY = new Intl.DateTimeFormat(loc, { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
+  const fShort = new Intl.DateTimeFormat(loc, { timeZone: TZ, day: "numeric", month: "short" });
+  const shortStamp = t => `${fShort.format(new Date(t * 1000)).replace(".", "")} · ${clock(t)}`;  // "30 nov · 15.05"
   const clock = t => { const s = fClock.format(new Date(t * 1000)); return lang === "sv" ? s.replace(":", ".") : s; };
   const clockS = t => fClockS.format(new Date(t * 1000));
   const dayKey = t => fDay.format(new Date(t * 1000));
@@ -59,7 +61,7 @@
     const pip = e.img2 ? `<span class="cardpip"><img src="${esc(e.img2)}" alt="" loading="lazy" width="480" height="270"><i>CAM 02</i></span>` : "";
     return `<li><a class="evcard ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">`
       + `<span class="cardimg">${img}${box}<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`
-      + `<span class="cardtime">${esc(clock(e.t))}</span>${pip}${clip}</span>`
+      + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
       + `<span class="cardmeta"><b>${esc(who)}</b><small>${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
   }
   function eventText(e) {

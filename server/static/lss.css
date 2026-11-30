@@ -544,7 +544,7 @@ a.trailer:hover { border-color:var(--green); }
 .cardstamp { position:absolute; left:.45rem; top:.45rem; z-index:1; font-weight:700; font-size:.66rem; letter-spacing:.08em; padding:.22rem .45rem; border-radius:3px;
   background:var(--green); color:#04140A; }
 .evcard.denied .cardstamp { background:var(--red); color:#1A0503; }
-.cardtime { position:absolute; right:.45rem; top:.45rem; z-index:1; font-weight:700; font-size:.72rem; color:var(--bright); background:rgba(0,0,0,.6); padding:.2rem .4rem; border-radius:3px; font-variant-numeric:tabular-nums; }
+.cardtime { position:absolute; left:.45rem; bottom:.45rem; z-index:1; white-space:nowrap; font-weight:700; font-size:.72rem; color:var(--bright); background:rgba(0,0,0,.6); padding:.2rem .4rem; border-radius:3px; font-variant-numeric:tabular-nums; }
 .cardclip { position:absolute; right:.45rem; bottom:.45rem; z-index:1; display:inline-flex; align-items:center; gap:.3rem; font-size:.62rem; font-weight:700; letter-spacing:.06em;
   color:var(--bright); background:rgba(0,0,0,.6); padding:.22rem .45rem .22rem .35rem; border-radius:99px; }
 .cardclip svg { width:9px; height:9px; color:var(--green); }
@@ -563,12 +563,11 @@ a.trailer:hover { border-color:var(--green); }
   font-family:var(--mono); font-weight:700; font-size:.8rem; text-decoration:none; color:var(--text); }
 .casenav a:hover { border-color:var(--green); color:var(--green); }
 .casenav span { opacity:.35; }
-/* kamera 2 i hörnet av loggens kort; klockslaget flyttar ner till vänster när den finns */
+/* kamera 2 i hörnet av loggens kort; datum och klockslag står alltid nere till vänster */
 .cardpip { position:absolute; right:.45rem; top:.45rem; z-index:2; width:34%; aspect-ratio:16 / 9; border:1.5px solid var(--bright); border-radius:4px;
   overflow:hidden; background:#000; box-shadow:0 4px 10px rgba(0,0,0,.5); }
 .cardpip img { width:100%; height:100%; object-fit:cover; display:block; }
 .cardpip i { position:absolute; left:3px; top:3px; font-style:normal; font-weight:700; font-size:.5rem; letter-spacing:.06em; color:var(--bright); background:rgba(0,0,0,.6); padding:1px 3px; }
-.cardimg:has(.cardpip) .cardtime { top:auto; right:auto; left:.45rem; bottom:.45rem; }
 @media (max-width:560px) {
   .cardclip { font-size:0; gap:0; padding:.3rem; }
   .cardclip svg { width:10px; height:10px; margin-left:1px; }
