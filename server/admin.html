@@ -1653,6 +1653,7 @@
   }
   // Kamerabilden i översikten startar när fliken visas, om admin inte har stängt den.
   // Den stängs när fliken byts eller sidan inte syns, så att stationen inte skickar bilder i onödan.
+  let ovSig = "", ovSame = 0, ovRestartAt = 0;   // för återstarten nedan
   function ovCamWanted() { try { return localStorage.getItem("lennart-ovcam") !== "av"; } catch (e) { return true; } }
   function ovCamStart() {
     const img = $("ovcam");
@@ -1661,6 +1662,7 @@
     // Därför startar kameran först när resten av sidan har laddats.
     if (document.readyState !== "complete") { window.addEventListener("load", ovCamStart, { once: true }); return; }
     img.src = "/live.mjpg?admin=1&t=" + Date.now(); img.hidden = false;
+    ovRestartAt = Date.now();   // ge strömmen tid innan återstarten börjar titta
     $("ovcamoff").hidden = true; $("ovcambtn").textContent = "Stäng kameran";
   }
   function ovCamStop() {
@@ -1668,6 +1670,36 @@
     img.removeAttribute("src"); img.hidden = true;
     $("ovcamoff").hidden = false; $("ovcambtn").textContent = "Visa kameran";
   }
+  // Återstart: strömmen kan dö (deploy, nätavbrott, servern ger upp efter en stund utan bilder) utan
+  // att bilden märker det, och då blir den svart eller står still. Varannan sekund jämförs bilden med
+  // förra gången (en nedskalad kopia). Är den tom eller svart, eller står den still i över 12 s fast
+  // servern har färska bilder från stationen, startas strömmen om (högst var 15:e sekund). (2026-11-30)
+  const ovProbe = document.createElement("canvas"); ovProbe.width = 32; ovProbe.height = 18;
+  function ovCamRestart(why) {
+    const img = $("ovcam");
+    if (img.hidden || Date.now() - ovRestartAt < 15000) return;
+    ovRestartAt = Date.now(); ovSame = 0; ovSig = "";
+    console.info(`Kameran startas om: ${why}`);
+    img.src = "/live.mjpg?admin=1&t=" + Date.now();
+  }
+  $("ovcam").addEventListener("error", () => setTimeout(() => ovCamRestart("strömmen bröts"), 3000));
+  setInterval(() => {
+    const img = $("ovcam");
+    if (img.hidden || currentTab !== "kontrollrum" || document.hidden) { ovSame = 0; ovSig = ""; return; }
+    if (Date.now() - ovRestartAt < 8000) return;            // ge en ny ström tid att komma igång
+    if (!img.naturalWidth) { ovCamRestart("ingen bild"); return; }
+    let sig = "", bright = 0;
+    try {
+      const ctx = ovProbe.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, 32, 18);
+      const d = ctx.getImageData(0, 0, 32, 18).data;
+      for (let i = 0; i < d.length; i += 4) { sig += String.fromCharCode(d[i], d[i + 1], d[i + 2]); bright = Math.max(bright, d[i], d[i + 1], d[i + 2]); }
+    } catch (e) { return; }
+    if (bright < 8) { ovCamRestart("svart bild"); return; }
+    ovSame = sig === ovSig ? ovSame + 2 : 0; ovSig = sig;
+    const serverFresh = ovAge != null && ovAge + (Date.now() - ovAgeAt) / 1000 < 4;
+    if (serverFresh && ovSame >= 12) ovCamRestart("bilden står still fast stationen skickar");
+  }, 2000);
   $("ovcambtn").addEventListener("click", () => {
     const on = $("ovcam").hidden;
     try { localStorage.setItem("lennart-ovcam", on ? "på" : "av"); } catch (e) {}
