@@ -112,7 +112,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 |---|---|---|
 | Logotypen "Lennart.cam" (pixelhus med ekorre och ACCESS GRANTED) | `server/static/logo.webp` | Genererad av Marcus med ChatGPT (OpenAI), 2026-11-15 [verifiera datum]. Bakgrunden gjordes genomskinlig och bilden beskars med `tools/logo_transparent.py`. |
 | 12 demobilder till besöksliggaren | `server/static/demo/` | AI-genererade med Higgsfield (se ovan), tagna ur artefakten https://claude.ai/artifact/3Pf1zaveQGaKdFKwVuLrTc. Inga personer syns. |
-| Delningsbilden och tävlingsbilden | `server/static/og/lennart-sv.jpg` och `lennart-en.jpg`, underlag i `tools/og/` | Text, rutor och skärm ritas av `tools/og/og.html`. Kamerabilderna är AI-genererade med Higgsfield (se ovan) utifrån Marcus egna foton. Inga personer syns. |
+| Delningsbilden och tävlingsbilden | `server/static/og/lennart-sv.jpg` och `lennart-en.jpg`, underlag i `tools/og/` | Text, rutor och skärm ritas av `tools/og/og.html`. CAM 01-bilden (`cam1.jpg`) är AI-genererad med Higgsfield (se ovan) utifrån Marcus egna foton. CAM 02-bilden (`cam2.jpg`) är sedan 2026-11-30 en riktig bild från kamera 2, med Lennart på huset. Inga personer syns. |
 | Två foton av Lennart (inomhus, framifrån och i profil) | Används bara som referens, finns inte i repot | Tagna av Marcus. Datum [verifiera]. Om de togs före 16 okt 2026 ska de även stå i FORE-TAVLINGEN.md. I originalen syns Marcus ben, men bara ekorren frilades och användes. |
 | Foto av tv-vyn med livebilden från uteplatsen | Används bara som referens, finns inte i repot | Taget av Marcus när stationen var live, november 2026 [verifiera datum]. Inga personer syns. |
 

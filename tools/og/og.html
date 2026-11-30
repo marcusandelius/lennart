@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- Delningsbilden för lennart.cam (1200 × 630), även tävlingsbild. Görs om till JPEG av tools/og/make.js, en per språk (?lang=sv|en).
-     Kamerabilderna cam1.jpg och cam2.jpg är genererade med Higgsfield (GPT Image 2.6) utifrån Marcus foton av Lennart,
-     uteplatsen (tv-vyn) och 3D-modellen av huset. Se KALLOR.md. Text, rutor, skärm och nederkant ritas här. -->
+     cam1.jpg är genererad med Higgsfield (GPT Image 2.6) utifrån Marcus foton av Lennart och uteplatsen (tv-vyn).
+     cam2.jpg är en riktig bild från kamera 2 (2026-11-30), med kamerans egen etikett. Se KALLOR.md.
+     Text, rutor, skärm och nederkant ritas här. -->
 <html lang="sv">
 <head>
 <meta charset="utf-8">
@@ -25,9 +26,8 @@ p { margin:0; font-size:26px; line-height:1.36; max-width:520px; }
 p b { color:var(--bright); font-weight:700; }
 .osd { position:absolute; left:610px; z-index:5; font-family:"Lennart Mono"; font-weight:700; font-size:17px; letter-spacing:.08em; color:var(--bright); background:rgba(0,0,0,.6); padding:5px 10px; }
 .osd.cam { top:24px; } .osd.rec { top:62px; } .osd.rec b { color:var(--red); } .osd.rec i { font-style:normal; margin-left:12px; }
-.cam2 { position:absolute; right:24px; top:20px; width:296px; height:204px; z-index:3; background:#0B0F0C url(cam2.jpg) center / cover no-repeat;
+.cam2 { position:absolute; right:24px; top:20px; width:320px; height:179px; z-index:3; background:#0B0F0C url(cam2.jpg) center / cover no-repeat;
   border:2px solid var(--bright); box-shadow:0 10px 26px rgba(0,0,0,.55); }
-.cam2::after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
 .cam2 span { position:absolute; left:8px; top:8px; z-index:1; font-family:"Lennart Mono"; font-weight:700; font-size:13px; letter-spacing:.08em; color:var(--bright); background:rgba(0,0,0,.6); padding:3px 6px; }
 /* AI-rutan i sajtens stil (detbox.js) */
 .det { position:absolute; left:624px; top:262px; width:264px; height:314px; z-index:4; border:3px solid var(--green); }
@@ -52,7 +52,7 @@ p b { color:var(--bright); font-weight:700; }
 <div class="text"><div class="org">LENNART SECURITY SYSTEMS</div><h1 id="h"></h1><p id="p"></p></div>
 <span class="osd cam" id="camlabel"></span>
 <span class="osd rec"><b>● REC</b><i>15:05:46</i></span>
-<div class="cam2"><span>CAM 02</span></div>
+<div class="cam2"></div>
 <div class="det"><span id="detlabel"></span></div>
 <div class="lcd"><div>ACCESS</div><div>GRANTED</div></div>
 <div class="bar"><span class="k" id="yes"></span><span class="k no" id="no"></span><span class="u">lennart.cam</span></div>

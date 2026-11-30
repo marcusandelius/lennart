@@ -389,7 +389,7 @@ def render(page: str, lang: str, *, title: str, description: str, alt_path: str,
             '<meta property="og:type" content="website">',
             f'<meta property="og:locale" content="{"sv_SE" if lang == "sv" else "en_GB"}">',
             # Delningsbilden: rapportens eget kort, annars sajtens bild på rätt språk (tools/og/).
-            f'<meta property="og:image" content="{html.escape(base + (og_image or f"/static/og/lennart-{lang}.jpg?v=20261129"))}">',
+            f'<meta property="og:image" content="{html.escape(base + (og_image or f"/static/og/lennart-{lang}.jpg?v=20261130"))}">',
             '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
             f'<meta property="og:image:alt" content="{html.escape(STRINGS[lang]["og_alt"])}">',
             '<meta name="twitter:card" content="summary_large_image">']
