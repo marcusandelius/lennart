@@ -141,3 +141,7 @@ Kamera 1 och 2 spelas som två separata HLS-strömmar, och varje ström ligger o
 **Cache efter deploy:** frågas det efter en annan version av en statisk fil (`?v=`) än servern har, får svaret inte cachas. Under en deploy svarar den gamla och den nya containern en kort stund samtidigt, och 2026-11-30 sparade Cloudflare då gamla `lss.js` under den nya adressen.
 
 **Luckan i kontrollrummet:** knapparna **Öppna luckan** och **Stäng luckan** flyttar bara luckan, långsamt till de sparade lägena. Ingen nöt och ingen bild på skärmen.
+
+**Kamera 1 i kontrollrummet startas om av sig själv** (2026-11-30) om strömmen bryts, bilden blir svart eller står still i över 12 sekunder fast stationen skickar bilder. Utan rörelse skickar stationen bara en bild var 3:e sekund, så då ser bilden fryst ut med flit.
+
+**Båda klippen i takt även på långsamt nät** (2026-11-30): den lilla videon i händelsespelaren och i klipparkivet flyttas bara när den är redo och inte redan flyttar sig, högst varannan sekund. Tidigare avbröt varje ny flytt den förra innan den laddat klart, och den lilla videon stod still på lennart.cam. Testat lokalt med 0,7 sekunders fördröjning per begäran: båda spelar samtidigt och följs åt exakt.
