@@ -1,6 +1,6 @@
 # Del 7: filmlista
 
-Fyra klipp vid huset ersätter platshållarna i slutet av filmen (3:01–3:29). Rösten och musiken ligger redan på plats, så klippen anpassas efter dem, inte tvärtom. Filma gärna mycket längre än vad som syns. Jag väljer ut biten där det händer.
+Fyra klipp vid huset ersätter platshållarna i slutet av filmen (3:04–3:32). Rösten och musiken ligger redan på plats, så klippen anpassas efter dem, inte tvärtom. Filma gärna mycket längre än vad som syns. Jag väljer ut biten där det händer.
 
 ## Klippen
 

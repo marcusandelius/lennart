@@ -26,9 +26,9 @@ const NY_SEG = [
   ['6.4', 5.53, 28.98, 33.18],   // Raspberry Pi:n overhettades, fick kasta in en flakt istallet.
   ['6.4', 9.98, 34.55, 35.62],   // Kamerafonstret? (forsta rutan har dykt upp)
   ['6.4', 11.23, 36.04, 39.36],  // Dar fick delen av en forpackning knappcellsbatterier fungera. (slutar fore snappet, slag 24)
-  ['6.4', 15.03, 40.70, 42.90],  // Silikon. Lim.
-  ['6.4', 17.53, 43.20, 44.80],  // Fler tester.
-  ['6.4', 19.38, 45.82, 48.08],  // Till slut fick jag allt att lira... (under ACCESS GRANTED)
+  ['6.4', 15.80, 40.70, 42.90],  // Silikon. Lim. (pa kamerafonstret, slag 26-30, sedan 30/11)
+  ['6.4', 18.75, 43.20, 44.80],  // Fler tester. ("Fler" pa banken, "tester" fran slag 32 pa hyllan)
+  ['6.4', 21.79, 45.82, 48.08],  // Till slut fick jag allt att lira... (under ACCESS GRANTED, slag 35; 6.4 ar 40 slag sedan 30/11)
   // Del 7 har platshallare (29/11). Replikerna flyttas nar de riktiga klippen finns (7.1 och 7.2 blir ca 7 s vardera).
   ['7.1', 0.60, 48.45, 50.37],   // Forsta riktiga besokaren.
   ['7.1', 4.60, 50.37, 50.85],   // Fel art. (direkt efter i inspelningen; har nar skarmen visar ACCESS DENIED)
@@ -116,7 +116,7 @@ ff(['-i', ROST, '-filter_complex', parts.join(';') + ';' + SEG.map((_, i) => `[s
 // Finns en egen lat i projektmappen anvands den (System Online.mp3, gjord i Suno, -15 LUFS -> sanks 5 dB till samma referens som den genererade musiken).
 const LAT = join(P, 'System Online.mp3'), egen = existsSync(LAT);
 const MUSIK_IN = 1.0 + X03;   // titeln (0.6) forlangdes 1 s den 17/11 och 0.3 X03 s den 27/11. Musiken borjar lika mycket senare, sa att den ligger kvar mot allt efter titeln (byggklippen i 6.1 ar lagda pa dess slag)
-// 6.4 (Bakom kulisserna, 28/11) ar 28 slag lang. Musiken forlangs med lika mycket: de sju takterna fore scenen spelas en gang till,
+// 6.4 (Bakom kulisserna, 28/11) ar 40 slag lang (28 fran borjan, 36 fran 29/11, 40 fran 30/11). Musiken forlangs med lika mycket: de sju takterna fore scenen spelas en gang till,
 // med 30 ms overtoning i skarvarna (samma lage i takten pa bada sidor). Da ligger resten av latten kvar mot del 7 som forut.
 const C64 = cuts.find(c => c[0] === '6.4'), BAK = C64 ? +(at('7.1') - at('6.4')).toFixed(3) : 0, A64 = C64 ? at('6.4') - MUSIK_IN : 0, XF = 0.03;
 // 7.1 (faglen) forlangdes 29/11 fran 5 s med hela takter (4 slag a 0,603 s = 2,412 s), eftersom de riktiga klippen blir ca 7 s. Takterna fore 7.1 spelas en gang till
