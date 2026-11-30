@@ -248,6 +248,40 @@
       try { localStorage.setItem("lennart-envideo", "1"); } catch (e) { /* gäller bara den här gången */ }
       pipStop(); showMsg(L.waking, ""); startMain(); pipUpdate();
     }, 2000);
+    // ---------- kamera 1 och 2 i takt ----------
+    // Båda strömmarna har klockslag (PROGRAM-DATE-TIME): kamera 1 stationens klocka när bilden togs,
+    // kamera 2 serverns klocka när biten blev klar, ungefär en bitlängd efter bilden (CAM2_LAG_S, samma
+    // antagande som klippen i server/eventvideo.py). Den kamera som visar en senare stund saktas ner lite,
+    // eller hoppar tillbaka om skillnaden är stor, så att båda visar samma ögonblick.
+    const CAM2_LAG_S = 2;
+    function wallOf(el, pl, lag) {
+      if (pl && pl.playingDate) return pl.playingDate.getTime() / 1000 - lag;
+      const s = el.getStartDate ? el.getStartDate().getTime() : NaN;
+      return !isNaN(s) && s > 0 ? s / 1000 + el.currentTime - lag : NaN;
+    }
+    function inBuffer(el, t) {
+      for (let i = 0; i < el.buffered.length; i++) if (t >= el.buffered.start(i) + 0.1 && t <= el.buffered.end(i) - 0.3) return true;
+      return false;
+    }
+    let syncInfo = null;   // senaste skillnaden, för testerna
+    setInterval(() => {
+      const rates = () => { video.playbackRate = 1; pipVideo.playbackRate = 1; };
+      if (oneVideo || !pipOn || !watching || mode !== "hls" || document.hidden || video.paused || pipVideo.paused) { rates(); return; }
+      const a = wallOf(video, player, 0), b = wallOf(pipVideo, pipPlayer, CAM2_LAG_S);
+      if (isNaN(a) || isNaN(b)) return;
+      const d = b - a;                                     // över 0: kamera 2 visar en senare stund
+      const ahead = d > 0 ? pipVideo : video, behind = d > 0 ? video : pipVideo, gap = Math.abs(d);
+      syncInfo = { d: Math.round(d * 100) / 100, at: Date.now() };
+      if (gap < 0.25) { rates(); return; }
+      if (gap > 1.5) {
+        rates();
+        if (inBuffer(ahead, ahead.currentTime - gap)) ahead.currentTime -= gap;          // tillbaka i den som ligger före
+        else if (inBuffer(behind, behind.currentTime + gap)) behind.currentTime += gap;  // eller fram i den som ligger efter
+        return;
+      }
+      ahead.playbackRate = 0.9; behind.playbackRate = 1;
+    }, 1000);
+    window.__liveSync = () => syncInfo;
     thumb.addEventListener("click", e => { e.stopPropagation(); userChose = true; setSwap(false); });
     // Rörelse på kamera 2: hämtas ofta medan den lilla bilden syns.
     setInterval(async () => {
@@ -374,10 +408,11 @@
       if (!watching || !showBoxes || !mode || !msg.hidden) { ai.hidden = true; return; }
       let look = null;
       for (const lk of looks) if (lk.t <= t + 0.2 && t - lk.t < 1.6 && (!look || lk.t > look.t)) look = lk;
-      // Raden i bilden visar att AI-rutorna är på, och hur många djur den ser just nu.
+      // Raden i bilden visar hur många djur AI:n ser just nu. Ser den inget syns raden inte alls
+      // (Marcus 2026-11-30: "INGET I BILD" behövs inte).
       const n = look ? look.items.length : 0;
-      ai.hidden = false;
-      ai.textContent = n === 0 ? L.ai_none : n === 1 ? L.ai_one : L.ai_many.replace("{n}", n);
+      ai.hidden = n === 0;
+      if (n) ai.textContent = n === 1 ? L.ai_one : L.ai_many.replace("{n}", n);
       if (!look) return;
       const el = mode === "hls" ? video : img;
       const contain = document.fullscreenElement === monitor;
