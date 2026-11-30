@@ -259,6 +259,7 @@
   .todaystats div { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:.55rem .7rem; }
   .todaystats b { display:block; font-family:var(--mono); font-size:1.6rem; line-height:1.1; color:var(--bright); }
   .todaystats span { color:var(--dim); font-size:.82rem; }
+  .sc-h { margin:.6rem 0 .2rem; font-size:.85rem; color:var(--dim); font-weight:600; }
   .evlist { list-style:none; margin:0; padding:0; display:grid; gap:.3rem; }
   .evlist li a { display:flex; gap:.7rem; align-items:baseline; padding:.45rem .6rem; border-radius:8px; border:1px solid var(--line); background:var(--paper); color:var(--text); text-decoration:none; }
   .evlist li a:hover { border-color:var(--green); }
@@ -398,6 +399,22 @@
         </div>
         <ul class="evlist" id="td-list"><li class="hint">Hämtar loggen …</li></ul>
         <p class="hint"><a href="/logg">Hela loggen på webbplatsen</a></p>
+      </div>
+      <div class="card" id="statscard">
+        <h2>Statistik</h2>
+        <div class="todaystats">
+          <div><b id="sc-online">–</b><span>besökare nu</span></div>
+          <div><b id="sc-visitors">–</b><span>unika besökare</span></div>
+          <div><b id="sc-peak">–</b><span>flest samtidigt</span></div>
+        </div>
+        <h3 class="sc-h">Klick på Rösta på Lennart</h3>
+        <div class="todaystats">
+          <div><b id="sc-votes">–</b><span>klick totalt</span></div>
+          <div><b id="sc-voteuniq">–</b><span>unika per dygn</span></div>
+          <div><b id="sc-votetoday">–</b><span>klick i dag</span></div>
+        </div>
+        <p class="hint" id="sc-votedays"></p>
+        <p class="hint">Ett klick räknas när någon trycker på knappen på startsidan, inte när rösten faktiskt läggs hos SweClockers. Unika per dygn: samma person räknas en gång per dygn, med samma engångskod som unika besökare. Inget om besökarna sparas.</p>
       </div>
     </section>
 
@@ -2126,6 +2143,16 @@
   const options = (id, values, label) => { $(id).innerHTML = values.map(v => `<option value="${v}">${label(v)}</option>`).join(""); };
   const problem = (rep, prefix) => (rep.message || "").split(" · ").find(p => p.startsWith(prefix)) || "";
 
+  // ---------- statistik: besökare och klick på Rösta (server/stats.py) ----------
+  function statsCard(v) {
+    const n = x => (x ?? 0).toLocaleString("sv-SE");
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());
+    const days = v.vote_days || {};
+    $("sc-online").textContent = n(v.online); $("sc-visitors").textContent = n(v.visitors); $("sc-peak").textContent = n(v.peak);
+    $("sc-votes").textContent = n(v.vote_clicks); $("sc-voteuniq").textContent = n(v.vote_unique); $("sc-votetoday").textContent = n(days[today]);
+    const last = Object.keys(days).sort().slice(-7).reverse();
+    $("sc-votedays").textContent = last.length ? "Senaste dygnen: " + last.map(d => `${+d.slice(8)}/${+d.slice(5, 7)}: ${days[d]}`).join(" · ") : "Inga klick än.";
+  }
   async function load() {
     const r = await fetch("/api/admin/state", { cache: "no-store" });
     if (r.status === 401) { location.href = "/admin/login"; return; }
@@ -2142,6 +2169,7 @@
       fill();
     }
     $("notpersisted").hidden = s.persisted;
+    statsCard(s.stats || {});
     const st = s.status, rep = st.report || {}, on = st.online;
     const known = v => on ? v : undefined;
     const offline = st.report ? "Stationen hörs inte av." : "Ingen kontakt med stationen än.";

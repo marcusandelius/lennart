@@ -16,6 +16,7 @@ Adresser:
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
+  POST /api/vote-click  Någon klickade på Rösta på Lennart (räknas, visas i adminvyn).
   POST /api/live/leave?s=  Startsidan stängs: räknas inte längre i Besökare nu.
   GET  /api/live/info    Om livebilden är på, antal tittare med mera.
   GET  /admin            Adminvyn (kräver inloggning).
@@ -588,6 +589,7 @@ class Handler(BaseHTTPRequestHandler):
                 "clips": clips.summary(),
                 "wifi": wifi_payload(),
                 "test": cam2.test_info(),
+                "stats": {**stats.snapshot(), "online": stats.online_now()},
             })
         elif path == "/admin/klipp":
             if self._admin_ok():
@@ -741,7 +743,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
-        if path == "/api/live/leave":
+        if path == "/api/vote-click":
+            # Klick på Rösta på Lennart (navigator.sendBeacon från startsidan). Visas i adminvyn.
+            stats.vote_click(self._client_ip(), self.headers.get("User-Agent", ""))
+            self._send(204, b"", "text/plain; charset=utf-8")
+        elif path == "/api/live/leave":
             # Startsidan stängs, laddas om eller göms (navigator.sendBeacon): räkna inte besökaren i Besökare nu längre.
             stats.leave(parse_qs(urlparse(self.path).query).get("s", [None])[0])
             self._send(204, b"", "text/plain; charset=utf-8")

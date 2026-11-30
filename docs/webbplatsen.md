@@ -103,6 +103,12 @@ Utöver modellen ritar visaren (inte i 3D-filerna): **skärmen** bakom glaset, s
 
 Briefingen på startsidan tar hänsyn till solen. Ekorrar är dagdjur och ser dåligt i mörker, så före soluppgången står det att Lennart sover, och efter solnedgången att han har gått och lagt sig och när solen går upp igen. Tiderna räknas ut på servern med solekvationen (`sun_times` i `server/events.py`, noggrann på ett par minuter) för en ungefärlig ort, **Linköping** (Marcus, 2026-11-29). Stationens exakta position används aldrig. `/api/today` har också fältet `sun`.
 
+## Rösta på Lennart (röstningen 1–13 december 2026)
+
+Överst i sidokolumnen på startsidan (direkt under livebilden på mobilen) finns rutan **Lennart tävlar!** med Marcus text och knappen **Rösta på Lennart**, som öppnar bidraget hos SweClockers i en ny flik. Rutan försvinner av sig själv när röstningen stänger, 14 december kl. 00.00 svensk tid (`data-end` i `server/site/live.html`; sluttiden enligt villkoren, exakt klockslag [verifiera]). Krysset stänger rutan, och det kommer bara den fliken ihåg (sessionStorage). Formuleringen är "en tävling från SweClockers / ASUS": villkoren säger att tävlingen arrangeras av SweClockers i samarbete med ASUS, och ProArt P16 är priset.
+
+Klick på knappen räknas på servern (`POST /api/vote-click`, `stats.vote_click`): totalt, per dygn och unikt per dygn med samma engångskod som unika besökare. Siffrorna visas i kontrollrummet under **Statistik**. Ett klick betyder inte att rösten faktiskt lagts hos SweClockers.
+
 ## Paus i sändningen
 
 Skärmen på huset visar **STATIONEN VILAR…** i dovt grått, med "Skärmen är avstängd en stund. Tillbaka snart.", när stationen inte hörs av, i stället för VÄNTAR PÅ BESÖKARE… (sedan 2026-11-30).

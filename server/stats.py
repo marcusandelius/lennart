@@ -62,10 +62,15 @@ def _now() -> str:
 def _clean(raw: dict) -> dict:
     """Bara kända fält med rimliga värden (från fil eller från stationens kopia)."""
     out = {}
-    for key in ("sessions", "peak", "visitors"):
+    for key in ("sessions", "peak", "visitors", "vote_clicks", "vote_unique"):
         v = raw.get(key)
         if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 9:
             out[key] = v
+    days = raw.get("vote_days")
+    if isinstance(days, dict):
+        out["vote_days"] = {d: n for d, n in days.items()
+                            if isinstance(d, str) and re.match(r"^\d{4}-\d\d-\d\d$", d)
+                            and isinstance(n, int) and not isinstance(n, bool) and 0 <= n < 10 ** 9}
     for key in ("peak_at", "since", "visitors_since"):
         v = raw.get(key)
         if isinstance(v, str) and re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", v):
@@ -81,7 +86,7 @@ class ViewerStats:
         self.fresh = True            # inga sparade siffror: ta gärna över stationens kopia
         self._recent: dict[str, float] = {}
         self._present: dict[str, float] = {}
-        self._salt_day, self._salt, self._seen = "", b"", set()
+        self._salt_day, self._salt, self._seen, self._seen_vote = "", b"", set(), set()
         try:
             saved = _clean(json.loads(self.path.read_text()))
             if saved:
@@ -105,14 +110,37 @@ class ViewerStats:
             self.fresh = False
             self._write()
 
+    def _new_day(self) -> None:
+        """Nytt dygn: nytt slumpvärde, och koderna från i går glöms (anropas med låset taget)."""
+        day = _day()
+        if day != self._salt_day:
+            self._salt_day, self._salt, self._seen, self._seen_vote = day, os.urandom(32), set(), set()
+
+    def vote_click(self, ip: str, user_agent: str) -> None:
+        """Någon klickade på Rösta på Lennart (startsidan, sedan 2026-11-30). Räknas totalt, per dygn och
+        unikt per dygn med samma engångskod som unika besökare. Inget om besökaren sparas."""
+        with self.lock:
+            self._new_day()
+            v = self.values
+            v["vote_clicks"] = v.get("vote_clicks", 0) + 1
+            days = v.setdefault("vote_days", {})
+            days[self._salt_day] = days.get(self._salt_day, 0) + 1
+            for old in sorted(days)[:-60]:       # högst 60 dygn
+                del days[old]
+            if ip:
+                code = hmac.new(self._salt, f"rosta\n{ip}\n{user_agent[:300]}".encode(), hashlib.sha256).digest()[:16]
+                if code not in self._seen_vote and len(self._seen_vote) < MAX_VISITORS_PER_DAY:
+                    self._seen_vote.add(code)
+                    v["vote_unique"] = v.get("vote_unique", 0) + 1
+            self.fresh = False
+            self._write()
+
     def visitor(self, ip: str, user_agent: str) -> None:
         """Räkna en unik besökare, en gång per dygn. Se överst i filen."""
         if not ip:
             return
         with self.lock:
-            day = _day()
-            if day != self._salt_day:
-                self._salt_day, self._salt, self._seen = day, os.urandom(32), set()
+            self._new_day()
             code = hmac.new(self._salt, f"{ip}\n{user_agent[:300]}".encode(), hashlib.sha256).digest()[:16]
             if code in self._seen or len(self._seen) >= MAX_VISITORS_PER_DAY:
                 return
@@ -163,6 +191,10 @@ class ViewerStats:
             if not self.fresh and self.values["sessions"] >= saved.get("sessions", 0):
                 return False
             self.values["sessions"] = max(self.values["sessions"], saved.get("sessions", 0))
+            if saved.get("vote_clicks", 0) > self.values.get("vote_clicks", 0):
+                for key in ("vote_clicks", "vote_unique", "vote_days"):
+                    if key in saved:
+                        self.values[key] = saved[key]
             if saved.get("visitors", 0) > self.values["visitors"]:
                 self.values["visitors"] = saved["visitors"]
                 self.values["visitors_since"] = saved.get("visitors_since", self.values["visitors_since"])

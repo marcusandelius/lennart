@@ -149,6 +149,22 @@
     }
     function stopPause() { watching = false; showPause(); }
 
+    // ---------- Rösta på Lennart (SweClockers-tävlingen, röstning 1–13 december 2026) ----------
+    // Rutan syns tills röstningen stänger (data-end) eller tills besökaren stänger den. Att den är stängd
+    // kommer bara fliken ihåg (sessionStorage). Klick på Rösta räknas på servern, utan id (stats.vote_click).
+    (() => {
+      const box = $("vote");
+      if (!box) return;
+      let closed = false;
+      try { closed = sessionStorage.getItem("lennart-rosta") === "stangd"; } catch (e) { /* utan lagring: visa */ }
+      box.hidden = closed || Date.now() > Number(box.dataset.end);
+      $("voteclose").addEventListener("click", () => {
+        box.hidden = true;
+        try { sessionStorage.setItem("lennart-rosta", "stangd"); } catch (e) { /* bara den här gången */ }
+      });
+      $("votebtn").addEventListener("click", () => { try { navigator.sendBeacon("/api/vote-click"); } catch (e) { /* räknas inte */ } });
+    })();
+
     // ---------- repris: när stationen vilar spelas tidigare besök i livebilden (2026-11-30) ----------
     // Först klippen som valts till Highlights i loggen, annars de senaste besöken med klipp. Varje klipp
     // visas från några sekunder före beslutet, med kamera 2 i hörnet när den finns (bara på större skärmar,
