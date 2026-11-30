@@ -168,6 +168,9 @@ STRINGS = {
         "js_viewers_one": "1 tittar", "js_viewers": "{n} tittar",
         "js_waiting1": "VÄNTAR PÅ", "js_waiting2": "BESÖKARE…",
         "js_latest": "Senast", "js_none_yet": "Inga besök registrerade än.",
+        "js_sum_visit_one": "1 besök", "js_sum_visits": "{n} besök", "js_sum_nut_one": "1 nöt", "js_sum_nuts": "{n} nötter", "js_sum_denied": "{n} nekade",
+        "js_img_blocked": "BILDEN SPÄRRAD", "js_img_none": "INGEN BILD",
+        "case_older": "Äldre", "case_newer": "Nyare", "case_nav": "Bläddra i loggen",
         "js_rel_now": "nyss", "js_rel_min": "för {n} min sedan", "js_rel_clock": "kl. {t}",
         "js_arrival": "LENNART ÄR HÄR!", "js_arrival_text": "Han blev just insläppt. Titta i livebilden.", "js_arrival_report": "Se rapporten",
         "js_arrival_title": "● Lennart är här!",
@@ -315,6 +318,9 @@ STRINGS = {
         "js_viewers_one": "1 watching", "js_viewers": "{n} watching",
         "js_waiting1": "AWAITING", "js_waiting2": "VISITORS…",
         "js_latest": "Latest", "js_none_yet": "No visits recorded yet.",
+        "js_sum_visit_one": "1 visit", "js_sum_visits": "{n} visits", "js_sum_nut_one": "1 nut", "js_sum_nuts": "{n} nuts", "js_sum_denied": "{n} denied",
+        "js_img_blocked": "IMAGE WITHHELD", "js_img_none": "NO IMAGE",
+        "case_older": "Older", "case_newer": "Newer", "case_nav": "Browse the log",
         "js_rel_now": "just now", "js_rel_min": "{n} min ago", "js_rel_clock": "at {t}",
         "js_arrival": "LENNART IS HERE!", "js_arrival_text": "He was just let in. Watch the live feed.", "js_arrival_report": "See the report",
         "js_arrival_title": "● Lennart is here!",
@@ -444,7 +450,21 @@ def trailer_section(lang: str) -> str:
             f'<p>{html.escape(s["d_trailer_text"])}</p></a></section>')
 
 
-def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
+def case_nav(lang: str, older: str | None, newer: str | None) -> str:
+    """Pilarna på rapportsidan: till händelsen före och efter i loggen."""
+    s = STRINGS[lang]
+    left = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>'
+    right = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'
+    def link(eid, rel, inner):
+        if not eid:
+            return f'<span aria-disabled="true">{inner}</span>'
+        return f'<a href="{html.escape(CASE_PREFIX[lang] + eid)}" rel="{rel}" data-nav="{rel}">{inner}</a>'
+    return (f'<nav class="casenav" aria-label="{html.escape(s["case_nav"])}">'
+            + link(older, "prev", f'{left}{html.escape(s["case_older"])}')
+            + link(newer, "next", f'{html.escape(s["case_newer"])}{right}') + '</nav>')
+
+
+def case_values(e: dict, lang: str, older: str | None = None, newer: str | None = None) -> tuple[str, str, dict]:
     """Titel, beskrivning och värden till rapportsidan för en händelse (events.EventStore.get)."""
     import events                                  # här, så att webbplats.py går att läsa in ensam
     s = STRINGS[lang]
@@ -482,7 +502,7 @@ def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
             f'{html.escape(s["save_image"])}</a>') if e["card"] else ""
     report = e["report"][lang]
     title = f"{stamp} · {heading} · {who} · Lennart.cam"
-    values = {"id": e["id"], "log": ROUTES["log"][lang], "report_kind": s["report_denied" if denied else "report_granted"],
+    values = {"id": e["id"], "log": ROUTES["log"][lang], "casenav": case_nav(lang, older, newer), "report_kind": s["report_denied" if denied else "report_granted"],
               "heading": heading, "photo": photo, "date": events.date_text(e["t"], lang),
               "time": events.clock(e["t"], lang), "who": who,
               "action": action,

@@ -43,6 +43,23 @@
       + `<span class="time">${esc(clock(e.t))}</span>`
       + `<span class="what"><b>${esc(what)}</b><small>${esc(ref)}</small></span>${chevron}</a></li>`;
   }
+  // Ett kort i loggen (bara loggsidan): stor bild med AI-rutan, stämpel, klockslag och om klipp finns.
+  function cardHtml(e) {
+    const denied = e.kind === "denied";
+    const who = denied ? e.who[lang].toUpperCase() : "LENNART";
+    const ref = denied ? `${L.case} ${no4(e.no)}` : (e.nut ? L.nut : L.nonut);
+    const cams = e.videos ? Object.keys(e.videos).length : 0;
+    const [x1, y1, x2, y2] = e.box || [0, 0, 0, 0];
+    const box = e.img && x2 - x1 > 0.02 && y2 - y1 > 0.02
+      ? `<span class="cardbox" style="left:${(x1 * 100).toFixed(1)}%;top:${(y1 * 100).toFixed(1)}%;width:${((x2 - x1) * 100).toFixed(1)}%;height:${((y2 - y1) * 100).toFixed(1)}%"></span>` : "";
+    const img = e.img ? `<img src="${esc(e.img)}" alt="" loading="lazy" width="960" height="540">`
+      : `<span class="cardnone">${esc(e.blocked ? L.img_blocked : L.img_none)}</span>`;
+    const clip = cams ? `<span class="cardclip">${PLAY_SVG}${cams > 1 ? "CAM 01 + 02" : ""}</span>` : "";
+    return `<li><a class="evcard ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">`
+      + `<span class="cardimg">${img}${box}<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`
+      + `<span class="cardtime">${esc(clock(e.t))}</span>${clip}</span>`
+      + `<span class="cardmeta"><b>${esc(who)}</b><small>${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
+  }
   function eventText(e) {
     if (e.kind === "denied") return fmt(L.ev_denied, { who: e.who[lang], no: no4(e.no) });
     return e.nut ? L.ev_nut : L.ev_nonut;
@@ -579,15 +596,22 @@
         if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : L.empty)}</p>`;
         for (const e of r.events) {
           const k = dayKey(e.t);
-          let ul = groups.get(k);
-          if (!ul) {
+          let g = groups.get(k);
+          if (!g) {
             const sec = document.createElement("section");
             sec.className = "daygroup";
-            sec.innerHTML = `<h2 class="label">${esc(dayTitle(e.t))}</h2><ul class="rows"></ul>`;
+            sec.innerHTML = `<h2 class="label">${esc(dayTitle(e.t))}<span class="daysum"></span></h2><ul class="cards"></ul>`;
             list.append(sec);
-            ul = sec.querySelector("ul"); groups.set(k, ul);
+            g = { ul: sec.querySelector("ul"), sum: sec.querySelector(".daysum"), v: 0, n: 0, d: 0 };
+            groups.set(k, g);
           }
-          ul.insertAdjacentHTML("beforeend", rowHtml(e, true));
+          g.ul.insertAdjacentHTML("beforeend", cardHtml(e));
+          // Summering för dagen, av de händelser som visas
+          if (e.kind === "denied") g.d++; else g.v++;
+          if (e.nut) g.n++;
+          g.sum.textContent = [g.v === 1 ? L.sum_visit_one : fmt(L.sum_visits, { n: g.v }),
+            g.n === 1 ? L.sum_nut_one : fmt(L.sum_nuts, { n: g.n }),
+            g.d ? fmt(L.sum_denied, { n: g.d }) : ""].filter(Boolean).join(" · ");
           oldest = e.t;
         }
         more.hidden = !r.more;
@@ -621,6 +645,12 @@
       catch (e) { prompt("", location.href); }
     });
     eventVideo(box.dataset.id);
+    // Piltangenterna bläddrar i loggen (← äldre, → nyare), utom när man skriver eller spolar i videon.
+    document.addEventListener("keydown", ev => {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.target.closest("input, textarea, select, video")) return;
+      const link = document.querySelector(`.casenav [data-nav="${ev.key === "ArrowLeft" ? "prev" : ev.key === "ArrowRight" ? "next" : ""}"]`);
+      if (link) { ev.preventDefault(); location.href = link.href; }
+    });
     isAdmin().then(ok => {
       if (!ok || !box.dataset.id) return;
       wrongMark(box.dataset.id);
