@@ -69,6 +69,18 @@
     return e.nut ? L.ev_nut : L.ev_nonut;
   }
 
+  // ---------- trailern på Om Lennart: YouTube laddas först vid klick (webbplats.trailer_section) ----------
+  document.querySelectorAll(".trailer.yt").forEach(box => box.querySelector(".ytplay").addEventListener("click", () => {
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(box.dataset.yt)}?autoplay=1&rel=0&playsinline=1`;
+    f.title = box.dataset.title;
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    f.referrerPolicy = "strict-origin-when-cross-origin";  // YouTube vägrar spela utan avsändare
+    box.replaceChildren(f);
+    box.classList.add("playing");
+  }));
+
   // ---------- sidhuvudet: LIVE och antal tittare ----------
   function header(info, online) {
     const on = !!(info && info.enabled && online);

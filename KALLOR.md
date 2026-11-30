@@ -37,6 +37,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | three.js r128 | MIT | 3D i förhandsgranskningen och minihusen, från cdnjs.cloudflare.com | https://threejs.org |
 | Bambu Studio | AGPL-3.0 [verifiera] | Skivning, gjord av Marcus | https://bambulab.com/en/download/studio |
 | Blender | GPL | Planerat för trailern | https://www.blender.org |
+| YouTube | Tjänst, YouTubes villkor | Trailern ligger på YouTube (publicerad av Marcus, länkad 2026-11-30) och visas på Om Lennart via youtube-nocookie.com först när besökaren trycker på play. Stillbilden `server/static/trailer-poster.jpg` är YouTubes förhandsbild av Marcus egen film. | https://youtu.be/sU3NMdMlPzM |
 | Python 3, standardbiblioteket | PSF-licens | Webbdelen (`server/app.py`) och heartbeat på Pi:n | https://www.python.org |
 | Docker-avbildningen `python:3.12-slim` | PSF-licens och Debians licenser [verifiera] | Grund för webbdelens container i Coolify | https://hub.docker.com/_/python |
 | picamera2 | BSD-2-Clause [verifiera] | Kameran på Pi:n | https://github.com/raspberrypi/picamera2 |

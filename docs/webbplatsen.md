@@ -64,7 +64,7 @@ Sidorna är statiska mallar med korta JSON-svar, så att en rusning av besökare
 
 ## Trailern
 
-Om Lennart börjar med **trailern och huset i 3D bredvid varandra** (under varandra på mobilen). Utan länk visas trailern som en platshållare i monitorstil: TRAILER · KOMMER SNART. När filmen är klar läggs länken in i `TRAILER_URL` i `server/webbplats.py`. Är det en videofil (.mp4, .webm) visas den i en videospelare med fullskärmsknapp, annars blir rutan en länk.
+Om Lennart börjar med **trailern och huset i 3D bredvid varandra** (under varandra på mobilen). Utan länk visas trailern som en platshållare i monitorstil: TRAILER · KOMMER SNART. När filmen är klar läggs länken in i `TRAILER_URL` i `server/webbplats.py`. Är det en videofil (.mp4, .webm) visas den i en videospelare med fullskärmsknapp, annars blir rutan en länk. **Trailern är publicerad på YouTube** (2026-11-30, https://youtu.be/sU3NMdMlPzM). En YouTube-länk visas som filmens stillbild (`server/static/trailer-poster.jpg`) med en play-knapp, och spelaren från youtube-nocookie.com laddas först vid klick, så att inget hämtas från Google innan besökaren vill se filmen.
 
 **Inga länkar till GitHub** på sajten sedan 2026-11-29 (sidfoten, Byggt med AI och Integritet). Repot, tokenloggen och källorna skickas till juryn på begäran.
 

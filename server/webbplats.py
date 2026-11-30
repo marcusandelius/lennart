@@ -27,8 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).parent / "site"
 LANGS = ("sv", "en")
 REPO_URL = "https://github.com/marcusandelius/lennart"
-# Länken till trailern. Tom = avsnittet visas inte. Fylls i när trailern är publicerad.
-TRAILER_URL = ""
+# Länken till trailern (publicerad 2026-11-30). Tom = platshållaren KOMMER SNART.
+TRAILER_URL = "https://youtu.be/sU3NMdMlPzM"
 
 ROUTES = {
     "live": {"sv": "/", "en": "/en"},
@@ -146,13 +146,13 @@ STRINGS = {
         "d_ai": "Byggt med AI",
         "d_ai_text": "Stationen och webbplatsen har byggts tillsammans med AI (Claude från Anthropic) sedan 16 oktober 2026, för SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.” Hela historiken är sparad: varje ändring, varje beslut och tokenförbrukningen.",
         "d_trailer": "Trailern", "d_trailer_lead": "Filmen om Lennart och hans matstation.", "d_trailer_text": "Se filmen där allt började.", "d_trailer_link": "Se trailern",
-        "d_trailer_soon": "KOMMER SNART", "d_trailer_soon_text": "Den är inte riktigt klar än.",
+        "d_trailer_play": "SPELA TRAILERN", "d_trailer_yt": "Spelas från YouTube.", "d_trailer_soon": "KOMMER SNART", "d_trailer_soon_text": "Den är inte riktigt klar än.",
         "d_status_h": "Teknisk status",
         "s_seen": "Senast hörd av", "s_camera": "Kamera", "s_display": "Skärm", "s_fps": "Bilder per sekund",
         "s_temp": "Temperatur", "s_net": "Uppkoppling", "s_uptime": "Igång sedan", "s_throttle": "Strypning",
         "s_version": "Version på stationen", "s_message": "Meddelande",
         "d_privacy": "Integritet",
-        "d_privacy_text": "Människor suddas ut i livevideon. En bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Tittarsiffrorna använder ingen cookie och sparar ingen IP-adress. Unika besökare räknas med en kod som inte går att spåra tillbaka och som slängs varje natt. Bilder tas bort på begäran.",
+        "d_privacy_text": "Människor suddas ut i livevideon. En bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Tittarsiffrorna använder ingen cookie och sparar ingen IP-adress. Unika besökare räknas med en kod som inte går att spåra tillbaka och som slängs varje natt. Trailern hämtas från YouTube först när du trycker på play. Bilder tas bort på begäran.",
         # Skripten
         "js_waking": "VÄCKER KAMERAN …",
         "js_ai_none": "AI · INGET I BILD", "js_ai_one": "AI · 1 DJUR", "js_ai_many": "AI · {n} DJUR",
@@ -297,13 +297,13 @@ STRINGS = {
         "d_ai": "Built with AI",
         "d_ai_text": "The station and this website have been built together with AI (Claude by Anthropic) since 16 October 2026, for the SweClockers/ASUS contest “Gick inte. Nu går det.” The full history is kept: every change, every decision and the token usage.",
         "d_trailer": "The trailer", "d_trailer_lead": "The film about Lennart and his feeding station.", "d_trailer_text": "Watch the film where it all started.", "d_trailer_link": "Watch the trailer",
-        "d_trailer_soon": "COMING SOON", "d_trailer_soon_text": "It isn't quite finished yet.",
+        "d_trailer_play": "PLAY TRAILER", "d_trailer_yt": "Plays from YouTube.", "d_trailer_soon": "COMING SOON", "d_trailer_soon_text": "It isn't quite finished yet.",
         "d_status_h": "Technical status",
         "s_seen": "Last heard from", "s_camera": "Camera", "s_display": "Screen", "s_fps": "Frames per second",
         "s_temp": "Temperature", "s_net": "Connection", "s_uptime": "Running for", "s_throttle": "Throttling",
         "s_version": "Station version", "s_message": "Message",
         "d_privacy": "Privacy",
-        "d_privacy_text": "People are blurred in the live video. A picture showing a person is never published in the log: the event is kept, but the picture is withheld. The viewer counts use no cookie and store no IP address. Unique visitors are counted with a code that cannot be traced back and is discarded every night. Pictures are removed on request.",
+        "d_privacy_text": "People are blurred in the live video. A picture showing a person is never published in the log: the event is kept, but the picture is withheld. The viewer counts use no cookie and store no IP address. Unique visitors are counted with a code that cannot be traced back and is discarded every night. The trailer is loaded from YouTube only when you press play. Pictures are removed on request.",
         "js_waking": "WAKING THE CAMERA …",
         "js_ai_none": "AI · NOTHING IN VIEW", "js_ai_one": "AI · 1 ANIMAL", "js_ai_many": "AI · {n} ANIMALS",
         "js_nosignal": "NO SIGNAL",
@@ -427,6 +427,7 @@ PLAY_ICON = ('<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke
 
 
 VIDEO_FILE = re.compile(r"\.(mp4|webm|m4v|mov)(\?.*)?$", re.I)
+YOUTUBE = re.compile(r"^https://(?:www\.)?(?:youtu\.be/|youtube\.com/watch\?v=)([A-Za-z0-9_-]{11})")
 
 
 def trailer_section(lang: str) -> str:
@@ -442,6 +443,14 @@ def trailer_section(lang: str) -> str:
         return (head + f'<div class="trailer soon"><div class="scan" aria-hidden="true"></div>{PLAY_ICON}'
                 f'<b>TRAILER</b><span class="soon-tag">{html.escape(s["d_trailer_soon"])}</span>'
                 f'<p>{html.escape(s["d_trailer_soon_text"])}</p></div></section>')
+    yt = YOUTUBE.match(TRAILER_URL)
+    if yt:
+        # YouTube laddas först när besökaren trycker på play (lss.js), så att inget hämtas från Google innan dess.
+        # Stillbilden ligger hos oss: server/static/trailer-poster.jpg.
+        return (head + f'<div class="trailer yt" data-yt="{yt.group(1)}" data-title="{html.escape(s["d_trailer"])}">'
+                f'<img src="/static/trailer-poster.jpg" alt="" width="1280" height="720" loading="lazy">'
+                f'<button type="button" class="ytplay">{PLAY_ICON}<span>{html.escape(s["d_trailer_play"])}</span></button>'
+                f'<span class="ytnote">{html.escape(s["d_trailer_yt"])}</span></div></section>')
     if VIDEO_FILE.search(TRAILER_URL):
         return (head + f'<video class="trailer-video" src="{html.escape(TRAILER_URL)}" controls playsinline preload="metadata" '
                 f'aria-label="{html.escape(s["d_trailer"])}"></video></section>')

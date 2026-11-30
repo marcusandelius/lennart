@@ -393,6 +393,17 @@ a.trailer svg { color:var(--green); }
 a.trailer .soon-tag { background:var(--green); }
 a.trailer:hover { border-color:var(--green); }
 .trailer.soon .soon-tag { animation:puls 2.4s ease-in-out infinite; }
+.trailer.yt { display:block; padding:0; background:#020604; }
+.trailer.yt img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.85; }
+.trailer.yt iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.ytplay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.6rem; width:100%;
+  background:radial-gradient(circle, rgba(2,6,4,.15) 0%, rgba(2,6,4,.55) 100%); border:0; cursor:pointer; color:var(--green); }
+.ytplay svg { color:var(--green); filter:drop-shadow(0 2px 8px rgba(0,0,0,.7)); transition:transform .15s; }
+.ytplay span { font-family:var(--mono); font-weight:700; font-size:.85rem; letter-spacing:.18em; color:#04140A; background:var(--green); padding:.35rem .7rem; border-radius:4px; }
+.ytplay:hover svg, .ytplay:focus-visible svg { transform:scale(1.08); }
+.ytplay:focus-visible { outline:2px solid var(--green); outline-offset:-4px; }
+.ytnote { position:absolute; right:.5rem; bottom:.45rem; font-size:.7rem; color:var(--dim); background:rgba(0,0,0,.6); padding:.15rem .4rem; border-radius:3px; pointer-events:none; }
+.trailer.yt:hover { border-color:var(--green); }
 @media (prefers-reduced-motion: reduce) { .trailer.soon .soon-tag { animation:none; } }
 
 /* Kamera 2 som bild i bilden uppe till höger. Klick byter: kamera 2 blir stor och kamera 1 en liten bild. */
