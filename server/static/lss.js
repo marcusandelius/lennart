@@ -150,7 +150,7 @@
     function stopPause() { watching = false; showPause(); }
 
     // ---------- repris: när stationen vilar spelas tidigare besök i livebilden (2026-11-30) ----------
-    // Först klippen som valts till Mest visade i loggen, annars de senaste besöken med klipp. Varje klipp
+    // Först klippen som valts till Highlights i loggen, annars de senaste besöken med klipp. Varje klipp
     // visas från några sekunder före beslutet, med kamera 2 i hörnet när den finns (bara på större skärmar,
     // så att mobilen inte laddar två videor). Pausrutan ligger kvar under, om inget klipp går att spela.
     let replayOn = false, replayList = [], replayIdx = 0, replayTimer = null, replayToken = 0;
@@ -699,7 +699,7 @@
         if (reset) list.innerHTML = "";
         if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : kind === "featured" ? L.featured_empty : L.empty)}</p>`;
         if (kind === "featured") {
-          // Mest visade: en lista i vald ordning, inte grupperad per dag
+          // Highlights: en lista i vald ordning, inte grupperad per dag
           if (r.events.length) list.innerHTML = `<ul class="cards featured">${r.events.map(cardHtml).join("")}</ul>`;
           more.hidden = true;
           loading = false;
@@ -737,7 +737,7 @@
     }));
     more.addEventListener("click", () => load(false));
     isAdmin().then(ok => { if (ok) $("filterwrong").hidden = false; });
-    // Fliken Mest visade syns när minst ett klipp är valt
+    // Fliken Highlights syns när minst ett klipp är valt
     getJSON("/api/events?kind=featured&limit=1").then(r => { if (r.events.length) $("filterfeatured").hidden = false; }).catch(() => {});
     load(true);
     headerOnly();
@@ -780,7 +780,7 @@
   }
 
   // ---------- admin: markera fel beslut (testmaterial för igenkänningen) ----------
-  // Admin väljer om händelsen ska ligga i loggens Mest visade
+  // Admin väljer om händelsen ska ligga i loggens Highlights
   async function featuredMark(id) {
     const btn = $("featbtn"), state = $("featstate");
     let on = false;

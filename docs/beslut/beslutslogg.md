@@ -168,3 +168,4 @@ Konstaterat i chatten, inte beslutat:
 | 2026-11-30 | Loggen får fliken Mest visade, med klipp som Marcus väljer själv på händelsens sida. Ordningen är den ordning klippen valdes. | Marcus ville själv välja vilka klipp som ska ligga där. |
 | 2026-11-30 | Knappen AI-rutor PÅ/AV i livebilden ersätts av Ändra kameravinkel, som bara syns när båda kamerorna spelar. AI-rutorna visas alltid. | Marcus önskemål. |
 | 2026-11-30 | Repris i livebilden när stationen är offline: tidigare besök i en slinga, Mest visade först. | Huset skulle vara inne en natt. Marcus valde reprisen av tre förslag (repris, nattläge, dagens höjdpunkt). |
+| 2026-11-30 | Loggens flik Mest visade heter nu Highlights, på svenska och engelska. | Marcus önskemål. Klippen väljs för hand, så namnet beskriver urvalet bättre än Mest visade. |

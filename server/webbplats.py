@@ -106,7 +106,7 @@ STRINGS = {
         "admin_head": "ADMIN · SYNS BARA FÖR DIG", "admin_wrong_note": "Vad blev fel? (valfritt)",
         "js_admin_wrong": "Markera som fel beslut", "js_admin_wrong_undo": "Ta bort markeringen",
         "js_admin_wrong_marked": "Markerad som fel beslut {date}.", "js_admin_download": "Ladda ner {cam}",
-        "filter_featured": "Mest visade", "js_featured_empty": "Inga klipp är valda än.", "js_admin_feat": "Lägg i Mest visade", "js_admin_feat_undo": "Ta bort från Mest visade", "js_admin_feat_on": "Ligger i Mest visade i loggen.", "filter_wrong": "Fel beslut", "js_wrong_empty": "Inga händelser är markerade som fel beslut.", "js_wrong_badge": "FEL BESLUT",
+        "filter_featured": "Highlights", "js_featured_empty": "Inga klipp är valda än.", "js_admin_feat": "Lägg till i Highlights", "js_admin_feat_undo": "Ta bort från Highlights", "js_admin_feat_on": "Ligger i Highlights i loggen.", "filter_wrong": "Fel beslut", "js_wrong_empty": "Inga händelser är markerade som fel beslut.", "js_wrong_badge": "FEL BESLUT",
         "missing_title": "Ärendet finns inte",
         "missing_text": "Det kan ha tagits bort, eller så är länken fel.",
         # Efterlysta
@@ -258,7 +258,7 @@ STRINGS = {
         "admin_head": "ADMIN · ONLY YOU CAN SEE THIS", "admin_wrong_note": "What went wrong? (optional)",
         "js_admin_wrong": "Mark as wrong decision", "js_admin_wrong_undo": "Remove the mark",
         "js_admin_wrong_marked": "Marked as a wrong decision {date}.", "js_admin_download": "Download {cam}",
-        "filter_featured": "Most viewed", "js_featured_empty": "No clips are picked yet.", "js_admin_feat": "Add to Most viewed", "js_admin_feat_undo": "Remove from Most viewed", "js_admin_feat_on": "Shown in Most viewed in the log.", "filter_wrong": "Wrong decisions", "js_wrong_empty": "No events are marked as wrong decisions.", "js_wrong_badge": "WRONG DECISION",
+        "filter_featured": "Highlights", "js_featured_empty": "No clips are picked yet.", "js_admin_feat": "Add to Highlights", "js_admin_feat_undo": "Remove from Highlights", "js_admin_feat_on": "Shown in Highlights in the log.", "filter_wrong": "Wrong decisions", "js_wrong_empty": "No events are marked as wrong decisions.", "js_wrong_badge": "WRONG DECISION",
         "missing_title": "Case not found",
         "missing_text": "It may have been removed, or the link is wrong.",
         "wanted_title": "Wanted",

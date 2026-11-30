@@ -12,7 +12,7 @@ Adresser:
   POST /api/device/event Stationen skickar en händelse med bild (kräver enhetsnyckel).
   POST /api/admin/events/<id>/delete  Ta bort en händelse och dess bilder (kräver inloggning).
   POST /api/admin/events/<id>/wrong   Markera eller avmarkera fel beslut ({"wrong": bool, "note": text}).
-  POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Mest visade ({"featured": bool}).
+  POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Highlights ({"featured": bool}).
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
@@ -383,7 +383,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"fel": "Ogiltig fråga"})
                 return
             kind = query.get("kind", [""])[0]
-            if kind == "featured":   # Mest visade: handplockade av admin, alla på en gång
+            if kind == "featured":   # Highlights: handplockade av admin, alla på en gång
                 found = events.featured_list()[:limit]
             else:
                 found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None)

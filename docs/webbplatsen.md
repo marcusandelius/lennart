@@ -41,7 +41,7 @@ Rutorna har samma stil överallt: en tunn ram och en ifylld etikett i Liberation
 
 ## Loggen
 
-**Mest visade** (sedan 2026-11-30): en flik i loggen med klipp som Marcus väljer själv. På en händelses sida finns knappen *Lägg i Mest visade* i adminrutan (syns bara för inloggad admin). Fliken visas när minst ett klipp är valt, och klippen ligger i den ordning de valdes, först vald överst. Urvalet sparas som `featured` i händelsen (`server/events.py`) och hämtas med `/api/events?kind=featured`. Fliken räknar inte visningar.
+**Highlights** (sedan 2026-11-30): en flik i loggen med klipp som Marcus väljer själv. På en händelses sida finns knappen *Lägg till i Highlights* i adminrutan (syns bara för inloggad admin). Fliken visas när minst ett klipp är valt, och klippen ligger i den ordning de valdes, först vald överst. Urvalet sparas som `featured` i händelsen (`server/events.py`) och hämtas med `/api/events?kind=featured`. Fliken räknar inte visningar.
 
 1. Vakten på stationen bestämmer sig (se [igenkanning.md](igenkanning.md)).
 2. `pi/events.py` skickar händelsen till `POST /api/device/event` med enhetsnyckeln. Med i anropet finns djur, säkerhet, ruta, nöt eller skäl till ingen nöt, bilden (960 punkter bred) och ett delningskort (1200 × 630) med rutan och stämpeln inritade.
@@ -109,7 +109,7 @@ Skärmen på huset visar **STATIONEN VILAR…** i dovt grått, med "Skärmen är
 
 Räknas stationen som online men ingen bild kommer inom ungefär 20 sekunder (till exempel de två minuterna efter att strömmen dragits ur) går sidan över till pausen och reprisen, och försöker igen när det finns tecken på bild eller efter 5 minuter.
 
-**Repris** (sedan 2026-11-30): när stationen inte hörs av, eller livebilden är avstängd, spelar livebilden tidigare besök i en slinga i stället för pausrutan. Först klippen i loggens Mest visade, sedan de senaste insläppta besöken med klipp (högst 12). Varje klipp visas i 14 sekunder från 4 sekunder före beslutet, med kamera 2 i hörnet på skärmar bredare än 600 px. En gul skylt säger REPRIS, och en länk leder till besöket. Pausrutan visas som förut om det inte finns några klipp, om besökaren valt reducerad rörelse eller sparat data. Kommer stationen tillbaka slutar reprisen av sig själv.
+**Repris** (sedan 2026-11-30): när stationen inte hörs av, eller livebilden är avstängd, spelar livebilden tidigare besök i en slinga i stället för pausrutan. Först klippen i loggens Highlights, sedan de senaste insläppta besöken med klipp (högst 12). Varje klipp visas i 14 sekunder från 4 sekunder före beslutet, med kamera 2 i hörnet på skärmar bredare än 600 px. En gul skylt säger REPRIS, och en länk leder till besöket. Pausrutan visas som förut om det inte finns några klipp, om besökaren valt reducerad rörelse eller sparat data. Kommer stationen tillbaka slutar reprisen av sig själv.
 
 När kamerorna inte går att visa (stationen hörs inte av, livebilden är avstängd eller bilden kan inte visas) visar monitorn ett lugnt läge i stället för ett felmeddelande: **PAUS I SÄNDNINGEN**, "Kameran vilar ögonen en stund. Lennart klarar sig fint utan publik." och längst ner "Bilden kommer tillbaka av sig själv.". Bakom texten syns den senaste bilden från loggen svagt, eller huset i 3D om loggen är tom, och en grön prick andas långsamt. Knapparna för AI-rutor och helskärm döljs så länge. Formuleringen valdes av Marcus 2026-11-29: ingen ska tro att något är fel.
 

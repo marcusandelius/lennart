@@ -305,7 +305,7 @@ class EventStore:
             return [{**self.public(e), "wrong": e["wrong"]} for e in reversed(self.events) if e.get("wrong")]
 
     def set_featured(self, eid: str, featured: bool) -> bool:
-        """Admin väljer händelser till fliken Mest visade i loggen (sedan 2026-11-30)."""
+        """Admin väljer händelser till fliken Highlights i loggen (sedan 2026-11-30)."""
         with self.lock:
             e = self.by_id.get(eid)
             if e is None:
@@ -318,7 +318,7 @@ class EventStore:
             return True
 
     def featured_list(self) -> list[dict]:
-        """Händelserna i Mest visade, i den ordning de valdes (först vald överst)."""
+        """Händelserna i Highlights, i den ordning de valdes (först vald överst)."""
         with self.lock:
             picked = sorted((e for e in self.events if e.get("featured")), key=lambda e: e["featured"])
             return [self.public(e) for e in picked]
