@@ -16,6 +16,7 @@ Adresser:
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
+  POST /api/live/leave?s=  Startsidan stängs: räknas inte längre i Besökare nu.
   GET  /api/live/info    Om livebilden är på, antal tittare med mera.
   GET  /admin            Adminvyn (kräver inloggning).
   GET  /admin/login      Inloggningssidan.
@@ -740,7 +741,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
-        if path == "/api/heartbeat":
+        if path == "/api/live/leave":
+            # Startsidan stängs, laddas om eller göms (navigator.sendBeacon): räkna inte besökaren i Besökare nu längre.
+            stats.leave(parse_qs(urlparse(self.path).query).get("s", [None])[0])
+            self._send(204, b"", "text/plain; charset=utf-8")
+        elif path == "/api/heartbeat":
             if not self._device_ok():
                 return
             raw = self._read_json(MAX_BODY)

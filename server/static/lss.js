@@ -680,7 +680,12 @@
     let hiddenPolls = 0;
     setInterval(() => { if (!document.hidden || ++hiddenPolls % 6 === 0) refreshToday(); }, 5000);
 
+    // Besökare nu: säg till när sidan stängs, laddas om eller göms, så att den inte räknas två gånger
+    // (en omladdning får ett nytt id, och det gamla skulle annars räknas kvar i 25 sekunder).
+    const leave = () => { try { navigator.sendBeacon(`/api/live/leave?s=${sid}`); } catch (e) { /* räknas bort efter 25 s */ } };
+    addEventListener("pagehide", leave);
     document.addEventListener("visibilitychange", () => {
+      if (document.hidden) leave();
       if (document.hidden && replayOn) replayStop();   // börjar om när fliken syns igen (refreshLive)
       if (document.hidden && watching) { stopLive(L.nosignal, L.paused); pipUpdate(); }
       else if (!document.hidden) { refreshLive(); refreshToday(); }

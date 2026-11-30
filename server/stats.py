@@ -2,7 +2,8 @@
 
 Besökare nu (sedan 2026-11-30): hur många som har startsidan öppen och synlig. Sidan hör av sig var
 10:e sekund med sitt slumpade sid-id, och den som varit tyst i 25 sekunder räknas inte längre.
-Räknas även när stationen vilar och reprisen visas. Id:na finns bara i minnet.
+Räknas även när stationen vilar och reprisen visas. Id:na finns bara i minnet. När sidan stängs,
+laddas om eller göms säger den till (/api/live/leave), så att en omladdning inte räknas två gånger.
 
 Ingen spårning: inget sparas om besökaren, ingen cookie och ingen IP-adress.
 
@@ -130,6 +131,12 @@ class ViewerStats:
             self._present[sid] = now
             if len(self._present) > MAX_SESSIONS:
                 self._present = {k: t for k, t in self._present.items() if now - t < PRESENT_S}
+
+    def leave(self, sid: str | None) -> None:
+        """Startsidan stängdes, laddades om eller göms: sluta räkna den direkt i stället för efter PRESENT_S."""
+        if sid and SESSION_RE.match(sid):
+            with self.lock:
+                self._present.pop(sid, None)
 
     def online_now(self) -> int:
         """Hur många som har startsidan öppen just nu (hört av sig de senaste PRESENT_S sekunderna)."""
