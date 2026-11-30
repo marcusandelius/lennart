@@ -3,6 +3,7 @@ Stuprörslist 23b (9.8): en vit list bakom varje rör som limmas längs hörnbr�
 knäpps in i. Användarens skiss 2026-11-30. Ersätter 9.7 (tre separata fästen).
   * Listen: 11 mm bred, 1,65 mm tjock, z 14-88 (hela rörets raka del), ca 800 mm² limyta per rör.
   * Ringarna sitter där de gamla klamrarna satt (z 30 och 74), 6 mm höga. Röret knäpps in från utsidan.
+  * Inga hål: listen limmas bara, ingen borrning.
   * Röret skrivs ut utan de gamla klamrarna: bara 23_stupror_liggande_svart.stl (eller nyp av klamrarna
     på de rör som redan är utskrivna).
 Tidigare (9.7):
@@ -44,7 +45,7 @@ def fasten(zc, sx=1):
     mouth = box(AXX + R_PIPE - 1.0, AXX + 10, AXY - 3.6, AXY + 3.6, zc - 10, zc + 10)        # öppning utåt 7,2 mm
     pin = trimesh.creation.cylinder(radius=1.4, height=6.0, sections=24)
     pin.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0])); pin.apply_translation([PL_X0 + 1, 6.0, zc])
-    m = D(m, [hole, mouth, pin, box(PL_X0 - 20, PL_X0, -20, 30, zc - 20, zc + 20)])     # inget innanför hörnbrädans yta
+    m = D(m, [hole, mouth, box(PL_X0 - 20, PL_X0, -20, 30, zc - 20, zc + 20)])     # inget innanför hörnbrädans yta
     if sx < 0:
         m.apply_transform(np.diag([-1.0, 1, 1, 1])); m.invert()
     assert m.is_watertight
@@ -53,9 +54,6 @@ def fasten(zc, sx=1):
 
 def lista(sx=1):
     m = U([box(PL_X0, AXX - R_PIPE, 0.5, 11.5, Z_L0, Z_L1)] + [fasten(z, 1) for z in ZS])
-    for z in (Z_L0 + 12, (Z_L0 + Z_L1) / 2, Z_L1 - 12):                          # hål för filamenttappar
-        pin = trimesh.creation.cylinder(radius=1.4, height=6.0, sections=24)
-        pin.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0])); pin.apply_translation([PL_X0 + 1, 6.0, z]); m = D(m, [pin])
     if sx < 0:
         m.apply_transform(np.diag([-1.0, 1, 1, 1])); m.invert()
     assert m.is_watertight
