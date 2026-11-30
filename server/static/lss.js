@@ -154,10 +154,11 @@
     // visas från några sekunder före beslutet, med kamera 2 i hörnet när den finns (bara på större skärmar,
     // så att mobilen inte laddar två videor). Pausrutan ligger kvar under, om inget klipp går att spela.
     let replayOn = false, replayList = [], replayIdx = 0, replayTimer = null, replayToken = 0, replaySync = null;
+    let replayFails = 0, replayBlocked = false;
     const rp = { box: $("replay"), main: $("rpmain"), pipBox: $("rppip"), pip: $("rppipvideo") };
     const RP_BEFORE = 4, RP_LEN = 14;       // sekunder före beslutet, och hur länge varje klipp visas
     async function replayStart() {
-      if (replayOn || document.hidden) return;
+      if (replayOn || replayBlocked || document.hidden) return;
       const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (calm || (navigator.connection && navigator.connection.saveData)) return;
       replayOn = true;
@@ -173,8 +174,7 @@
         replayList = list.slice(0, 12);
       } catch (e) { replayList = []; }
       if (!replayList.length || token !== replayToken) { replayOn = false; return; }
-      replayIdx = 0;
-      rp.box.hidden = false;
+      replayIdx = 0; replayFails = 0;
       replayPlay(token);
     }
     function replayPlay(token) {
@@ -182,61 +182,77 @@
       const e = replayList[replayIdx % replayList.length];
       const v = e.videos, mainCam = v.cam1 ? "cam1" : "cam2", other = mainCam === "cam1" && v.cam2 && innerWidth > 600 ? "cam2" : null;
       const from = Math.max(0, e.t - v[mainCam].start - RP_BEFORE);
-      const camName = (L[mainCam] || mainCam).toUpperCase();
-      $("rplabel").textContent = innerWidth > 600 ? camName : camName.split(" · ")[0];   // skylten nere säger REPRIS
-      $("rptime").textContent = shortStamp(e.t).toUpperCase();
-      const rpcap = $("rpcap");
-      rpcap.href = caseUrl(e.id);
-      rpcap.textContent = `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
-      // Båda klippen ställs på rätt ställe och startar först när båda är redo (högst 6 s väntan på den lilla),
-      // så att de går i takt även vid första besöket, när klippen inte finns i webbläsarens cache än.
-      // Sedan rättas den lilla bilden om den glider mer än 0,4 s (samma regler som i loggens spelare).
       const offset = other ? v[mainCam].start - v[other].start : 0;     // lilla = stora + offset
-      let started = false, readyMain = false, readyPip = !other;
+      let started = false, retried = false;
+      // Texterna och rutan byts först när klippet faktiskt spelar, så att inget blinkar förbi om ett klipp
+      // inte går att spela. Under tiden syns pausrutan.
       function begin() {
         if (started || token !== replayToken) return;
-        started = true;
-        rp.main.play().catch(() => {});
-        if (other && rp.pip.readyState >= 2) rp.pip.play().catch(() => {});
+        started = true; replayFails = 0;
+        const camName = (L[mainCam] || mainCam).toUpperCase();
+        $("rplabel").textContent = innerWidth > 600 ? camName : camName.split(" · ")[0];   // skylten nere säger REPRIS
+        $("rptime").textContent = shortStamp(e.t).toUpperCase();
+        const rpcap = $("rpcap");
+        rpcap.href = caseUrl(e.id);
+        rpcap.textContent = `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
+        rp.box.hidden = false;
+        if (other) { rp.pip.currentTime = rp.main.currentTime + offset; rp.pip.play().catch(() => {}); }
         const bar = $("rpbar");
         bar.style.transition = "none"; bar.style.width = "0%"; void bar.offsetWidth;
         bar.style.transition = `width ${RP_LEN}s linear`; bar.style.width = "100%";
         clearTimeout(replayTimer);
         replayTimer = setTimeout(() => replayNext(token), RP_LEN * 1000);
       }
-      function prepare(el, at, done) {
-        el.onloadedmetadata = () => {
-          el.onseeked = () => {
-            el.onseeked = null;
-            if (el.readyState >= 3) done(); else el.addEventListener("canplay", done, { once: true });
-          };
-          el.currentTime = Math.max(0.01, at);
-        };
+      // Den stora startar direkt (Safari på iPhone laddar inte en video som inte ombetts spela) och ställs på
+      // rätt ställe när den vet sin längd. Rutan visas när den spelar. Den lilla (bara på större skärmar)
+      // ställs efter den stora och rättas om den glider mer än 0,4 s, så att de går i takt även vid första
+      // besöket, när klippen inte finns i webbläsarens cache än.
+      function startMain(url) {
+        rp.main.onloadedmetadata = () => { if (from > 0.05) rp.main.currentTime = from; };
+        rp.main.onplaying = begin;
+        rp.main.src = url; rp.main.load();
+        rp.main.play().catch(err => {
+          // Webbläsaren låter inte videon spela av sig själv (till exempel energisparläge på iPhone): visa pausrutan.
+          if (err && err.name === "NotAllowedError") replayGiveUp();
+        });
       }
-      prepare(rp.main, from, () => { readyMain = true; if (readyPip) begin(); });
-      rp.main.onerror = () => replayNext(token);
-      rp.main.src = v[mainCam].url; rp.main.load();
+      rp.main.onerror = () => {
+        if (token !== replayToken) return;
+        if (!retried) { retried = true; startMain(`${v[mainCam].url}?f=1`); return; }   // förbi ett trasigt svar i cachen
+        replayFail(token);
+      };
+      rp.main.onended = () => replayNext(token);
+      startMain(v[mainCam].url);
       if (other) {
-        rp.pipBox.hidden = false;
-        prepare(rp.pip, from + offset, () => { readyPip = true; if (readyMain) begin(); else if (started) rp.pip.play().catch(() => {}); });
-        rp.pip.onerror = () => { rp.pipBox.hidden = true; readyPip = true; if (readyMain) begin(); };
+        rp.pipBox.hidden = true;                      // visas först när den spelar, i takt med den stora
+        rp.pip.onplaying = () => { if (token === replayToken) rp.pipBox.hidden = false; };
+        rp.pip.onloadedmetadata = () => { rp.pip.currentTime = Math.max(0, rp.main.currentTime + offset); if (started) rp.pip.play().catch(() => {}); };
+        rp.pip.onerror = () => { rp.pipBox.hidden = true; rp.pip.removeAttribute("src"); };
         rp.pip.src = v[other].url; rp.pip.load();
-      } else { rp.pipBox.hidden = true; rp.pip.removeAttribute("src"); rp.pip.load(); }
+      } else { rp.pipBox.hidden = true; rp.pip.onerror = null; rp.pip.removeAttribute("src"); }
+      // Spelar den stora inte inom 20 s: nästa klipp.
       clearTimeout(replayTimer);
-      // Den lilla får inte hålla upp mer än 6 s. Är den stora inte redo efter 20 s hoppar reprisen till nästa klipp.
-      replayTimer = setTimeout(function wait(n) {
-        if (readyMain) begin(); else if (n >= 20) replayNext(token); else replayTimer = setTimeout(wait, 1000, n + 1);
-      }, 6000, 6);
+      replayTimer = setTimeout(() => { if (!started) replayFail(token); }, 20000);
       let lastSeek = 0;
       clearInterval(replaySync);
       replaySync = other ? setInterval(() => {
-        if (token !== replayToken || !started || rp.pipBox.hidden || rp.pip.readyState < 1 || rp.pip.seeking) return;
+        if (token !== replayToken || !started || !rp.pip.getAttribute("src") || rp.pip.readyState < 1 || rp.pip.seeking) return;
         const want = rp.main.currentTime + offset;
         if (Math.abs(rp.pip.currentTime - want) > 0.4 && Date.now() - lastSeek > 2000) { rp.pip.currentTime = want; lastSeek = Date.now(); }
-        if (!rp.main.paused && rp.pip.paused && rp.pip.readyState >= 2) rp.pip.play().catch(() => {});
+        if (!rp.main.paused && rp.pip.paused) rp.pip.play().catch(() => {});
+        else if (rp.main.paused && !rp.pip.paused) rp.pip.pause();
       }, 500) : null;
-      rp.main.onended = () => replayNext(token);
     }
+    // Ett klipp gick inte att spela: vänta lite och ta nästa. Går tre i rad (eller alla) inte att spela
+    // ger reprisen upp, och pausrutan visas i stället (till nästa gång sidan laddas).
+    function replayFail(token) {
+      if (token !== replayToken || !replayOn) return;
+      replayFails++;
+      if (replayFails >= Math.min(3, replayList.length)) { replayGiveUp(); return; }
+      clearTimeout(replayTimer);
+      replayTimer = setTimeout(() => replayNext(token), 1500);
+    }
+    function replayGiveUp() { replayBlocked = true; replayStop(); }
     function replayNext(token) {
       if (token !== replayToken || !replayOn) return;
       clearTimeout(replayTimer);
@@ -248,7 +264,7 @@
       replayOn = false; replayToken++;
       clearTimeout(replayTimer); clearInterval(replaySync);
       rp.box.hidden = true;
-      for (const el of [rp.main, rp.pip]) { el.onloadedmetadata = el.onerror = el.onended = el.onseeked = null; el.pause(); el.removeAttribute("src"); el.load(); }
+      for (const el of [rp.main, rp.pip]) { el.onloadedmetadata = el.onerror = el.onended = el.onseeked = el.onplaying = null; el.pause(); el.removeAttribute("src"); el.load(); }
     }
     let hlsLoading = null;
     function loadHls() {
