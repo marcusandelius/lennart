@@ -130,3 +130,13 @@ Marcus valde förslag 1–4 och 6–10 (inte 5, att visa Lennarts senaste klipp 
 - **Fel beslut** (admin). På rapportsidan kan admin markera en händelse som fel beslut, med en kort notering. Markeringen syns bara för admin. Loggen får då filtret **Fel beslut**, så att bilderna och klippen går att samla som testmaterial för igenkänningen (`POST /api/admin/events/<id>/wrong`, `GET /api/admin/wrong`).
 - **Ladda ner klippet** (admin). Rapportsidan har en nedladdningsknapp per kamera.
 - **Lennarts vanor** på Om Lennart: dagar i rad med minst ett besök, timmen han oftast kommer och ett stapeldiagram över besök per timme i svensk tid. Allt räknas ur loggen (`habits` i `/api/today`).
+
+## Kamerorna i takt i livevyn (2026-11-30)
+
+Kamera 1 och 2 spelas som två separata HLS-strömmar, och varje ström ligger olika mycket efter verkligheten. Livevyn håller dem i takt med strömmarnas klockslag (PROGRAM-DATE-TIME): kamera 1 har stationens klocka när bilden togs, kamera 2 serverns klocka när biten blev klar, ungefär 2 sekunder efter bilden (`CAM2_LAG_S` i `lss.js`, samma antagande som klippen). En gång i sekunden jämförs vilket ögonblick de två visar. Skiljer det mer än 1,5 sekunder hoppar den som ligger före tillbaka, annars saktas den ner till 90 % tills skillnaden är under 0,25 sekunder. Testat med två låtsaskameror: 3,4 sekunders skillnad blev 0 efter ett hopp, och sedan låg de inom 0,1 sekund.
+
+**AI-raden i livebilden** visar bara något när AI:n ser djur ("AI · 1 DJUR"). "INGET I BILD" är borttaget (Marcus 2026-11-30).
+
+**Cache efter deploy:** frågas det efter en annan version av en statisk fil (`?v=`) än servern har, får svaret inte cachas. Under en deploy svarar den gamla och den nya containern en kort stund samtidigt, och 2026-11-30 sparade Cloudflare då gamla `lss.js` under den nya adressen.
+
+**Luckan i kontrollrummet:** knapparna **Öppna luckan** och **Stäng luckan** flyttar bara luckan, långsamt till de sparade lägena. Ingen nöt och ingen bild på skärmen.
