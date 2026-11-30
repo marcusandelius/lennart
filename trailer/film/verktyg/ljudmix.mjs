@@ -121,7 +121,8 @@ const C64 = cuts.find(c => c[0] === '6.4'), BAK = C64 ? +(at('7.1') - at('6.4'))
 const TAKT = 4 * 0.603, EX71 = Math.max(0, Math.round((at('7.2') - at('7.1') - 5.0) / TAKT)) * TAKT, A71 = at('7.1') - MUSIK_IN - BAK;   // A71: 7.1 i latens egen tid
 // 7.4 (Formiddagens besok fran lennart.cam, 30/11) ar 20 slag efter 7.3. Latens slut lag forut i slutet av 7.3, sa fem takter i 7.3
 // spelas en gang till (fran taktstrecket narmast 7.3:s borjan). Da kommer latens avslutning under besoken i 7.4 i stallet.
-const C74 = cuts.find(c => c[0] === '7.4') && cuts.find(c => c[0] === '7.5'), EX74 = C74 ? (Math.round((at('7.5') - at('7.4')) / TAKT) + 1) * TAKT : 0;   // en takt mer an scenen: latens egen uttoning (ca 2,5 s) slutar da i 7.5, inte fore 7.4:s slut
+// 7.4 ar sista scenen sedan 30/11 (fageln pa taket, 7.5, togs bort). Slutet pa 7.4 = filmens slut.
+const C74 = cuts.find(c => c[0] === '7.4'), EX74 = C74 ? (Math.round((TOT - at('7.4')) / TAKT) + 1) * TAKT : 0;   // en takt mer an scenen: latens egen uttoning (ca 2,5 s) sammanfaller da med filmens sista sekunder i stallet for att sluta fore
 const P74 = C64 ? at('6.4') + 0.195 + Math.round((at('7.3') - at('6.4') - 0.195) / TAKT) * TAKT : 0, A74 = P74 - MUSIK_IN - BAK - EX71;   // taktstreck i filmen -> latens tid
 const INS = [[A64, BAK], [A71, EX71], [A74, EX74]].filter(([, l]) => l > 0);   // [lage i latens tid, langd som spelas en gang till]
 const BITAR = []; let fran = 0;

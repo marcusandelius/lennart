@@ -3,7 +3,8 @@
 #      in i luckan. CAM 01 och CAM 02 i takt.
 #   2. På slag 9 krymper bilden in i en vägg med fyra rutor. Besöken 09:40 och 09:14 tänds ett slag efter varandra (klick),
 #      och i fjärde rutan skrivs förmiddagens besökslogg fram ur händelseloggen (events.json från /api/events).
-# Scenen är 20 slag (5 takter à 0,603 s), så att musiken kan förlängas med exakt lika mycket (ljudmix.mjs).
+# Scenen är 20 slag (5 takter à 0,603 s) och filmens sista (sedan 30/11, då fågeln på taket togs bort). Den sista sekunden tonar till svart.
+# Musiken förlängs med en takt mer än scenen (ljudmix.mjs), så att låtens egen uttoning sammanfaller med filmens slut.
 # Kör (från trailermappen):
 #   python3 film/verktyg/besoksvagg.py <mapp med events.json och vy/> storyboard/clips/7_4.mp4
 import json, os, subprocess, sys, time
@@ -27,6 +28,7 @@ KLIPP = [('bd32c6aa89888e00', 0.0, 0),   # 09:35 Lennart på räcket, hoppar mot
          ('4a891ef09e9f9f45', 1.9, 2)]   # 09:14 kommer över räcket, rakt fram mot kameran
 TAND = {0: 0.0, 1: b(10), 2: b(11), 3: b(12)}   # när varje ruta tänds (ruta 0 är redan där)
 KRYMP0, KRYMP1 = b(9), b(10)                    # helbilden krymper in i rutan uppe till vänster
+SVART = 1.0                                      # sista sekunden tonar till svart
 
 M, G = 22, 12                                    # marginal och mellanrum
 TW = (W - 2 * M - G) // 2; TH = round(TW * 9 / 16); MY = (H - 2 * TH - G) // 2
@@ -75,7 +77,7 @@ if __name__ == '__main__':
                             '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', ut], stdin=subprocess.PIPE)
     for i in range(N):
         t = i / FPS
-        u = ease((t - KRYMP0) / (KRYMP1 - KRYMP0))
+        u = ease((t - KRYMP0) / (KRYMP1 - KRYMP0)); mork = ease((L - t - 1 / FPS) / SVART)   # 1 -> 0 den sista sekunden
         if u <= 0:
             enc.stdin.write(k[0][i].tobytes()); continue
         fr = Image.new('RGB', (W, H), BG)
@@ -90,6 +92,7 @@ if __name__ == '__main__':
             src = loggruta(ev, t - TAND[r]) if r == 3 else np.asarray(Image.fromarray(k[r][i - int(TAND[r] * FPS)]).resize((TW, TH), Image.LANCZOS))
             fr.paste(Image.fromarray((src.astype(np.float32) * v + np.array(BG, np.float32) * (1 - v)).astype(np.uint8)), (xr, yr))
             ram(fr, xr, yr, TW, TH)
+        if mork < 1: fr = Image.fromarray((np.asarray(fr, np.float32) * mork).astype(np.uint8))
         enc.stdin.write(fr.tobytes())
     enc.stdin.close(); enc.wait()
     print('7.4 klar: %d rutor, %.2f s, rutorna tänds på %s s, %d besök i loggen (%s–%s)' % (
