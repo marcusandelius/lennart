@@ -46,6 +46,17 @@ p b { color:var(--bright); font-weight:700; }
 .bar .k.no::before { background:var(--red); box-shadow:0 0 0 4px rgba(255,107,92,.2); }
 .bar .k b { color:var(--green); } .bar .k.no b { color:var(--red); }
 .bar .u { margin-left:auto; }
+
+/* 16:10 för korten på tävlingssidan (?format=kort): samma upplägg med mer höjd, ritas i 1200 × 750
+   och sparas i 1600 × 1000 (tools/og/make.js). */
+body.kort { height:750px; background-size:auto 700px; background-position:280px -10px; }
+body.kort .text { top:84px; gap:24px; }
+body.kort h1 { font-size:80px; }
+body.kort p { font-size:28px; max-width:540px; }
+body.kort .cam2 { width:336px; height:188px; }
+body.kort .osd { left:580px; }
+body.kort .det { left:623px; top:324px; width:308px; height:366px; }
+body.kort .lcd { right:30px; bottom:92px; width:220px; height:150px; font-size:29px; }
 </style>
 </head>
 <body>
@@ -69,6 +80,7 @@ const T = {
         yes: "LENNART, SQUIRREL: <b>LET IN</b>", no: "BIRDS, CATS AND EVERYONE ELSE: <b>DENIED</b>" },
 };
 const lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "sv";
+if (new URLSearchParams(location.search).get("format") === "kort") document.body.classList.add("kort");
 const t = T[lang];
 document.documentElement.lang = lang;
 document.getElementById("h").innerHTML = t.h;
