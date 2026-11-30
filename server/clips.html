@@ -397,13 +397,15 @@
   }
   $("ppair").addEventListener("click", switchAngle);
   $("cpip").addEventListener("click", switchAngle);
-  // Den lilla bilden följer den stora: samma ögonblick enligt klippens starttider.
+  // Den lilla bilden följer den stora: samma ögonblick enligt klippens starttider. Den flyttas bara när
+  // den är redo och inte redan flyttar sig, högst varannan sekund, så att en flytt hinner ladda klart.
+  let pipSeekAt = 0;
   function pipSync() {
     const c = clips.find(x => x.id === current), other = pairOf(c), v = $("video"), pv = $("pipv");
-    if (!other || $("cpip").hidden) return;
+    if (!other || $("cpip").hidden || pv.readyState < 1) return;
     const want = startOf(c) + v.currentTime - startOf(other);
     if (want < 0 || (pv.duration && want > pv.duration)) { pv.pause(); return; }
-    if (Math.abs(pv.currentTime - want) > 0.35) pv.currentTime = want;
+    if (!pv.seeking && Math.abs(pv.currentTime - want) > 0.5 && Date.now() - pipSeekAt > 2000) { pv.currentTime = want; pipSeekAt = Date.now(); }
     if (v.paused !== pv.paused) v.paused ? pv.pause() : pv.play().catch(() => {});
   }
   for (const ev of ["timeupdate", "play", "pause", "seeked"]) $("video").addEventListener(ev, pipSync);
@@ -427,7 +429,7 @@
       pv.src = `/api/admin/clips/${other.id}.mp4`;
       $("piplabel").textContent = camName(other);
       pip.hidden = false;
-      pv.addEventListener("loadedmetadata", pipSync, { once: true });
+      pv.addEventListener("loadedmetadata", () => { pipSeekAt = 0; pipSync(); }, { once: true });
     } else {
       pip.hidden = true; pv.pause(); pv.removeAttribute("src"); pv.load();
     }

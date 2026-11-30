@@ -715,13 +715,18 @@
       }
     }
     // Den lilla bilden följer den stora: samma ögonblick enligt klippens starttider.
+    // Den flyttas bara när den är redo och inte redan håller på att flytta sig, och högst varannan
+    // sekund. Annars avbryter varje ny flytt den förra innan den hunnit ladda, och den lilla bilden
+    // står still (så blev det på lennart.cam 2026-11-30, där klippen laddas över nätet).
+    let lastSeek = 0;
     function sync() {
-      if (!order[1] || pipBox.hidden) return;
+      if (!order[1] || pipBox.hidden || pip.readyState < 1) return;
       const wall = v[order[0]].start + main.currentTime, want = wall - v[order[1]].start;
       if (want < 0 || want > (pip.duration || v[order[1]].dur)) { pip.pause(); return; }
-      if (Math.abs(pip.currentTime - want) > 0.35) pip.currentTime = want;
+      if (!pip.seeking && Math.abs(pip.currentTime - want) > 0.5 && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
       if (main.paused !== pip.paused) main.paused ? pip.pause() : pip.play().catch(() => {});
     }
+    pip.addEventListener("loadedmetadata", () => { lastSeek = 0; sync(); });
     main.addEventListener("timeupdate", sync);
     main.addEventListener("play", sync);
     main.addEventListener("pause", sync);
