@@ -1,8 +1,9 @@
 # Projekt Lennart - del 7 ur Marcus riktiga klipp vid huset (förberett 29/11, klippen filmas 30/11).
 # Varje klipp läggs så att en nyckelhändelse hamnar där rösten väntar på den (repliker i NY_SEG i ljudmix.mjs):
 #   7.1 (9,82 s): skatan (AI-genererad).   "Och så kom första riktiga besökaren. Men då, fel art." från 0,6 s, "fel" 4,5 s in -> ACCESS DENIED syns ca 4,4 s in.
-#   7.2 (9,41 s): Lennart.  Hoppar in ca 1,2 s in. "Och så Lennart. En behörig besökare, som ska belönas med en hasselnöt." från 2,74 s,
-#                           i ett svep: "behörig" 4,8 s in -> ACCESS GRANTED 4,6 s in. (30/11: 7.2 är besöket 09:14 från CAM 02.)
+#   7.2-7.3 (18,52 s): besök 0023 (09:40) från CAM 02 i en obruten tagning, med exponeringen låst (las_exponering.py).
+#                           "Och så … Lennart." från 2,0 s, han hoppar in 3,6 s in. Resten av rösten i ett svep från 3,6 s:
+#                           "En behörig besökare …" (skärmen slår om 4,6 s in) till "… Och Lennart får äta i fred." när han hoppar iväg.
 #   7.3 (11,5 s): Lennart äter, närbild med långsam inzoomning, under "Så ja, då var cirkeln sluten …".
 #   (7.4, fågeln på taket, togs bort 30/11. 7.4 är nu besöken från lennart.cam, besoksvagg.py, och filmens sista scen.)
 # Längderna ändras inte: musiken är förlängd så att 7.1 är 5 s + en takt (2,41 s), och filmen slutar på musiken.
@@ -14,6 +15,7 @@
 #   fil@tid: tiden (s) i klippet då nyckelhändelsen sker (för 7.1 och 7.2 när skärmen slår om, för 7.3 var klippet ska börja).
 #   Valfritt efter tiden: :zoom:ax:ay, t.ex. 7.3=nara.mp4@3:1.3:0.5:0.4 (förstoring och var utsnittet ligger, 0-1).
 #   tona=7.1:1.0 gör att slutet av 7.1 tonar över i 7.2 under 1,0 s (båda byggs i samma körning).
+#   7.3=fortsatt gör att 7.3 fortsätter samma tagning som 7.2, med samma utsnitt och färger (7.2 byggs i samma körning).
 # Bygg sedan om ljudet och filmen som vanligt (ljudmix.mjs, arbetskopia.mjs --hel).
 import os, sys, re, subprocess
 import numpy as np
@@ -22,21 +24,25 @@ P = os.path.normpath(os.path.join(HERE, '..', '..')); SB = os.path.join(P, 'stor
 W, H, FPS = 1280, 720, 25
 SCEN = {   # längd (s), var nyckelhändelsen ska ligga i klippet (s), långsam inzoomning
     '7.1': (9.824, 4.4, False),   # 5 s + två takter (sedan 30/11, förut en takt): skatan står kvar en stund efter ACCESS DENIED
-    '7.2': (9.412, 4.6, False),   # 7 s + en takt (sedan 30/11): huset tomt, Lennart hoppar in ca 1,2 s in, skärmen slår om 4,6 s in
-    '7.3': (11.5, 0.0, True),
+    '7.2': (9.412, 3.6, False),   # besök 0023 kl. 09:40 (30/11): huset tomt, Lennart hoppar in 3,6 s in, skärmen slår om 4,6 s in
+    '7.3': (9.108, 0.0, True),    # sedan 30/11 samma tagning som 7.2 (7.3=fortsatt); 7.2 + 7.3 = 18,52 s = 20,932 s minus en takt
 }
 
 def langd(f):
     return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True, check=True).stdout)
 
-def bygg(no, fil, handelse, zoom=1.0, ax=0.5, ay=0.5):
+def bygg(no, fil, handelse, zoom=1.0, ax=0.5, ay=0.5, fortsatt=None):
+    """fortsatt=(start, utsnitt, gradering): klippet fortsätter förra scenen i samma tagning, med samma utsnitt och färger."""
     L, mal, inzoom = SCEN[no]
-    start = handelse - mal
-    if start < 0: print('%s: händelsen ligger för tidigt i klippet, %.2f s saknas i början; klippet börjar från 0' % (no, -start)); start = 0.0
+    if fortsatt:
+        start, utsnitt, g = fortsatt; inzoom = False
+    else:
+        start = handelse - mal
+        if start < 0: print('%s: händelsen ligger för tidigt i klippet, %.2f s saknas i början; klippet börjar från 0' % (no, -start)); start = 0.0
+        zw, zh = 2 * round(W * zoom / 2), 2 * round(H * zoom / 2)
+        utsnitt = 'scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d:(iw-%d)*%g:(ih-%d)*%g,setsar=1' % (zw, zh, W, H, W, ax, H, ay)
+        g = gradering.kedja(fil, start, L, utsnitt)
     if start + L > langd(fil): print('%s: klippet är för kort, sista rutan står kvar %.2f s' % (no, start + L - langd(fil)))
-    zw, zh = 2 * round(W * zoom / 2), 2 * round(H * zoom / 2)
-    utsnitt = 'scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d:(iw-%d)*%g:(ih-%d)*%g,setsar=1' % (zw, zh, W, H, W, ax, H, ay)
-    g = gradering.kedja(fil, start, L, utsnitt)
     if inzoom:   # 3 % över klippets längd, som de andra mobilklippen i del 1
         rorelse = "scale=w='2*trunc(%d*(1+0.03*t/%g))':h=-2:eval=frame,crop=%d:%d" % (W // 2, L, W, H)
         vf = 'fps=%d,%s,%s,%s,tpad=stop_mode=clone:stop_duration=%g' % (FPS, utsnitt, g, rorelse, L)
@@ -56,7 +62,8 @@ def overtona(no, nasta, fil2, start2, utsnitt2, g2, D):
     las = lambda args: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error'] + args + ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
                                                     capture_output=True, check=True).stdout, np.uint8).reshape(-1, H, W, 3)
     a = las(["-i", p1]).copy()
-    b = las(['-ss', '%.3f' % (start2 - D), '-i', fil2, '-vf', 'fps=%d,%s,%s' % (FPS, utsnitt2, g2), '-frames:v', str(n)])
+    fore = max(0.0, D - start2)   # börjar nästa klipp tidigare än D s in i källan, står källans första ruta kvar så länge
+    b = las(['-ss', '%.3f' % max(0.0, start2 - D), '-i', fil2, '-vf', 'fps=%d,%s,%s,tpad=start_mode=clone:start_duration=%g' % (FPS, utsnitt2, g2, fore), '-frames:v', str(n)])
     for i in range(n):
         u = (i + 1) / (n + 1); u = u * u * (3 - 2 * u)
         a[len(a) - n + i] = (a[len(a) - n + i] * (1 - u) + b[i] * u).astype(np.uint8)
@@ -71,7 +78,10 @@ def storyboard(klara):
     kvar = [x.strip().strip("'") for x in m.group(1).split(',') if x.strip() and x.strip().strip("'") not in klara]
     s = s[:m.start()] + 'const VANTAR = [' + ', '.join("'%s'" % x for x in kvar) + '];' + s[m.end():]
     for no, (fil, start) in klara.items():
-        rad = '"%s": "Riktig film (%s från %.1f s), graderad, byggd med film/verktyg/del7.py.", ' % (no, fil, start)
+        if fil.startswith('skata'):   # AI-genererat (Higgsfield), se KALLOR.md
+            rad = '"%s": "AI-genererad (Higgsfield, Seedance 2.5) från en startbild ur Marcus klipp, med ACCESS DENIED inlagd på skärmen (skata_skarm.py). Graderad och byggd med del7.py.", ' % no
+        else:
+            rad = '"%s": "Riktig film (%s från %.1f s), graderad, byggd med film/verktyg/del7.py.", ' % (no, fil, start)
         s = re.sub(r'"%s": "[^"]*", ' % re.escape(no), '', s)
         s = s.replace('const FILM = {\n', 'const FILM = {\n ' + rad + '\n', 1)
     open(p, 'w', encoding='utf-8').write(s)
@@ -82,6 +92,10 @@ if __name__ == '__main__':
         no, rest = a.split('=', 1)
         if no == 'tona':   # tona=7.1:1.0 -> slutet av 7.1 tonar över i 7.2 under 1,0 s (7.2 måste byggas i samma körning)
             t, d = rest.split(':'); tona.append((t, float(d))); continue
+        if rest == 'fortsatt':   # 7.3=fortsatt -> samma tagning som 7.2 fortsätter, utan klipp
+            fore = '%s.%d' % (no.split('.')[0], int(no.split('.')[1]) - 1)
+            f, _, s0, u, g = klara[fore]
+            klara[no] = (f,) + bygg(no, f, 0, fortsatt=(s0 + SCEN[fore][0], u, g)); continue
         fil, rest = rest.split('@', 1); delar = rest.split(':')
         tal = [float(x) for x in delar]
         klara[no] = (os.path.join(mapp, fil),) + bygg(no, os.path.join(mapp, fil), tal[0], *tal[1:])

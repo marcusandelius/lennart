@@ -31,8 +31,9 @@ const NY_SEG = [
   ['6.4', 16.20, 40.70, 42.95],  // Silikon, lim, fler tester. ("Silikon, lim" pa fonstret slag 26-29, "fler tester" pa hyllan fran slag 29)
   ['6.4', 19.24, 43.02, 44.95],  // Till slut fick jag allt att lira. (over banken; "lira" nar skarmen slar om till ACCESS GRANTED, slag 34)
   ['7.1', 0.56, 45.80, 50.85],   // Och sa kom forsta riktiga besokaren. Men da, fel art. ("fel" 4,5 s in, nar skarmen visar ACCESS DENIED ca 4,4 s in)
-  ['7.2', 2.74, 52.20, 58.68],   // Och sa Lennart. En behorig besokare, som ska belonas med en hasselnot. (Lennart hoppar in ca 1,2 s in; "behorig" 4,8 s in, skarmen slar om 4,6 s in)
-  ['7.3', 0.70, 59.05, 68.45],   // Sa ja, da var cirkeln sluten ... Och Lennart far ata i fred.
+  // 7.2 + 7.3 ar sedan 30/11 en obruten tagning (besok 0023, 09:40): Lennart hoppar in 3,6 s in i 7.2, skarmen slar om 4,6 s in.
+  ['7.2', 2.00, 52.20, 53.86],   // Och sa ... Lennart. (just innan han hoppar in; delad i pausen efter "Lennart")
+  ['7.2', 3.60, 53.88, 68.45],   // En behorig besokare, som ska belonas med en hasselnot. Sa ja, da var cirkeln sluten ... Och Lennart far ata i fred. (i ett svep; skarmen slar om under "behorig besokare", han hoppar ivag mot slutet)
 ].map(([k, o, a, b]) => [k, o, NY_T + a, NY_T + b, -1.2]);   // -1,2 dB efter kedjan: samma niva (LUFS) som de gamla replikerna i rostkanalen
 const SEG = [
   ['0.1', 0.40, 0.40, 9.15],      // Okej, sa det har ar ett helt vanligt ... motoriserad precisionsdosering, (lopande over 0.1-0.3, som den ar inspelad)

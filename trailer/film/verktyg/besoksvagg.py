@@ -1,7 +1,7 @@
 # Projekt Lennart - 7.4 Förmiddagens besök (30/11): tre riktiga besök från lennart.cam i slutet av filmen.
 #   1. Besöket kl. 09:35 i helbild, i samma vy som livesidan (overvakningsvy.py): Lennart på räcket, hoppet mot kameran,
 #      in i luckan. CAM 01 och CAM 02 i takt.
-#   2. På slag 9 krymper bilden in i en vägg med fyra rutor. Besöken 09:40 och 09:14 tänds ett slag efter varandra (klick),
+#   2. På slag 9 krymper bilden in i en vägg med fyra rutor. Besöken 09:44 och 09:14 tänds ett slag efter varandra (klick),
 #      och i fjärde rutan skrivs förmiddagens besökslogg fram ur händelseloggen (events.json från /api/events).
 # Scenen är 20 slag (5 takter à 0,603 s) och filmens sista (sedan 30/11, då fågeln på taket togs bort). Den sista sekunden tonar till svart.
 # Musiken förlängs med en takt mer än scenen (ljudmix.mjs), så att låtens egen uttoning sammanfaller med filmens slut.
@@ -24,7 +24,7 @@ TZ = 3600
 
 # [händelse, sekund i klippet där scenen tar det, ruta]. Rutorna: 0 uppe till vänster, 1 uppe till höger, 2 nere till vänster.
 KLIPP = [('bd32c6aa89888e00', 0.0, 0),   # 09:35 Lennart på räcket, hoppar mot kameran, in i luckan (helbild först)
-         ('3d61256d36036fc4', 2.4, 1),   # 09:40 springer längs räcket och hoppar över till huset
+         ('128eedcdf875919f', 2.0, 1),   # 09:44 vid luckan (förut besöket 09:40, som sedan 30/11 är 7.2-7.3 i helbild)
          ('4a891ef09e9f9f45', 1.9, 2)]   # 09:14 kommer över räcket, rakt fram mot kameran
 TAND = {0: 0.0, 1: b(10), 2: b(11), 3: b(12)}   # när varje ruta tänds (ruta 0 är redan där)
 KRYMP0, KRYMP1 = b(9), b(10)                    # helbilden krymper in i rutan uppe till vänster
