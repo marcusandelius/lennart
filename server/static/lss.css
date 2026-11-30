@@ -18,6 +18,7 @@
   --green:#5CFF8F; --green-bg:#0D3A1F; --green-line:#1F6B3D; --green-row:#0A2014; --green-row-line:#1F4A30;
   --red:#FF6B5C; --red-text:#FF9A8F; --red-bg:#3A0D0D; --red-row:#170B09; --red-row-line:#43201B;
   --blue:#8DB8FF;
+  --amber:#FFC85C; --amber-bg:#1E1808; --amber-line:#5A4618;
   --paper:#EFE9DC; --paper-ink:#2A2622; --paper-dim:#5A524A; --paper-line:#B9AE9C; --stamp:#B02A22;
   --mono:"Lennart Mono", "Liberation Mono", "Courier New", monospace;
   --sans:"Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -474,6 +475,18 @@ a.trailer:hover { border-color:var(--green); }
 .thumbplay { position:absolute; right:3px; bottom:3px; width:18px; height:18px; border-radius:50%; display:grid; place-items:center;
   background:rgba(6,18,11,.8); color:var(--green); }
 .thumbplay svg { width:9px; height:9px; margin-left:1px; }
+
+/* Meddelande överst på startsidan, skrivs i kontrollrummet (site_notice) */
+.noticewrap { padding-top:.8rem; }
+.noticewrap[hidden] { display:none; }
+.notice { display:flex; align-items:center; gap:.5rem 1rem; flex-wrap:wrap; padding:.8rem 1rem; border:1px solid var(--amber-line);
+  border-left:4px solid var(--amber); border-radius:var(--radius); background:var(--amber-bg); }
+.noticelabel { display:inline-flex; align-items:center; gap:.5rem; font-family:var(--mono); font-weight:700; font-size:.72rem;
+  letter-spacing:.16em; color:var(--amber); }
+.noticelabel::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--amber); box-shadow:0 0 0 3px rgba(255,200,92,.2);
+  animation:arrivalblink 1.6s steps(2) infinite; }
+.notice p { margin:0; color:var(--bright); font-size:1.05rem; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+@media (prefers-reduced-motion: reduce) { .noticelabel::before { animation:none; } }
 
 /* Lennart är här! (startsidan, när han blir insläppt medan sidan är öppen) */
 .arrival { position:sticky; top:0; z-index:30; display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .7rem;

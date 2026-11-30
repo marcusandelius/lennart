@@ -530,7 +530,9 @@
       try {
         today = await getJSON("/api/today");
         $("briefing").textContent = today.briefing[lang];
-        $("s-nuts").innerHTML = `${num(today.nuts)}<small> / ${num(today.max)}</small>`;
+        $("s-nuts").textContent = num(today.nuts);
+        $("noticetext").textContent = today.notice || "";
+        $("noticewrap").hidden = !today.notice;
         $("s-denied").textContent = num(today.denied);
         $("s-threat").textContent = L["threat_" + today.threat];
         $("s-threatbox").classList.toggle("calm", today.threat === "lag");

@@ -187,6 +187,8 @@
   button.denied { background:var(--denied); color:#fff; }
 
   /* Wifi */
+  .noticeform { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+  .noticeform input[type=text] { flex:1 1 18rem; max-width:none; }
   input[type=text], input[type=password] { font:inherit; padding:.45rem .65rem; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); width:100%; max-width:20rem; }
   .netlist { list-style:none; margin:0; padding:0; display:grid; gap:.4rem; }
   .netlist li { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; padding:.6rem .8rem; border-radius:10px; background:var(--paper); border:1px solid var(--line); }
@@ -345,6 +347,16 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="card" id="noticecard">
+        <h2>Meddelande på startsidan</h2>
+        <p class="lead">Visas överst på lennart.cam, på både svenska och engelska sidan, tills du tar bort det. Till exempel "Nötterna är slut, åker och köper fler."</p>
+        <div class="noticeform">
+          <input type="text" id="site_notice" maxlength="160" placeholder="Skriv ett meddelande …" aria-label="Meddelande på startsidan" autocomplete="off">
+          <button type="button" id="notice-save">Visa på startsidan</button>
+          <button type="button" class="secondary" id="notice-clear">Ta bort</button>
+        </div>
+        <p class="hint"><span id="notice-status"></span> <span id="notice-count" style="float:right"></span></p>
       </div>
       <div class="card">
         <h2>Läge</h2>
@@ -1160,6 +1172,8 @@
       : "Ställer sig på en exakt vinkel. Skivan hamnar på samma ställe varje gång.";
     if ($("calibAtime")) { calibTexts(); showSegments(); vTexts(); }
     $("stopOnly").hidden = S.doser_pause_ms === 0;
+    if (document.activeElement !== $("site_notice")) $("site_notice").value = S.site_notice || "";
+    noticeStatus();
     luckaSaved(); tbChannelHint(); tbUsText();
     $("dispensehint360").textContent = S.doser_pause_ms === 0
       ? `Ett jämnt varv utan stopp: ${S.doser_rev_ms} ms framåt eller ${S.doser_rev_back_ms} ms bakåt. Utgår från att hålet står i plockläget.`
@@ -1167,6 +1181,23 @@
         + `Bakåt: ${S.doser_up_back_ms} ms till utfallet, stopp, och ${S.doser_rev_back_ms - S.doser_up_back_ms} ms vidare. Utgår från att hålet står i plockläget.`;
     $("dispensehintVinkel").textContent = `Till ${S.pick_angle}°, ett litet vick, lugnt upp till ${S.dispense_angle}° på ${(S.dispense_move_ms / 1000).toLocaleString("sv-SE")} s och lika lugnt tillbaka.`;
   }
+  // ---------- meddelande på startsidan ----------
+  function noticeStatus() {
+    const v = (S.site_notice || "").trim(), el = $("site_notice");
+    $("notice-status").textContent = v ? `Visas nu: "${v}"` : "Inget meddelande visas.";
+    $("notice-clear").disabled = !v;
+    $("notice-save").disabled = el.value.trim() === v;
+    $("notice-count").textContent = `${el.value.length} / 160`;
+  }
+  async function saveNotice(text) {
+    const r = await save({ site_notice: text.trim() });
+    if (r) toast(text.trim() ? "Meddelandet visas på startsidan." : "Meddelandet är borttaget.", "ok");
+  }
+  $("site_notice").addEventListener("input", noticeStatus);
+  $("site_notice").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveNotice(e.target.value); } });
+  $("notice-save").addEventListener("click", () => saveNotice($("site_notice").value));
+  $("notice-clear").addEventListener("click", () => { $("site_notice").value = ""; saveNotice(""); });
+
   function watch(el) {
     el.addEventListener("change", () => {
       if (el.type === "radio" && !el.checked) return;

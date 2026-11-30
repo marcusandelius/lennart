@@ -85,6 +85,8 @@ Omgjord 2026-11-28 i samma stil som webbplatsen (`server/static/admin.css`). Fli
 | **Mekanik** | Nötdosering, luckan och servokortet med guider och testbänk. |
 | **System** | Stationens fakta och delar, wifi, skärmens kontrast, glitch och felsökning. |
 
+**Meddelande på startsidan** (sedan 2026-11-30): i Kontrollrum skrivs en rad på högst 160 tecken, till exempel "Nötterna är slut, åker och köper fler." Den sparas som inställningen `site_notice`, följer med `/api/today` och visas i en gul ruta överst på startsidan, på svenska och engelska sidan, tills den tas bort. Texten visas som den skrivits, utan översättning.
+
 Gamla adresser som `/admin#luckan` och `/admin#wifi` leder till rätt flik. Panelerna heter `p-<flik>`, så att `#flik` i adressen inte får sidan att hoppa.
 
 **Vägen dit från webbplatsen:** ett nedtonat lås i sidfoten leder till `/admin`. Den som är inloggad ser dessutom en ADMIN-knapp i sidhuvudet.

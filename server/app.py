@@ -388,8 +388,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/today":
             now = time.time()
             if _today_cache["data"] is None or now - _today_cache["at"] > 2:
-                _today_cache["data"] = json.dumps(events.today(settings.values.get("guard_max_per_day", 20)),
-                                                  ensure_ascii=False).encode()
+                data = events.today(settings.values.get("guard_max_per_day", 20))
+                data["notice"] = settings.values["site_notice"].strip()
+                _today_cache["data"] = json.dumps(data, ensure_ascii=False).encode()
                 _today_cache["at"] = now
             self._send(200, _today_cache["data"], "application/json; charset=utf-8", "public, max-age=3")
         elif path == "/api/wanted":
@@ -960,6 +961,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 settings.update(changes)
                 cam2.configure(settings.values)
+                _today_cache["data"] = None  # startsidans meddelande syns vid nästa hämtning
             except ValueError as e:
                 self._json(400, {"fel": str(e)})
                 return

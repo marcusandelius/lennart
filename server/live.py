@@ -120,6 +120,8 @@ DEFAULTS = {
     "max_clip_s": 60,            # längsta klipp
     "min_brightness": 15,        # spela inte in när bilden är mörkare än så här (procent)
     "clips_max_gb": 20,          # så mycket klipp får ta plats på servern
+    # Ett meddelande överst på startsidan, till exempel "Nötterna är slut". Tom text = inget meddelande.
+    "site_notice": "",
 }
 
 LIMITS = {
@@ -143,6 +145,7 @@ RECOG_MODELS = ("yolov8n-oiv7", "yolov8s-oiv7")   # ONNX-filer i pi/models, se d
 STREAM_QUALITIES = ("auto", "720p", "540p", "360p", "360p-5")
 BOOL_KEYS = ("cam2_blur", "cam2_recog", "cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
 DOSER_SERVOS = ("360", "vinkel")
+TEXT_KEYS = {"site_notice": 160}  # fritext och hur många tecken den får vara
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark"), "stream_quality": STREAM_QUALITIES,
@@ -170,7 +173,14 @@ NO_FRAME_GIVE_UP_S = 20     # ingen bild från Pi:n på så här länge = avslut
 
 def check_value(key: str, value) -> None:
     """Kontrollera ett enskilt värde. Fel ger ValueError."""
-    if key in BOOL_KEYS:
+    if key in TEXT_KEYS:
+        if not isinstance(value, str):
+            raise ValueError(f"{key} ska vara en text")
+        if len(value) > TEXT_KEYS[key]:
+            raise ValueError(f"{key} får vara högst {TEXT_KEYS[key]} tecken")
+        if any(ord(c) < 32 or 0x7F <= ord(c) < 0xA0 for c in value):
+            raise ValueError(f"{key} får inte innehålla radbrytningar eller styrtecken")
+    elif key in BOOL_KEYS:
         if not isinstance(value, bool):
             raise ValueError(f"{key} ska vara sant eller falskt")
     elif key in CHOICES:
