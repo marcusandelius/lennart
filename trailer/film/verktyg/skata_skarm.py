@@ -1,12 +1,14 @@
 # Projekt Lennart - 7.1: skärmen i det AI-genererade skatklippet slår om till ACCESS DENIED (30/11).
 # Skatklippet är gjort med Higgsfield (Seedance 2.5) från en startbild ur Marcus riktiga klipp av Lennarts besök
 # (byggklipp/del7/lennart_20261130.mp4, 5,0 s in, huset tomt). AI-modellen kan inte rita skärmens text, så skärmen läggs in här:
-#   - Texten ACCESS / DENIED ritas läsbart, i skärmens perspektiv (homografi på skärmytans fyra hörn), i stationens typsnitt (Liberation Mono Bold) och röda färg (#FF6B5C,
-#     ACCESS_SCREENS["denied"] i pi/main.py på main), på samma rader som den riktiga skärmens ACCESS GRANTED i Marcus klipp
-#     (37,3 s in), centrerad och 80 % av skärmens bredd. Ritas i 8 gånger högre upplösning och skalas ner, med glöd som på en lysande skärm.
-#     (Före 30/11 kväll användes den riktiga skärmens suddiga textform, men den syntes för dåligt.)
-#   - Skärmens bakgrund är AI-klippets egen skärmyta, suddad och färgad mot stationens mörkröda (#3a0d0d). Glasets reflexer
-#     och klippets brus ligger kvar ovanpå texten, och skärmens sken lyser svagt på den vita fönsterkarmen.
+#   - Skärmen ska se ut som den riktiga skärmen när den visar ACCESS DENIED, filmad av samma kamera (Marcus bild 30/11):
+#     hela skärmen blir gråröd och texten är dämpad röd. Texten ACCESS / DENIED ritas i stationens typsnitt (Liberation Mono Bold)
+#     och röda färg (#FF6B5C, ACCESS_SCREENS["denied"] i pi/main.py på main), något tydligare än i verkligheten så att den kan läsas.
+#   - Placeringen: där den riktiga skärmens ACCESS GRANTED syns i Marcus klipp (GRANTED), räknat i skärmens egna koordinater,
+#     plus FLYTT (Marcus 30/11: några pixlar till höger och nedåt). Båda raderna står på samma mittlinje.
+#   - Perspektivet: skärmens fyra hörn mot den vita ramen är uppmätta i båda klippen (HORN_RIKTIG, HORN_AI). Texten ritas på en
+#     platt skärm och avbildas med en homografi på skärmytan, så att raderna lutar som ramen och står parallellt med dess sidor.
+#     Ritas i 8 gånger högre upplösning och skalas ner. Glasets reflexer och klippets brus ligger kvar ovanpå.
 #   - Bytet sker med stationens glitch (pi/glitch.py): band som förskjuts, röd och blå kanal som glider isär, brusrader.
 #   - Från strax före bytet gör bilden en mjuk inzoomning mot skärmen och skatan (ZOOM), så att ACCESS DENIED syns.
 # Klippets läge mot startbilden mäts (fönstret runt skärmen letas upp med korrelation), så att skärmrutan hamnar rätt även om bilden flyttat sig.
@@ -58,28 +60,49 @@ def homografi(fran, till):
         A += [[x, y, 1, 0, 0, 0, -u * x, -u * y, -u], [0, 0, 0, x, y, 1, -v * x, -v * y, -v]]
     return np.linalg.svd(np.array(A, float))[2][-1].reshape(3, 3)
 
-def textlager():
-    """Läsbar text i skärmrutans koordinater, i skärmens perspektiv: (alfa, glöd).
-    Texten ritas först rakt på en skärm i stationens format och läggs sedan på skärmytans fyra hörn."""
+# Skärmytans fyra hörn (vänster upp, höger upp, höger ner, vänster ner), uppmätta 30/11 på kanterna mot den vita ramen.
+# Huset står snett mot kameran, så ramen syns i perspektiv: överkanten stiger ca 2 px och nederkanten ca 5 px åt höger.
+HORN_RIKTIG = [(564.5, 298.3), (610.2, 296.0), (607.9, 351.6), (564.5, 356.9)]   # Marcus klipp lennart_20261130.mp4
+HORN_AI = [(554.6, 288.4), (598.5, 286.5), (598.5, 340.4), (554.3, 345.2)]       # skatklippet skata_b.mp4 (Higgsfield)
+# Var den riktiga skärmens ACCESS GRANTED syns i Marcus klipp (37,3-40 s in): rad 1 x 570-591, y 316-325; rad 2 x 568-595, y 328-337.
+GRANTED = [(570, 591, 320.5), (568, 595, 332.5)]
+CW, CH = 460, 580                                           # platt skärm i ungefär skärmytans proportioner
+
+def homografi(fran, till):
+    A = []
+    for (x, y), (u, v) in zip(fran, till):
+        A += [[x, y, 1, 0, 0, 0, -u * x, -u * y, -u], [0, 0, 0, x, y, 1, -v * x, -v * y, -v]]
+    h = np.linalg.svd(np.array(A, float))[2][-1].reshape(3, 3); return h / h[2, 2]
+
+def avbilda(h, x, y):
+    p = h @ [x, y, 1]; return p[0] / p[2], p[1] / p[2]
+
+def textlager(ox, oy, w, h):
+    """Texten i skärmens perspektiv, i en ruta med övre vänstra hörnet (ox, oy) och storleken w x h: (alfa, glöd).
+    Raderna ligger där den riktiga GRANTED ligger, räknat i skärmens egna koordinater, och följer ramens lutning."""
     from PIL import ImageDraw, ImageFont
-    g = ruta(REAL, 37.3)[SY0:SY1, SX0:SX1]
-    m = np.clip(g[..., 1] - np.maximum(g[..., 0], g[..., 2]) - 12, 0, None)
-    rader = np.where(m.max(1) > m.max() * 0.25)[0]; mitt = (rader.min() + rader.max()) / 2
-    # radernas lägen som andel av skärmens höjd (mätt på den riktiga ACCESS GRANTED)
-    top = (HORN[0][1] + HORN[1][1]) / 2 - SY0; bot = (HORN[2][1] + HORN[3][1]) / 2 - SY0
-    r1, r2 = ((rader.min() + mitt) / 2 - top) / (bot - top), ((mitt + rader.max()) / 2 - top) / (bot - top)
-    CW, CH = 420, 560                                         # platt skärm, samma proportioner som skärmytan (42 x 56 px)
+    platt = [(0, 0), (CW, 0), (CW, CH), (0, CH)]
+    r2p = homografi(HORN_RIKTIG, platt)
+    rader = []
+    for (xa, xb, y), txt in zip(GRANTED, ('ACCESS', 'DENIED')):
+        (ua, va), (ub, vb) = avbilda(r2p, xa, y), avbilda(r2p, xb, y)
+        rader.append((txt, (ua + ub) / 2, (va + vb) / 2, ub - ua))
+    bredd = rader[0][3] * 1.05                              # samma bredd som den riktiga raden ACCESS
+    # båda raderna på samma mittlinje i skärmens egna koordinater: ACCESS och DENIED har lika många tecken (fast teckenbredd),
+    # så de börjar och slutar exakt under varandra, parallellt med ramens sidor
+    u = sum(r[1] for r in rader) / len(rader); rader = [(t, u, v, b) for t, _, v, b in rader]
+    # Marcus 30/11: några pixlar till höger och nedåt (FLYTT i pixlar på skärmen i Marcus klipp)
+    FLYTT = (3.0, 2.5)
+    rader = [(t, u + FLYTT[0] * CW / 45.7, v + FLYTT[1] * CH / 58.0, b) for t, u, v, b in rader]
     duk = Image.new('L', (CW, CH), 0); d = ImageDraw.Draw(duk)
-    f = ImageFont.truetype(FONT, 40); f = ImageFont.truetype(FONT, round(40 * 0.8 * CW / d.textlength('ACCESS', font=f)))
-    for txt, r in (('ACCESS', r1), ('DENIED', r2)):
-        d.text((CW / 2, r * CH), txt, font=f, fill=255, anchor='mm')
-    # avbilda: varje pixel i skärmrutan (8 ggr upplöst) -> punkt på den platta skärmen
-    K = 8; w, h = SX1 - SX0, SY1 - SY0
-    hm = homografi([((x - SX0) * K, (y - SY0) * K) for x, y in HORN], [(0, 0), (CW, 0), (CW, CH), (0, CH)])
-    data = (hm / hm[2, 2]).flatten()[:8]
-    a = duk.transform((w * K, h * K), Image.PERSPECTIVE, data, Image.BICUBIC)
+    f = ImageFont.truetype(FONT, 40); f = ImageFont.truetype(FONT, round(40 * bredd / d.textlength('ACCESS', font=f)))
+    for txt, u, v, _ in rader:
+        d.text((u, v), txt, font=f, fill=255, anchor='mm', stroke_width=3, stroke_fill=255)
+    K = 8
+    pa = homografi([((x - ox) * K, (y - oy) * K) for x, y in HORN_AI], platt)   # ut-pixel -> platt skärm
+    a = duk.transform((w * K, h * K), Image.PERSPECTIVE, tuple(pa.flatten()[:8]), Image.BICUBIC)
     a = np.asarray(a.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.45)), np.float32) / 255
-    glod = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2)), np.float32) / 255
+    glod = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.8)), np.float32) / 255
     return a[..., None], glod[..., None]
 
 def glitch(gammal, ny, k, n, rng):
@@ -101,10 +124,10 @@ if __name__ == '__main__':
     start = ruta(REAL, 5.0); k = alla(fil)
     dx, dy = forskjutning(start, k[0].astype(np.float32))
     x0, y0, x1, y1 = SX0 + dx, SY0 + dy, SX1 + dx, SY1 + dy
-    alfa, glod = textlager()
+    alfa, glod = textlager(x0, y0, x1 - x0, y1 - y0)
     from PIL import ImageDraw
     ym = Image.new('L', (SX1 - SX0, SY1 - SY0), 0)
-    ImageDraw.Draw(ym).polygon([(x - SX0, y - SY0) for x, y in HORN], fill=255)
+    ImageDraw.Draw(ym).polygon([(x - x0, y - y0) for x, y in HORN_AI], fill=255)
     yta = np.asarray(ym, np.float32)[..., None] / 255
     mjuk = np.asarray(ym.filter(ImageFilter.GaussianBlur(0.8)), np.float32)[..., None] / 255
     # skärmens sken på karmen: skärmytan suddad brett, utanför själva skärmen
@@ -124,15 +147,16 @@ if __name__ == '__main__':
             reg = fr[y0:y1, x0:x1]
             num = np.stack([bl(reg[..., c] * yta[..., 0]) for c in range(3)], -1); den = bl(yta[..., 0] * 255)[..., None] / 255
             mjukt = num / np.maximum(den, 1e-3)
-            bg = mjukt * 0.55 + MORK * 1.1
-            text = bg * (1 - alfa) + RED * alfa + glod * np.array([120, 40, 35], np.float32)
+            # version C: som den riktiga skärmen när den visar ACCESS DENIED (Marcus bild 30/11): hela skärmen gråröd, texten dämpad
+            bg = mjukt * 0.35 + np.array([100, 84, 92], np.float32) * 0.65
+            text = bg + alfa * (np.array([215, 95, 92], np.float32) - bg) * 0.9 + glod * np.array([55, 10, 10], np.float32)
             text += (reg - mjukt) * 0.6                     # glasets reflexer och klippets eget brus ligger kvar ovanpå
             text += rng2.normal(0, 2.2, text.shape)         # lite brus, som i resten av AI-klippet
             ny = np.clip(text, 0, 255)
             if j < NG: ny = glitch(reg, ny, j + 1, NG, rng)
             fr[y0:y1, x0:x1] = reg * (1 - mjuk) + ny * mjuk
             if j >= NG // 2:
-                fr[y0 - PAD:y1 + PAD, x0 - PAD:x1 + PAD] += sken * np.array([70, 18, 14], np.float32)
+                fr[y0 - PAD:y1 + PAD, x0 - PAD:x1 + PAD] += sken * np.array([25, 6, 5], np.float32)
         # mjuk inzoomning från 0,3 s före bytet, under 1,4 s
         z = 1 + (ZOOM - 1) * ease((i / FPS - (te - 0.3)) / 1.4)
         if z > 1.001:
