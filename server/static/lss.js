@@ -698,7 +698,7 @@
     photo.innerHTML = `<div class="evplayer">
         <video class="evmain" playsinline muted autoplay controls></video>
         <span class="osd tl evlabel"></span>
-        <div class="evpip" hidden><video playsinline muted></video><span class="piplabel"></span></div>
+        <div class="evpip" hidden><video playsinline muted preload="auto"></video><span class="piplabel"></span></div>
       </div>`;
     const main = photo.querySelector(".evmain"), pipBox = photo.querySelector(".evpip"), pip = pipBox.querySelector("video");
     const label = c => L[c] || c.toUpperCase();
@@ -711,6 +711,7 @@
       if (order[1]) {
         pipBox.hidden = false;
         pip.src = v[order[1]].url;
+        pip.load();                    // Safari på iPhone förladdar inte själv
         pipBox.querySelector(".piplabel").textContent = label(order[1]).split(" · ")[0];
       }
     }
@@ -720,7 +721,10 @@
     // står still (så blev det på lennart.cam 2026-11-30, där klippen laddas över nätet).
     let lastSeek = 0;
     function sync() {
-      if (!order[1] || pipBox.hidden || pip.readyState < 1) return;
+      if (!order[1] || pipBox.hidden) return;
+      // Inte laddad än: starta den om den stora spelar, så att den laddas och kommer igång av sig själv
+      // (på iPhone laddas den annars aldrig). Den flyttas till rätt ställe när den vet sin längd.
+      if (pip.readyState < 1) { if (!main.paused && pip.paused) pip.play().catch(() => {}); return; }
       const wall = v[order[0]].start + main.currentTime, want = wall - v[order[1]].start;
       if (want < 0 || want > (pip.duration || v[order[1]].dur)) { pip.pause(); return; }
       if (!pip.seeking && Math.abs(pip.currentTime - want) > 0.5 && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }

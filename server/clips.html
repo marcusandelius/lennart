@@ -146,7 +146,7 @@
 <dialog id="player" aria-label="Klipp">
   <div class="vwrap"><video id="video" controls playsinline preload="metadata"></video><canvas id="dcanvas" aria-hidden="true"></canvas>
     <span class="vlabel" id="vlabel"></span>
-    <div class="cpip" id="cpip" hidden title="Byt vinkel"><video id="pipv" muted playsinline preload="metadata"></video><span id="piplabel"></span></div></div>
+    <div class="cpip" id="cpip" hidden title="Byt vinkel"><video id="pipv" muted playsinline preload="auto"></video><span id="piplabel"></span></div></div>
   <div class="bar">
     <div class="row"><strong id="ptime"></strong><span class="meta" id="pmeta"></span></div>
     <div class="labels" id="plabels"></div>
@@ -403,7 +403,8 @@
   let pipSeekAt = 0;
   function pipSync() {
     const c = clips.find(x => x.id === current), other = pairOf(c), v = $("video"), pv = $("pipv");
-    if (!other || $("cpip").hidden || pv.readyState < 1) return;
+    if (!other || $("cpip").hidden) return;
+    if (pv.readyState < 1) { if (!v.paused && pv.paused) pv.play().catch(() => {}); return; }   // starta laddningen
     const want = startOf(c) + v.currentTime - startOf(other);
     if (want < 0 || (pv.duration && want > pv.duration)) { pv.pause(); return; }
     if (!pv.seeking && Math.abs(pv.currentTime - want) > 0.5 && Date.now() - pipSeekAt > 2000) { pv.currentTime = want; pipSeekAt = Date.now(); }
@@ -427,7 +428,7 @@
     $("vlabel").textContent = other ? camName(c) : "";
     const pip = $("cpip"), pv = $("pipv");
     if (other) {
-      pv.src = `/api/admin/clips/${other.id}.mp4`;
+      pv.src = `/api/admin/clips/${other.id}.mp4`; pv.load();
       $("piplabel").textContent = camName(other);
       pip.hidden = false;
       pv.addEventListener("loadedmetadata", () => { pipSeekAt = 0; pipSync(); }, { once: true });
