@@ -32,6 +32,9 @@ from pathlib import Path
 SESSION_RE = re.compile(r"^[a-z0-9]{8,32}$")
 SESSION_TTL_S = 6 * 3600      # så länge ett sid-id kommer ihåg, i minnet
 MAX_SESSIONS = 20000
+# Räkningen startar på 10: så många Marcus vet har tittat innan unika besökare började räknas (2026-11-30).
+# Gäller bara när inga unika besökare är sparade, alltså en gång.
+START_VISITORS = 10
 MAX_VISITORS_PER_DAY = 200000  # skydd för minnet; fler än så räknas inte samma dygn
 
 try:
@@ -68,7 +71,7 @@ class ViewerStats:
     def __init__(self, data_dir: str) -> None:
         self.path = Path(data_dir) / "stats.json"
         self.lock = threading.Lock()
-        self.values = {"sessions": 0, "peak": 0, "peak_at": None, "since": _now(), "visitors": 0, "visitors_since": _now()}
+        self.values = {"sessions": 0, "peak": 0, "peak_at": None, "since": _now(), "visitors": START_VISITORS, "visitors_since": _now()}
         self.fresh = True            # inga sparade siffror: ta gärna över stationens kopia
         self._recent: dict[str, float] = {}
         self._salt_day, self._salt, self._seen = "", b"", set()
