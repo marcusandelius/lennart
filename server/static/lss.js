@@ -673,7 +673,8 @@
       } else {
         key = "waiting"; cls = "waiting";
         big = `<span>${esc(L.waiting1)}</span><span>${esc(L.waiting2)}</span>`;
-        sub = e ? `${L.latest} ${ago(now - e.t, e.t)} · ${eventText(e)}` : L.none_yet;
+        // Senaste besöket, kort: utan nöten (Marcus, 2026-12-01). Nekade behåller ärendenumret.
+        sub = e ? `${L.latest} ${ago(now - e.t, e.t)} · ${e.kind === "denied" ? eventText(e) : L.ev_seen}` : L.none_yet;
       }
       const stamp = $("stamp");
       if (key !== stampKey) {
