@@ -714,27 +714,25 @@
     }
 
     // ---------- Lennart är här! ----------
-    // När Lennart blir insläppt medan sidan är öppen: en rad överst och en prick i flikens titel.
+    // När Lennart blir insläppt medan sidan är öppen: en prick i flikens titel i 30 sekunder (räknat från när
+    // fliken syns). Raden överst på sidan togs bort 2026-12-01: den tryckte ner hela sidan.
     const baseTitle = document.title;
-    let knownLast = undefined, arrivalTimer = 0;
-    function arrival(e) {
-      const bar = $("arrival");
-      $("arrivallink").href = caseUrl(e.id);
-      bar.hidden = false;
+    let knownLast = undefined, arrivalTimer = 0, arrivalOn = false;
+    function arrival() {
+      arrivalOn = true;
       document.title = `${L.arrival_title} · ${baseTitle}`;
       clearTimeout(arrivalTimer);
       if (!document.hidden) arrivalTimer = setTimeout(endArrival, 30000);
     }
-    function endArrival() { $("arrival").hidden = true; document.title = baseTitle; }
-    $("arrivalclose").addEventListener("click", endArrival);
+    function endArrival() { arrivalOn = false; document.title = baseTitle; }
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && !$("arrival").hidden) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(endArrival, 30000); }
+      if (!document.hidden && arrivalOn) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(endArrival, 30000); }
     });
     function checkArrival() {
       const e = today.last;
       const id = e ? e.id : null;
       if (knownLast !== undefined && id && id !== knownLast && e.kind === "granted"
-          && Date.now() / 1000 + clockOffset - e.t < 120) arrival(e);
+          && Date.now() / 1000 + clockOffset - e.t < 120) arrival();
       knownLast = id;
     }
     // Ibland glitchar skärmen av sig själv medan den väntar på besökare, som en äldre skärm ute i kylan.

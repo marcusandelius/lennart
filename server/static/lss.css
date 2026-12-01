@@ -507,17 +507,8 @@ a.trailer:hover { border-color:var(--green); }
 .notice p { margin:0; color:var(--bright); font-size:1.05rem; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
 @media (prefers-reduced-motion: reduce) { .noticelabel::before { animation:none; } }
 
-/* Lennart är här! (startsidan, när han blir insläppt medan sidan är öppen) */
-.arrival { position:sticky; top:0; z-index:30; display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .7rem;
-  margin:0 auto; padding:.7rem 2.6rem .7rem 1rem; background:var(--green-bg); border-bottom:2px solid var(--green);
-  color:var(--text, #DFF5E6); font-size:.95rem; }
-.arrival[hidden] { display:none; }
-.arrival b { color:var(--green); font-family:var(--mono); letter-spacing:.08em; animation:arrivalblink 1s steps(2) 6; }
-.arrival a { font-family:var(--mono); }
-.arrival button { position:absolute; right:.5rem; top:50%; transform:translateY(-50%); background:none; border:0;
-  color:var(--green); font-size:1.4rem; line-height:1; padding:.3rem .5rem; cursor:pointer; }
+/* blinkningen används av meddelandet överst på startsidan (förut även av raden Lennart är här!) */
 @keyframes arrivalblink { 50% { opacity:.35; } }
-@media (prefers-reduced-motion: reduce) { .arrival b { animation:none; } }
 
 /* Lennarts vanor på Om Lennart: besök per timme */
 .hours { margin:1rem 0 0; }
