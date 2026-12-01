@@ -690,10 +690,14 @@
     // Highlights (2026-12-01). Highlights som spelades inne i skärmen provades samma dag men togs bort:
     // det hände för mycket på startsidan.
     // "för 12 min sedan" den första timmen, sedan klockslaget.
+    // Äldre än i dag: "i går kl. 11.43" eller "30 nov kl. 11.43" (2026-12-01).
     function ago(s, t) {
       if (s < 60) return L.rel_now;
       if (s < 3600) return fmt(L.rel_min, { n: Math.floor(s / 60) });
-      return fmt(L.rel_clock, { t: clock(t) });
+      const nowS = Date.now() / 1000;
+      if (dayKey(t) === dayKey(nowS)) return fmt(L.rel_clock, { t: clock(t) });
+      if (dayKey(t) === dayKey(nowS - 86400)) return fmt(L.rel_yesterday, { t: clock(t) });
+      return fmt(L.rel_date, { d: fShort.format(new Date(t * 1000)).replace(".", ""), t: clock(t) });
     }
 
     // ---------- Lennart är här! ----------
