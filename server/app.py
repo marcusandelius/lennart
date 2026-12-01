@@ -468,7 +468,8 @@ class Handler(BaseHTTPRequestHandler):
                 since = float(parse_qs(urlparse(self.path).query).get("since", ["0"])[0])
             except ValueError:
                 since = 0.0
-            self._json(200, {"now": round(time.time(), 3), "looks": sightings.recent(since, public)})
+            self._json(200, {"now": round(time.time(), 3),
+                             "looks": sightings.recent(since, public, settings.values.get("motion_sensitivity", 10))})
         elif path == "/api/device/clip-labels":
             # Märkningarna från klipparkivet, för utvärderingen på stationen (pi/detect.py --eval).
             if self._device_ok():

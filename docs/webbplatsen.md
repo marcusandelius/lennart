@@ -115,7 +115,9 @@ Klick på knappen räknas på servern (`POST /api/vote-click`, `stats.vote_click
 
 ## Highlights på skärmen på huset
 
-När skärmen på huset har visat VÄNTAR PÅ BESÖKARE… i 30 sekunder spelas ett highlight-klipp inne i skärmen i 14 sekunder, med besökets tid och SE BESÖKET → (länk till besöket). Medan klippet spelas heter rutan HIGHLIGHT · TIDIGARE BESÖK i stället för SKÄRMEN PÅ HUSET, och raden under säger att det är en repris. Sedan väntläget i 30 sekunder, och så vidare genom samma lista som reprisen: Highlights först, sedan de senaste besöken med klipp. Ett riktigt besök tar över direkt. Bara på skärmar bredare än 900 px (på mobilen ligger skärmen långt ner) och bara när stationen är igång och livebilden visas: när stationen vilar spelar livebilden redan reprisen (2026-12-01).
+Så länge bilden är stilla rullar highlights ett efter ett inne i skärmen på huset, 14 sekunder vardera med en kort paus emellan (sedan 2026-12-01, förut ett klipp var 45:e sekund). Stilla betyder att stationen inte sett rörelse över rörelsegränsen (`motion_sensitivity`) eller något djur, och att kamera 2 inte sett rörelse, de senaste 8 sekunderna. Startsidan får bara en flagga om något rör sig (`m` i `/api/live/sightings`), inte hur mycket. Så fort något rör sig går skärmen tillbaka till den riktiga skärmen, och ett riktigt besök tar över direkt.
+
+Under ett highlight har skärmen en gul ram och skylten ▶ HIGHLIGHT, rubriken blir HIGHLIGHT · TIDIGARE BESÖK i gult och raden under säger att det är en repris. Längst ner står besökets tid och SE BESÖKET → (länk till besöket). Listan är densamma som reprisens: Highlights först, sedan de senaste besöken med klipp. Bara på skärmar bredare än 900 px och bara när stationen är igång och livebilden visas.
 
 ## Paus i sändningen
 

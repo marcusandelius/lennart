@@ -500,6 +500,7 @@
       try {
         const info = await getJSON("/api/live/info");
         cam2Motion = !!info.cam2_motion; live.cam2 = info.cam2;
+        if (cam2Motion) lastActivity = Date.now();
         pip.classList.toggle("moving", cam2Motion);
         if (!info.cam2) { pipUpdate(); return; }
         // Byt till kamera 2 när den ser rörelse och kamera 1 inte ser något djur, och tillbaka när det lugnat sig.
@@ -586,13 +587,17 @@
     // ---------- rutorna ----------
     // AI-rutorna visas alltid (knappen för att stänga av dem byttes mot Ändra kameravinkel 2026-11-30).
     let looks = [], lastLook = 0, clockOffset = 0;
+    let lastActivity = Date.now();   // senaste rörelse eller djur i bilden, för highlights på skärmen på huset
     const showBoxes = true;
     async function pollLooks() {
       if (!watching || !showBoxes || document.hidden) return;
       try {
         const r = await getJSON(`/api/live/sightings?since=${lastLook}`);
         clockOffset = r.now - Date.now() / 1000;
-        for (const lk of r.looks) { looks.push(lk); lastLook = Math.max(lastLook, lk.t); }
+        for (const lk of r.looks) {
+          looks.push(lk); lastLook = Math.max(lastLook, lk.t);
+          if (lk.m || lk.items.length) lastActivity = Date.now();   // något rör sig eller ett djur syns
+        }
         looks = looks.filter(lk => lk.t > r.now - 30);
       } catch (e) { /* nästa gång */ }
     }
@@ -685,7 +690,7 @@
       const hlShown = hlOn && !hlv.hidden;
       if (hlShown) sub = L.hl_sub;
       const head = hlShown ? L.hl_label : L.screen_label;
-      if ($("screenRubrik").textContent !== head) $("screenRubrik").textContent = head;
+      if ($("screenRubrik").textContent !== head) { $("screenRubrik").textContent = head; $("screenRubrik").classList.toggle("hlhead", hlShown); }
       if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;
     }
     setInterval(tick, 500);
@@ -693,12 +698,15 @@
     // tidigare besök inne i skärmen i 14 sekunder, sedan väntläget igen i 30 sekunder, och så vidare.
     // Ett riktigt besök tar över direkt. Bara på dator (på mobilen ligger skärmen långt ner) och bara när
     // stationen är igång: när den vilar spelar livebilden redan reprisen.
-    const HL_FIRST = 30000, HL_GAP = 30000, HL_LEN = 14;
+    // Ändrat 2026-12-01: highlights rullar ett efter ett så länge bilden är stilla (ingen rörelse, inget djur
+    // och ingen rörelse i kamera 2 på QUIET_MS), och skärmen går tillbaka direkt när något händer.
+    const HL_FIRST = 0, HL_GAP = 1500, HL_LEN = 14, QUIET_MS = 8000;
     const wide = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
     const hlv = $("hlv"), hltag = $("hltag");
     let hlOn = false, hlWaitSince = 0, hlNextAt = 0, hlIdx = 0, hlFails = 0, hlTimer = null, hlToken = 0;
     function hlTick(key) {
-      const ok = key === "waiting" && stationOnline && !replayOn && !document.hidden && wide.matches && hlFails < 3 && !calm;
+      const quiet = Date.now() - lastActivity > QUIET_MS;
+      const ok = key === "waiting" && stationOnline && !replayOn && !document.hidden && wide.matches && hlFails < 3 && !calm && quiet;
       if (!ok) { if (hlOn) hlStop(); hlWaitSince = key === "waiting" ? hlWaitSince : 0; return; }
       const now = Date.now();
       hlWaitSince ||= now;
@@ -714,8 +722,9 @@
       hlv.onloadedmetadata = () => { if (from > 0.05) hlv.currentTime = from; };
       hlv.onplaying = () => {
         if (token !== hlToken) return;
-        hlv.hidden = false; $("stamp").classList.add("hl");
-        hltag.href = caseUrl(e.id); hltag.textContent = `${shortStamp(e.t).toUpperCase()} · ${L.replay_see.toUpperCase()} →`;   // rubriken säger redan HIGHLIGHT hltag.hidden = false;
+        hlFails = 0;      // räknar bara misslyckanden i rad
+        hlv.hidden = false; $("stamp").classList.add("hl"); $("hlbadge").hidden = false;
+        hltag.href = caseUrl(e.id); hltag.textContent = `${shortStamp(e.t).toUpperCase()} · ${L.replay_see.toUpperCase()} →`; hltag.hidden = false;   // skylten säger redan HIGHLIGHT
         clearTimeout(hlTimer); hlTimer = setTimeout(hlStop, HL_LEN * 1000);
       };
       hlv.onerror = () => { if (token === hlToken) { hlFails++; hlStop(); } };
@@ -723,11 +732,12 @@
       hlv.play().catch(err => { if (err && err.name === "NotAllowedError") { hlFails = 3; hlStop(); } });
       clearTimeout(hlTimer); hlTimer = setTimeout(() => { if (token === hlToken && hlv.hidden) { hlFails++; hlStop(); } }, 15000);
     }
+    window.__hl = () => ({ hlOn, hlFails, hlIdx, quietMs: Date.now() - lastActivity, key: stampKey, stationOnline, replayOn, next: hlNextAt - Date.now() });   // för testerna
     function hlStop() {
       hlOn = false; hlToken++; clearTimeout(hlTimer);
       hlNextAt = Date.now() + HL_GAP;
       hlv.onloadedmetadata = hlv.onplaying = hlv.onerror = null;
-      hlv.pause(); hlv.removeAttribute("src"); hlv.load(); hlv.hidden = true; hltag.hidden = true;
+      hlv.pause(); hlv.removeAttribute("src"); hlv.load(); hlv.hidden = true; hltag.hidden = true; $("hlbadge").hidden = true;
       $("stamp").classList.remove("hl");
     }
     // "för 12 min sedan" den första timmen, sedan klockslaget.
