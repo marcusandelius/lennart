@@ -29,8 +29,6 @@ LANGS = ("sv", "en")
 REPO_URL = "https://github.com/marcusandelius/lennart"
 # Länken till trailern (publicerad 2026-11-30). Tom = platshållaren KOMMER SNART.
 TRAILER_URL = "https://youtu.be/sU3NMdMlPzM"
-# Händelsen i loggen där Lennart bänder upp luckan (id ur adressen /logg/<id>). Tom = ingen video i avsnittet.
-LUCKA_EVENT = "63bbc6295d8ce50f"
 
 ROUTES = {
     "live": {"sv": "/", "en": "/en"},
@@ -140,9 +138,8 @@ STRINGS = {
         "d_how3_t": "Beslutet", "d_how3": "Ekorre i två av tre granskningar: ACCESS GRANTED. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras och suddas ut.",
         "d_how3_check": "Ekorre i två av tre granskningar: ACCESS GRANTED. En andra AI-modell dubbelkollar bilden, så att Lennart känns igen även när den första tvekar. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras och suddas ut.",
         "d_how4_t": "Leveransen", "d_how4": "Luckan går upp, plockskivan matar ut en hasselnöt och skärmen på huset visar beslutet. En spärrtid och en dagsgräns håller ransonen rimlig. Allt hamnar i loggen, med video från båda kamerorna.",
-        "d_lucka": "Incident: luckan", "d_lucka_tag": "UNDER PRÖVNING",
+        "d_lucka": "Incident: luckan", "d_lucka_tag": "UNDER PRÖVNING", "js_incident": "INCIDENT", "js_notice_more": "Se mer",
         "d_lucka_lead": "Lennart har kommit på att han inte behöver vänta på ACCESS GRANTED. Ibland bänder han upp luckan själv.",
-        "d_lucka_video": "Lennart bänder upp luckan.", "d_lucka_video_link": "Se hela rapporten",
         "d_lucka_before": "FÖRE", "d_lucka_after": "EFTER",
         "d_lucka_before_v": "Version 9", "d_lucka_after_v": "Version 12 med sarg",
         "d_lucka_before_alt": "Den gamla luckan i 3D: svart lucka med en vit list runt framkanten som sticker ut framför den röda skålen.",
@@ -310,9 +307,8 @@ STRINGS = {
         "d_how3_t": "The decision", "d_how3": "A squirrel in two out of three checks: ACCESS GRANTED. A bird or another animal: ACCESS DENIED. People are ignored and blurred.",
         "d_how3_check": "A squirrel in two out of three checks: ACCESS GRANTED. A second AI model double-checks the picture, so Lennart is recognised even when the first one hesitates. A bird or another animal: ACCESS DENIED. People are ignored and blurred.",
         "d_how4_t": "Delivery", "d_how4": "The hatch opens, the pick disc releases a hazelnut and the screen on the house shows the decision. A cooldown and a daily limit keep the rations sensible. Everything ends up in the log, with video from both cameras.",
-        "d_lucka": "Incident: the hatch", "d_lucka_tag": "UNDER TEST",
+        "d_lucka": "Incident: the hatch", "d_lucka_tag": "UNDER TEST", "js_incident": "INCIDENT", "js_notice_more": "See more",
         "d_lucka_lead": "Lennart has worked out that he doesn't need to wait for ACCESS GRANTED. Sometimes he prises the hatch open himself.",
-        "d_lucka_video": "Lennart prising the hatch open.", "d_lucka_video_link": "See the full report",
         "d_lucka_before": "BEFORE", "d_lucka_after": "AFTER",
         "d_lucka_before_v": "Version 9", "d_lucka_after_v": "Version 12 with surround",
         "d_lucka_before_alt": "The old hatch in 3D: a black hatch with a white trim round the front edge that sticks out in front of the red bowl.",
@@ -560,13 +556,15 @@ def case_values(e: dict, lang: str, older: str | None = None, newer: str | None 
               "threat": threat, "threat_class": "hot" if denied and e["threat"] in ("forhojd", "hog") else "",
               "history": history, "report": report, "save": save,
               "share_title": f"{named} · {stamp}" if named else f"{stamp} · {who}", "share_text": report, "casetitle": casetitle}
+    incident = e["id"] == events.INCIDENT_EVENT
+    values["incident"] = lucka_section(lang) if incident else ""
+    values["firstcam"] = "cam2" if incident else ""     # spelaren börjar med kamera 2, som ser luckan
     return title, report, values
 
 
-def lucka_section(lang: str, event: dict | None = None) -> str:
-    """Incidenten med luckan på Om Lennart: problemet, före och efter i 3D, snitten och lösningen.
-
-    event är händelsen i LUCKA_EVENT (som events.public ger den). Har den video från kamera 1 visas den överst."""
+def lucka_section(lang: str) -> str:
+    """Incidenten med luckan, under rapporten för besöket där Lennart bänder upp den (events.INCIDENT_EVENT):
+    problemet, före och efter i 3D, snitten och lösningen. Klippet visas redan överst på rapporten."""
     from lucka_snitt import SKAL, GAMMAL, GAMMAL_LIST, NY, SARG
     s = STRINGS[lang]; e = lambda k: html.escape(s[k])
 
@@ -603,21 +601,10 @@ def lucka_section(lang: str, event: dict | None = None) -> str:
                 f'<img src="/static/lucka/{img}.jpg" width="1050" height="675" alt="{e("d_lucka_" + k + "_alt")}" loading="lazy">'
                 f'<div class="lucka-cutbox">{svg(after)}<p>{e("d_lucka_" + k + "_cut")}</p></div></figure>')
 
-    video = ""
-    # Kamera 2 ser luckan från sidan, så den visas i första hand. Kamera 1 om kamera 2 saknas.
-    vids = (event or {}).get("videos", {}) if event and not event.get("blocked") else {}
-    cam = "cam2" if "cam2" in vids else "cam1" if "cam1" in vids else None
-    if cam:
-        link = CASE_PREFIX[lang] + event["id"]
-        still = event.get("img2") if cam == "cam2" else (event.get("card") or event.get("img"))
-        poster = f' poster="{html.escape(still)}"' if still else ""
-        video = (f'<figure class="lucka-video"><video src="{html.escape(vids[cam]["url"])}"{poster} controls playsinline muted preload="none" '
-                 f'aria-label="{e("d_lucka_video")}"></video><figcaption>{e("d_lucka_video")} '
-                 f'<a href="{link}">{e("d_lucka_video_link")} →</a></figcaption></figure>')
     steps = "".join(f'<li><b>{e(f"d_lucka_s{i}_t")}</b>{e(f"d_lucka_s{i}")}</li>' for i in range(1, 5))
     return (f'<section class="panel wide lucka" id="luckan" aria-labelledby="dLucka">'
             f'<h2 id="dLucka">{e("d_lucka")} <span class="lucka-tag">{e("d_lucka_tag")}</span></h2>'
-            f'<p class="lucka-lead">{e("d_lucka_lead")}</p>{video}'
+            f'<p class="lucka-lead">{e("d_lucka_lead")}</p>'
             f'<div class="lucka-problem"><h3 class="label">{e("d_lucka_problem")}</h3><p>{e("d_lucka_problem_text")}</p></div>'
             f'<div class="lucka-duo">{fig(False)}{fig(True)}</div>'
             f'<h3 class="label lucka-fixh">{e("d_lucka_fix")}</h3><ol class="steps">{steps}</ol>'

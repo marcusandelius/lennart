@@ -684,3 +684,17 @@ a.trailer:hover { border-color:var(--green); }
 .replay .rpangle[aria-pressed="false"] { color:var(--text); }
 .replay .rpangle .short { display:none; }
 @media (max-width:600px) { .replay .rpangle .long { display:none; } .replay .rpangle .short { display:inline; } }
+
+/* Incidenten med luckan (2026-12-01): märkt i loggen, och avsnittet under rapporten på besökets sida. */
+.evcard.incident { border-color:var(--amber-line); box-shadow:0 0 0 1px var(--amber-line); }
+.evcard.incident:hover { border-color:var(--amber); }
+.cardinc { position:absolute; left:.45rem; top:2.05rem; z-index:1; font-weight:700; font-size:.66rem; letter-spacing:.08em; padding:.22rem .45rem; border-radius:3px;
+  background:var(--amber); color:#1E1808; }
+@media (max-width:560px) { .cardinc { font-size:.58rem; top:1.75rem; } }
+.evrow.incident { box-shadow:inset 3px 0 0 var(--amber); }
+.inctag { font-style:normal; font-weight:700; letter-spacing:.08em; color:#1E1808; background:var(--amber); padding:0 .3rem; border-radius:3px; }
+.case .lucka { margin-top:1.25rem; }
+.case .lucka h2 { margin:0 0 .6rem; font-family:var(--mono); font-size:1.05rem; color:var(--green); letter-spacing:.04em; }
+.case .lucka p { margin:0 0 .6rem; }
+.noticelink { color:var(--amber); font-weight:700; white-space:nowrap; }
+.noticelink:hover { color:#FFE0A0; }

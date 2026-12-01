@@ -354,9 +354,10 @@
       </div>
       <div class="card" id="noticecard">
         <h2>Meddelande på startsidan</h2>
-        <p class="lead">Visas överst på lennart.cam, på både svenska och engelska sidan, tills du tar bort det. Till exempel "Nötterna är slut, åker och köper fler."</p>
+        <p class="lead">Visas överst på lennart.cam, på både svenska och engelska sidan, tills du tar bort det. Till exempel "Nötterna är slut, åker och köper fler." Med en länk visas "Se mer →" efter texten. Länken ska gå till en sida på lennart.cam, till exempel ett besök i loggen: /logg/…</p>
         <div class="noticeform">
           <input type="text" id="site_notice" maxlength="160" placeholder="Skriv ett meddelande …" aria-label="Meddelande på startsidan" autocomplete="off">
+          <input type="text" id="site_notice_link" maxlength="200" placeholder="Länk, valfri: /logg/63bbc6295d8ce50f" aria-label="Länk efter meddelandet" autocomplete="off">
           <button type="button" id="notice-save">Visa på startsidan</button>
           <button type="button" class="secondary" id="notice-clear">Ta bort</button>
         </div>
@@ -1192,6 +1193,7 @@
     if ($("calibAtime")) { calibTexts(); showSegments(); vTexts(); }
     $("stopOnly").hidden = S.doser_pause_ms === 0;
     if (document.activeElement !== $("site_notice")) $("site_notice").value = S.site_notice || "";
+    if (document.activeElement !== $("site_notice_link")) $("site_notice_link").value = S.site_notice_link || "";
     noticeStatus();
     luckaSaved(); tbChannelHint(); tbUsText();
     $("dispensehint360").textContent = S.doser_pause_ms === 0
@@ -1202,20 +1204,22 @@
   }
   // ---------- meddelande på startsidan ----------
   function noticeStatus() {
-    const v = (S.site_notice || "").trim(), el = $("site_notice");
-    $("notice-status").textContent = v ? `Visas nu: "${v}"` : "Inget meddelande visas.";
+    const v = (S.site_notice || "").trim(), el = $("site_notice"), link = (S.site_notice_link || "").trim();
+    $("notice-status").textContent = v ? `Visas nu: "${v}"${link ? ` med länk till ${link}` : ""}` : "Inget meddelande visas.";
     $("notice-clear").disabled = !v;
-    $("notice-save").disabled = el.value.trim() === v;
+    $("notice-save").disabled = el.value.trim() === v && $("site_notice_link").value.trim() === link;
     $("notice-count").textContent = `${el.value.length} / 160`;
   }
   async function saveNotice(text) {
-    const r = await save({ site_notice: text.trim() });
+    const r = await save({ site_notice: text.trim(), site_notice_link: text.trim() ? $("site_notice_link").value.trim() : "" });
     if (r) toast(text.trim() ? "Meddelandet visas på startsidan." : "Meddelandet är borttaget.", "ok");
   }
   $("site_notice").addEventListener("input", noticeStatus);
+  $("site_notice_link").addEventListener("input", noticeStatus);
+  $("site_notice_link").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveNotice($("site_notice").value); } });
   $("site_notice").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveNotice(e.target.value); } });
   $("notice-save").addEventListener("click", () => saveNotice($("site_notice").value));
-  $("notice-clear").addEventListener("click", () => { $("site_notice").value = ""; saveNotice(""); });
+  $("notice-clear").addEventListener("click", () => { $("site_notice").value = ""; $("site_notice_link").value = ""; saveNotice(""); });
 
   function watch(el) {
     el.addEventListener("change", () => {

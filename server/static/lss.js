@@ -42,9 +42,9 @@
     const play = hasVideo ? `<span class="thumbplay" aria-hidden="true">${PLAY_SVG}</span>` : "";
     const thumb = !withThumb ? "" : e.img ? `<span class="thumbwrap"><img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">${play}</span>`
       : `<span class="thumbwrap"><span class="thumb none">${e.blocked ? "■■■" : "—"}</span>${play}</span>`;
-    return `<li><a class="evrow ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
+    return `<li><a class="evrow ${denied ? "denied" : ""}${e.incident ? " incident" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
       + `<span class="time">${esc(clock(e.t))}</span>`
-      + `<span class="what"><b>${esc(what)}</b><small>${esc(ref)}</small></span>${chevron}</a></li>`;
+      + `<span class="what"><b>${esc(what)}</b><small>${e.incident ? `<i class="inctag">${esc(L.incident)}</i> ` : ""}${esc(ref)}</small></span>${chevron}</a></li>`;
   }
   // Ett kort i loggen (bara loggsidan): stor bild med AI-rutan, stämpel, klockslag och om klipp finns.
   function cardHtml(e) {
@@ -60,8 +60,10 @@
     const clip = cams ? `<span class="cardclip">${PLAY_SVG}${cams > 1 ? "CAM 01 + 02" : ""}</span>` : "";
     // Kamera 2:s bild i samma ögonblick, i hörnet som i livevyn.
     const pip = e.img2 ? `<span class="cardpip"><img src="${esc(e.img2)}" alt="" loading="lazy" width="480" height="270"><i>CAM 02</i></span>` : "";
-    return `<li><a class="evcard ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">`
-      + `<span class="cardimg">${img}${box}<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`
+    // Incidenten med luckan sticker ut: gul ram och märket INCIDENT (events.INCIDENT_EVENT).
+    const inc = e.incident ? `<span class="cardinc">${esc(L.incident)}</span>` : "";
+    return `<li><a class="evcard ${denied ? "denied" : ""}${e.incident ? " incident" : ""}" href="${esc(caseUrl(e.id))}">`
+      + `<span class="cardimg">${img}${box}<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>${inc}`
       + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
       // Har besöket fått ett namn står det överst, och vem det var flyttar ner till raden under (2026-12-01).
       + `<span class="cardmeta"><b>${esc(e.title || who)}</b><small>${e.title ? `${esc(who)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
@@ -773,6 +775,14 @@
         $("briefing").textContent = today.briefing[lang];
         $("s-nuts").textContent = num(today.nuts);
         $("noticetext").textContent = today.notice || "";
+        // Valfri länk efter meddelandet, till en sida på lennart.cam. Loggens adresser byts till engelska på /en.
+        if (today.notice_link) {
+          let href = today.notice_link.replace(/^https:\/\/lennart\.cam/, "");
+          if (lang === "en") href = href.replace(/^\/logg(\/|$)/, "/en/log$1").replace(/^\/om-lennart$/, "/en/about");
+          const a = document.createElement("a");
+          a.className = "noticelink"; a.href = href; a.textContent = `${L.notice_more} →`;
+          $("noticetext").append(" ", a);
+        }
         $("noticewrap").hidden = !today.notice;
         $("s-denied").textContent = num(today.denied);
         $("s-threat").textContent = L["threat_" + today.threat];
@@ -1038,6 +1048,8 @@
     const main = photo.querySelector(".evmain"), pipBox = photo.querySelector(".evpip"), pip = pipBox.querySelector("video");
     const label = c => L[c] || c.toUpperCase();
     let order = cams.slice();                       // order[0] är den stora bilden
+    // Incidenten med luckan börjar med kamera 2, som ser luckan från sidan (data-firstcam, 2026-12-01).
+    if (document.querySelector(".case")?.dataset.firstcam === "cam2" && cams.length > 1) order = ["cam2", "cam1"];
     function load(time) {
       const big = v[order[0]];
       main.src = big.url;

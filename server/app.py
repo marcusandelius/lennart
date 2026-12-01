@@ -293,7 +293,6 @@ class Handler(BaseHTTPRequestHandler):
         if page == "about":
             values["hw"] = webbplats.hw_list(lang)
             values["trailer"] = webbplats.trailer_section(lang)
-            values["lucka"] = webbplats.lucka_section(lang, events.get(webbplats.LUCKA_EVENT) if webbplats.LUCKA_EVENT else None)
             # Beskriv regeln som faktiskt används: med Ekorrkoll nämns dubbelkollen (detect.judge).
             values["how3"] = S["d_how3_check"] if settings.values.get("recog_method") == "ekorrkoll" else S["d_how3"]
         self._page(page, lang, title=title, description=desc, alt_path=alt, canonical=routes[page], body_values=values)
@@ -408,6 +407,7 @@ class Handler(BaseHTTPRequestHandler):
             if _today_cache["data"] is None or now - _today_cache["at"] > 2:
                 data = events.today(settings.values.get("guard_max_per_day", 20))
                 data["notice"] = settings.values["site_notice"].strip()
+                data["notice_link"] = settings.values["site_notice_link"].strip() if data["notice"] else ""
                 _today_cache["data"] = json.dumps(data, ensure_ascii=False).encode()
                 _today_cache["at"] = now
             self._send(200, _today_cache["data"], "application/json; charset=utf-8", "public, max-age=3")

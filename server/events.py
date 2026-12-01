@@ -21,6 +21,10 @@ from pathlib import Path
 
 import species
 
+# Besöket där Lennart bänder upp luckan (2026-12-01). Rapporten får avsnittet Incident: luckan, spelaren börjar
+# med kamera 2, och kortet i loggen märks INCIDENT (webbplats.case_values, static/lss.js).
+INCIDENT_EVENT = "63bbc6295d8ce50f"
+
 MAX_EVENTS = 5000            # äldre händelser och deras bilder tas bort
 MAX_IMAGE = 700_000
 KINDS = ("granted", "denied")
@@ -398,6 +402,7 @@ class EventStore:
                 "via": e.get("via", "cam1"),
                 "title": e.get("title", ""),
                 "featured": bool(e.get("featured")),
+                "incident": e["id"] == INCIDENT_EVENT,
                 # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
                 "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"],
                                  **({"pip": f"/media/e/{e['id']}-{cam}s.mp4"} if v.get("small") else {})}

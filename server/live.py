@@ -124,6 +124,7 @@ DEFAULTS = {
     "clips_max_gb": 20,          # så mycket klipp får ta plats på servern
     # Ett meddelande överst på startsidan, till exempel "Nötterna är slut". Tom text = inget meddelande.
     "site_notice": "",
+    "site_notice_link": "",      # valfri länk efter meddelandet: en sida på lennart.cam, t.ex. /logg/<id>
 }
 
 LIMITS = {
@@ -149,7 +150,7 @@ BOOL_KEYS = ("lucka_hold", "cam2_blur", "cam2_recog", "cam2_with_station", "cam2
 # Plockskivan drivs av ett 360°-servo (Marcus, 2026-11-27). Valet Vinkelservo togs bort 2026-12-01: valt av misstag
 # fick det 360°-servot att snurra i full fart. En sparad "vinkel" blir 360 när servern startar (tolerant()).
 DOSER_SERVOS = ("360",)
-TEXT_KEYS = {"site_notice": 160}  # fritext och hur många tecken den får vara
+TEXT_KEYS = {"site_notice": 160, "site_notice_link": 200}  # fritext och hur många tecken den får vara
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark"), "stream_quality": STREAM_QUALITIES,
@@ -184,6 +185,8 @@ def check_value(key: str, value) -> None:
             raise ValueError(f"{key} får vara högst {TEXT_KEYS[key]} tecken")
         if any(ord(c) < 32 or 0x7F <= ord(c) < 0xA0 for c in value):
             raise ValueError(f"{key} får inte innehålla radbrytningar eller styrtecken")
+        if key == "site_notice_link" and value.strip() and not re.match(r"^(https://lennart\.cam)?/(?!/)[A-Za-z0-9/._#?=&-]*$", value.strip()):
+            raise ValueError("Länken ska gå till en sida på lennart.cam, till exempel /logg/63bbc6295d8ce50f")
     elif key in BOOL_KEYS:
         if not isinstance(value, bool):
             raise ValueError(f"{key} ska vara sant eller falskt")
