@@ -30,7 +30,7 @@ REPO_URL = "https://github.com/marcusandelius/lennart"
 # Länken till trailern (publicerad 2026-11-30). Tom = platshållaren KOMMER SNART.
 TRAILER_URL = "https://youtu.be/sU3NMdMlPzM"
 # Händelsen i loggen där Lennart bänder upp luckan (id ur adressen /logg/<id>). Tom = ingen video i avsnittet.
-LUCKA_EVENT = ""
+LUCKA_EVENT = "0b39613b9b4326c1"
 
 ROUTES = {
     "live": {"sv": "/", "en": "/en"},
@@ -604,11 +604,14 @@ def lucka_section(lang: str, event: dict | None = None) -> str:
                 f'<div class="lucka-cutbox">{svg(after)}<p>{e("d_lucka_" + k + "_cut")}</p></div></figure>')
 
     video = ""
-    v = (event or {}).get("videos", {}).get("cam1") if event and not event.get("blocked") else None
-    if v:
+    # Kamera 2 ser luckan från sidan, så den visas i första hand. Kamera 1 om kamera 2 saknas.
+    vids = (event or {}).get("videos", {}) if event and not event.get("blocked") else {}
+    cam = "cam2" if "cam2" in vids else "cam1" if "cam1" in vids else None
+    if cam:
         link = CASE_PREFIX[lang] + event["id"]
-        poster = f' poster="{html.escape(event["card"] or event["img"] or "")}"' if (event.get("card") or event.get("img")) else ""
-        video = (f'<figure class="lucka-video"><video src="{html.escape(v["url"])}"{poster} controls playsinline muted preload="none" '
+        still = event.get("img2") if cam == "cam2" else (event.get("card") or event.get("img"))
+        poster = f' poster="{html.escape(still)}"' if still else ""
+        video = (f'<figure class="lucka-video"><video src="{html.escape(vids[cam]["url"])}"{poster} controls playsinline muted preload="none" '
                  f'aria-label="{e("d_lucka_video")}"></video><figcaption>{e("d_lucka_video")} '
                  f'<a href="{link}">{e("d_lucka_video_link")} →</a></figcaption></figure>')
     steps = "".join(f'<li><b>{e(f"d_lucka_s{i}_t")}</b>{e(f"d_lucka_s{i}")}</li>' for i in range(1, 5))
