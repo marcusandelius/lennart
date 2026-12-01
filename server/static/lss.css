@@ -703,3 +703,8 @@ a.trailer:hover { border-color:var(--green); }
 .notice.alert .noticelabel { color:var(--red-text); }
 .notice.alert .noticelabel::before { background:var(--red); box-shadow:0 0 0 3px rgba(255,107,92,.2); }
 .notice.alert .noticelink { color:var(--red-text); }
+/* På incidentens rapport räcker rubriken och klippet: faktarutan och rapporttexten döljs, så att avsnittet
+   om luckan kommer direkt efter, och Dela hamnar längst ner (2026-12-01). */
+.case.incident .paper .facts, .case.incident .paper .report, .case.incident .paper .note { display:none; }
+.case.incident .lucka { margin-top:1rem; }
+.case.incident .actions { margin-top:1rem; }

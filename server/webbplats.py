@@ -559,6 +559,7 @@ def case_values(e: dict, lang: str, older: str | None = None, newer: str | None 
     incident = e["id"] == events.INCIDENT_EVENT
     values["incident"] = lucka_section(lang) if incident else ""
     values["firstcam"] = "cam2" if incident else ""     # spelaren börjar med kamera 2, som ser luckan
+    values["caseclass"] = " incident" if incident else ""   # utan faktarutan, och Dela längst ner (lss.css)
     return title, report, values
 
 
