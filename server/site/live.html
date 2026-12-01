@@ -64,17 +64,13 @@
     </section>
 
     <section class="screenbox" aria-labelledby="screenRubrik">
-      <h2 class="label" id="screenRubrik">{{t:screen_label}}</h2>
-      <div class="screentabs" id="screentabs" role="tablist" aria-label="{{t:screen_label}}" hidden>
-        <button type="button" role="tab" id="tab-screen" aria-selected="true">{{t:tab_screen}}</button>
-        <button type="button" role="tab" id="tab-hl" aria-selected="false">{{t:tab_hl}}</button>
+      <div class="screenhead">
+        <h2 class="label" id="screenRubrik">{{t:screen_label}}</h2>
+        <a class="hlbtn" id="hlbtn" href="{{v:log}}#highlights">{{t:hl_btn}}</a>
       </div>
       <div class="housefront" aria-live="polite" aria-atomic="true">
         <div class="stamp waiting" id="stamp"><p class="big" id="stampbig"><span>&nbsp;</span></p>
-          <video class="hlv" id="hlv" muted playsinline disablepictureinpicture preload="none" aria-hidden="true" hidden></video>
-          <div class="hlpip" id="hlpip" hidden><video id="hlpipv" muted playsinline disablepictureinpicture preload="none" aria-hidden="true"></video><span>CAM 02</span></div>
-          <span class="hlbadge" id="hlbadge" hidden>{{t:hl_badge}}</span>
-          <a class="hltag" id="hltag" hidden></a></div>
+</div>
       </div>
       <p class="sub" id="stampsub">&nbsp;</p>
     </section>

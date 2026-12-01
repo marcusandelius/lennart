@@ -639,36 +639,12 @@ a.trailer:hover { border-color:var(--green); }
 .casevote { margin:.9rem 0 0; padding:.7rem .9rem; border:1px solid var(--green-line); border-radius:var(--radius); background:var(--green-row); font-size:.95rem; }
 .casevote[hidden] { display:none; }
 .casevote a { font-family:var(--mono); font-weight:700; color:var(--green); white-space:nowrap; }
-/* Skärmen på huset: highlight inne i skärmen */
-.stamp .hlv { position:absolute; inset:7px; width:calc(100% - 14px); height:calc(100% - 14px); object-fit:cover; z-index:0; }
-.stamp .hlv[hidden], .stamp .hltag[hidden] { display:none; }
-.stamp.hl .big { visibility:hidden; }
-.stamp .hltag { position:absolute; left:12px; bottom:12px; z-index:2; font-family:var(--mono); font-weight:700; font-size:.68rem; letter-spacing:.06em;
-  color:#04140A; background:var(--green); padding:.15rem .4rem; border-radius:3px; text-decoration:none; }
-.stamp .hltag:hover { text-decoration:underline; }
 /* Loggen: highlights överst */
 .hlstrip h2 { display:flex; align-items:baseline; justify-content:space-between; }
 .hlstrip .hlall { font-size:.72rem; letter-spacing:.04em; color:var(--green); text-transform:none; }
 @media (max-width:600px) { .rppip { width:38%; top:30px; } }
-/* highlight på skärmen på huset: gul skylt och gul ram, som REPRIS i livebilden */
-.stamp .hlbadge { position:absolute; left:12px; top:12px; z-index:2; font-family:var(--mono); font-weight:700; font-size:.72rem; letter-spacing:.12em;
-  color:#04140A; background:var(--amber); padding:.2rem .5rem; border-radius:3px; }
-.stamp .hlbadge[hidden] { display:none; }
-.stamp.hl { box-shadow:inset 0 0 0 7px #1A1A1A, 0 0 0 2px var(--amber); }
-.stamp.hl .hltag { background:rgba(6,18,11,.85); color:var(--green); }
-.screenbox .label.hlhead { color:var(--amber); }
-/* Skärmen på huset: flikarna SKÄRMEN och HIGHLIGHTS */
-.sr-only { position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-.screentabs { display:flex; gap:.25rem; }
-.screentabs[hidden] { display:none; }
-.screentabs button { font-family:var(--mono); font-weight:700; font-size:.72rem; letter-spacing:.16em; padding:.35rem .7rem; border-radius:6px 6px 0 0;
-  border:1px solid transparent; border-bottom:0; background:none; color:var(--dim); cursor:pointer; }
-.screentabs button:hover { color:var(--text); }
-.screentabs button[aria-selected="true"] { color:var(--green); border-color:var(--line-2); background:var(--panel); }
-.screentabs #tab-hl[aria-selected="true"] { color:var(--amber); }
-/* kamera 2 i hörnet av highlight-klippet på skärmen på huset */
-.stamp .hlpip { position:absolute; right:12px; top:12px; z-index:2; width:36%; aspect-ratio:16 / 9; border:1.5px solid var(--bright); border-radius:4px;
-  overflow:hidden; background:#000; box-shadow:0 4px 10px rgba(0,0,0,.5); }
-.stamp .hlpip[hidden] { display:none; }
-.stamp .hlpip video { width:100%; height:100%; object-fit:cover; display:block; }
-.stamp .hlpip span { position:absolute; left:3px; top:3px; font-family:var(--mono); font-weight:700; font-size:.55rem; letter-spacing:.06em; color:var(--bright); background:rgba(0,0,0,.6); padding:1px 3px; }
+/* Skärmen på huset: rubriken och knappen HIGHLIGHTS till höger */
+.screenhead { display:flex; align-items:center; justify-content:space-between; gap:.6rem; min-height:32px; }
+.hlbtn { display:inline-flex; align-items:center; text-decoration:none; font-family:var(--mono); font-weight:700; font-size:.72rem; letter-spacing:.12em; padding:.4rem .75rem; border-radius:6px;
+  border:1px solid var(--amber); background:var(--amber); color:#04140A; cursor:pointer; white-space:nowrap; }
+.hlbtn:hover, .hlbtn:focus-visible { background:#FFD98A; }
