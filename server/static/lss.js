@@ -187,7 +187,8 @@
       });
       // Nedräkning: dagar kvar till och med 13 december (data-end är midnatt efter sista dagen)
       const left = Math.ceil((Number(box.dataset.end) - Date.now()) / 86400000);
-      $("voteleft").textContent = left <= 1 ? L.vote_last : fmt(L.vote_days, { n: left });
+      // Nedräkningen syns först de sista fem dagarna (Marcus, 2026-12-01)
+      $("voteleft").textContent = left <= 1 ? L.vote_last : left <= 5 ? fmt(L.vote_days, { n: left }) : "";
       // Dela: telefonens egen delningsmeny, annars kopieras länken
       const share = $("voteshare"), label = share.querySelector("span"), orig = label.textContent;
       share.addEventListener("click", async () => {
