@@ -62,7 +62,7 @@ def _now() -> str:
 def _clean(raw: dict) -> dict:
     """Bara kända fält med rimliga värden (från fil eller från stationens kopia)."""
     out = {}
-    for key in ("sessions", "peak", "visitors", "vote_clicks", "vote_unique"):
+    for key in ("sessions", "peak", "visitors", "vote_clicks", "vote_unique", "peak_rev"):
         v = raw.get(key)
         if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 9:
             out[key] = v
@@ -94,6 +94,11 @@ class ViewerStats:
                 self.fresh = False
         except (OSError, ValueError, AttributeError):
             pass
+        # 2026-12-02: rekordet Flest samtidigt (33) var för högt, från tiden då omladdningar räknades som nya
+        # besökare. Det nollställs en gång och mäts om från början (Marcus). peak_rev gör att det bara sker en gång.
+        if not self.fresh and self.values.get("peak_rev", 0) < 1:
+            self.values["peak"], self.values["peak_at"], self.values["peak_rev"] = 0, None, 1
+            self._write()
 
     def session(self, sid: str | None) -> None:
         """Räkna en visning, en gång per sid-id."""

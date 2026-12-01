@@ -254,8 +254,12 @@
         $("rptime").textContent = shortStamp(e.t).toUpperCase();
         const rpcap = $("rpcap");
         rpcap.href = caseUrl(e.id);
-        rpcap.textContent = e.title ? `${e.title} · ${L.replay_see} →` : `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
+        // På mobilen utan "Se besöket", så att texten får plats bredvid knappen Byt vinkel. Hela texten är länken.
+        const see = innerWidth > 600 ? ` · ${L.replay_see}` : "";
+        rpcap.textContent = e.title ? `${e.title}${see} →` : `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut}${see} →`;
         rp.box.hidden = false;
+        // Texterna nere till vänster får inte gå in under knappen nere till höger (--rpbtn i lss.css).
+        rp.box.style.setProperty("--rpbtn", two ? `${rp.angle.offsetWidth + 16}px` : "0px");
         if (other) { rp.pip.currentTime = rp.main.currentTime + offset; rp.pip.play().catch(() => {}); }
         const len = left ?? RP_LEN, bar = $("rpbar");
         bar.style.transition = "none"; bar.style.width = `${(1 - len / RP_LEN) * 100}%`; void bar.offsetWidth;
@@ -843,6 +847,18 @@
     let kind = "", oldest = null, loading = false;
     const list = $("loglist"), more = $("logmore");
     const groups = new Map();    // dag -> <ul>
+    // Pass (2026-12-02): besök med högst PASS_GAP_S mellan sig hör till samma pass. Ett pass med fler än PASS_SHOW
+    // besök visar de PASS_SHOW senaste, plus incidenter, namngivna och utvalda besök, och resten fälls ut med en knapp.
+    const PASS_GAP_S = 15 * 60, PASS_SHOW = 4;
+    function passUpdate(p) {
+      const items = [...p.ul.children], n = items.length;
+      p.head.hidden = n < 3;
+      if (n >= 3) p.head.firstChild.textContent = fmt(L.pass, { from: clock(p.first), to: clock(p.last) }) + " · " + (n === 1 ? L.sum_visit_one : fmt(L.sum_visits, { n }));
+      items.forEach((li, i) => { li.hidden = !p.open && n > PASS_SHOW && i >= PASS_SHOW && !li.dataset.keep; });
+      p.btn.hidden = n <= PASS_SHOW || items.every(li => !li.hidden && !p.open);
+      p.btn.textContent = p.open ? L.pass_less : fmt(L.pass_more, { n });
+      p.btn.setAttribute("aria-expanded", String(p.open));
+    }
     function dayTitle(t) {
       const k = dayKey(t), now = Date.now() / 1000;
       if (k === dayKey(now)) return L.today;
@@ -882,12 +898,25 @@
           if (!g) {
             const sec = document.createElement("section");
             sec.className = "daygroup";
-            sec.innerHTML = `<h2 class="label">${esc(dayTitle(e.t))}<span class="daysum"></span></h2><ul class="cards"></ul>`;
+            sec.innerHTML = `<h2 class="label">${esc(dayTitle(e.t))}<span class="daysum"></span></h2>`;
             list.append(sec);
-            g = { ul: sec.querySelector("ul"), sum: sec.querySelector(".daysum"), v: 0, n: 0, d: 0 };
+            g = { sec, pass: null, sum: sec.querySelector(".daysum"), v: 0, n: 0, d: 0 };
             groups.set(k, g);
           }
-          g.ul.insertAdjacentHTML("beforeend", cardHtml(e));
+          // Händelserna kommer nyast först: ett nytt pass börjar när det är mer än PASS_GAP_S till det förra besöket.
+          if (!g.pass || g.pass.first - e.t > PASS_GAP_S) {
+            const box = document.createElement("div");
+            box.className = "pass";
+            box.innerHTML = `<h3 class="passhead" hidden><span></span></h3><ul class="cards"></ul><button type="button" class="btn passmore" hidden></button>`;
+            g.sec.append(box);
+            g.pass = { ul: box.querySelector("ul"), head: box.querySelector(".passhead"), btn: box.querySelector(".passmore"), first: e.t, last: e.t, open: false };
+            const p = g.pass;
+            p.btn.addEventListener("click", () => { p.open = !p.open; passUpdate(p); if (!p.open) box.scrollIntoView({ block: "nearest" }); });
+          }
+          g.pass.ul.insertAdjacentHTML("beforeend", cardHtml(e));
+          if (e.incident || e.title || e.featured) g.pass.ul.lastElementChild.dataset.keep = "1";
+          g.pass.first = e.t;
+          passUpdate(g.pass);
           // Summering för dagen, av de händelser som visas
           if (e.kind === "denied") g.d++; else g.v++;
           if (e.nut) g.n++;
@@ -1178,23 +1207,6 @@
       const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
       return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
     };
-    const THR = lang === "sv"
-      ? ["för låg spänning nu", "strypt nu", "nära temperaturgränsen nu", "spänningen har varit för låg", "har strypts sedan start", "har nått temperaturgränsen sedan start", "kod"]
-      : ["undervoltage now", "throttled now", "near the temperature limit now", "undervoltage has occurred", "throttled since boot", "hit the temperature limit since boot", "code"];
-    function throttle(hex) {
-      if (hex == null) return "–";
-      const v = parseInt(hex, 16);
-      if (Number.isNaN(v)) return "–";
-      if (v === 0) return L.no;
-      const p = [];
-      if (v & 0x1) p.push(THR[0]);
-      if (v & 0x4) p.push(THR[1]); else if (v & 0x8) p.push(THR[2]);
-      if (!(v & 0xF)) {
-        if (v & 0x10000) p.push(THR[3]);
-        if (v & 0x40000) p.push(THR[4]); else if (v & 0x80000) p.push(THR[5]);
-      }
-      return p.length ? p.join(", ") : `${THR[6]} ${hex}`;
-    }
     async function status() {
       try {
         const s = await getJSON("/api/status"), rep = s.report || {};
@@ -1208,7 +1220,6 @@
         $("net").textContent = rep.network || "–";
         $("uptime").textContent = duration(rep.uptime_s);
         $("version").textContent = rep.version || "–";
-        $("throttle").textContent = throttle(rep.throttled);
         $("msg").textContent = rep.message || "";
         $("msg").hidden = $("msg-label").hidden = !rep.message;
       } catch (e) { $("state").textContent = L.test_noserver; }

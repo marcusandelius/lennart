@@ -114,7 +114,7 @@ ALLOWED_FIELDS = {
 }
 LONG_FIELDS = ("message", "servo_info", "guard_info", "recording_info", "display_info", "demo_info", "runner_info", "stream_info")
 # Visas bara i adminvyn. Wifinätets namn kan avslöja var stationen står.
-PRIVATE_FIELDS = ("wifi", "runner", "runner_info")
+PRIVATE_FIELDS = ("wifi", "runner", "runner_info", "throttled")   # strypningen bara i adminvyn (2026-12-02)
 
 HERE = Path(__file__).parent
 PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("demo", "admin", "login", "clips", "kamera2", "tv")}

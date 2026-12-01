@@ -1,6 +1,6 @@
 /* Huset i 3D på sidan Om Lennart.
 
-   Modellen (version 9, se tools/house_model.py) och three.js r128 hämtas först när besökaren trycker
+   Modellen (version 9 med luckan i version 12 och sargen, se tools/house_model.py och tools/house_model_lucka.py) och three.js r128 hämtas först när besökaren trycker
    på knappen, så att sidan förblir lätt. Båda ligger på vår egen server och skickas gzip-komprimerade.
    Dra för att snurra, scrolla eller nyp för att zooma. Huset snurrar sakta av sig självt tills man
    rör det (inte om webbläsaren ber om mindre rörelse). */

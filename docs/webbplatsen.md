@@ -99,7 +99,7 @@ Gamla adresser som `/admin#luckan` och `/admin#wifi` leder till rätt flik. Pane
 
 ## Huset i 3D
 
-Om Lennart visar 3D-modellen av huset, version 9 (med plockskivan), från förhandsgranskningen i claude.ai. `tools/house_model.py` gör om delarna till `server/static/model/house.json` och `house.bin.gz` (16-bitars hörn och index, ca 1,3 MB komprimerat). Visaren är `server/static/house3d.js` med three.js r128 (`server/static/vendor/`, MIT). Allt ligger på vår egen server och skickas gzip-komprimerat. Sidan visar först en bild av huset (`house-poster.jpg`). Modellen hämtas när besökaren trycker **Visa i 3D**. Den snurrar sakta tills man rör den. Det går att dra, zooma och lyfta av taket.
+Om Lennart visar 3D-modellen av huset, version 9 (med plockskivan), från förhandsgranskningen i claude.ai. Sedan 2026-12-02 har modellen den nya luckan (version 12) och sargen runt skålen: `tools/house_model_lucka.py` byter de delarna i `house.json` och `house.bin.gz` och lämnar resten orört, och `house-poster.jpg` är tagen om från samma vinkel. `tools/house_model.py` gör om delarna till `server/static/model/house.json` och `house.bin.gz` (16-bitars hörn och index, ca 1,3 MB komprimerat). Visaren är `server/static/house3d.js` med three.js r128 (`server/static/vendor/`, MIT). Allt ligger på vår egen server och skickas gzip-komprimerat. Sidan visar först en bild av huset (`house-poster.jpg`). Modellen hämtas när besökaren trycker **Visa i 3D**. Den snurrar sakta tills man rör den. Det går att dra, zooma och lyfta av taket.
 
 Utöver modellen ritar visaren (inte i 3D-filerna): **skärmen** bakom glaset, som växlar mellan VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED och ACCESS DENIED i stationens stil, **kameran** (kretskort, linsfattning och glas) bakom gavelfönstret, och en **kabel** som kommer ut ur ett hål på baksidan, ringlar över gräset och försvinner ner i mörkret utanför golvskivan. Baksidan visar med flit bara ett hål: de andra (Ø16, ventilationen, öppningen och skruvhålen) täcks av proppar i väggens färg. Den riktiga stationen har fler hål.
 
@@ -201,3 +201,11 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 **Länk i meddelandet på startsidan** (sedan 2026-12-01): bredvid meddelandet i kontrollrummet finns ett fält för en valfri länk. Med en länk visas "Se mer →" efter texten. Länken ska gå till en sida på lennart.cam, `/…` eller `https://lennart.cam/…`, och loggens adresser byts till engelska på den engelska sidan (`site_notice_link`).
 
 **Rubrik på meddelandet** (sedan 2026-12-01): i kontrollrummet väljs rubriken före meddelandet: Meddelande, Incident, Nyhet, Uppdatering eller Varning (på engelska Notice, Incident, News, Update, Warning). Incident och Varning visas i rött, de andra i gult (`site_notice_kind`).
+
+**Loggen i pass** (sedan 2026-12-02): besök med högst 15 minuter mellan sig samlas i ett pass. Har passet fler än fyra besök visas de fyra senaste, plus incidenter, namngivna och utvalda besök, och resten fälls ut med **Visa alla N besök**. Pass med minst tre besök får en rubrik, till exempel *PASS 09.14–10.01 · 17 besök* (`logPage` i `server/static/lss.js`).
+
+**Startsidan på datorn** (sedan 2026-12-02): Briefing, Nötter i dag och Incidentloggen ligger under Besökare i vänstra spalten (`.today` i `live.html`). På mobilen kommer de i samma ordning som förut.
+
+**Strypningen** (för låg spänning hos Pi:n) visas bara i kontrollrummet sedan 2026-12-02, inte på Om Lennart och inte i `/api/status`.
+
+**Flest samtidigt** nollställdes en gång 2026-12-02 (`peak_rev` i `server/stats.py`): rekordet 33 kom från tiden då omladdningar räknades som nya besökare. Det mäts om från början.
