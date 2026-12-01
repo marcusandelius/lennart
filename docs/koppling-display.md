@@ -72,6 +72,10 @@ Waveshares wiki anger VSYS som strömingång och driftspänningen 2,6–5,5 V (e
 
 Står GP-namnen tryckta på kortet gäller de framför den här listan.
 
+![Skärmkortet bakifrån med USB-änden uppåt: de sju signalkablarna i vänstra raden (stift 11–17) och den röda 3,3 V-kabeln på VSYS, andra stiftet uppifrån i högra raden](bilder/rod-sladd-skarm.png)
+
+Bilden är ritad efter tabellen ovan, inte fotograferad. Ritad 2026-12-01 när den röda kabeln hade lossnat.
+
 ## Testa från adminvyn
 
 I fliken **Skärmen** i adminvyn på lennart.cam väljer du vad skärmen visar: **kamerabilden**, **ACCESS GRANTED** (mörkgrön bakgrund) eller **ACCESS DENIED** (mörkröd bakgrund). De ser ut som i filmtrailern: två rader i fet Liberation Mono, ritade av `access_screen()` i `pi/main.py`. Läget **Igenkänning** är stationen på riktigt: VÄNTAR PÅ BESÖKARE…, ACCESS GRANTED med lucka och nöt för en ekorre, och ACCESS DENIED för fåglar och andra djur. Se [igenkanning.md](igenkanning.md#vakten-igenkänningen-i-stationen-sedan-2026-11-28). Läget **Väntar på besökare** visar "VÄNTAR PÅ BESÖKARE…" i grönt på nästan svart, också som i trailern.
