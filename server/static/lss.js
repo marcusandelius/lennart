@@ -266,10 +266,12 @@
         replayFail(token);
       };
       rp.main.onended = () => replayNext(token);
+      rp.main.onwaiting = () => { if (!rp.pip.paused) rp.pip.pause(); };   // den lilla väntar när den stora buffrar
       startMain(v[mainCam].url);
       if (other) {
         rp.pipBox.hidden = true;                      // visas först när den spelar, i takt med den stora
         rp.pip.onplaying = () => {
+          release();
           if (token !== replayToken || !rp.pipBox.hidden) return;
           const want = rp.main.currentTime + offset;
           if (Math.abs(rp.pip.currentTime - want) > SYNC_TOL) {
@@ -279,6 +281,14 @@
         };
         rp.pip.onloadedmetadata = () => { rp.pip.currentTime = Math.max(0, rp.main.currentTime + offset); if (started) rp.pip.play().catch(() => {}); };
         rp.pip.onerror = () => { rp.pipBox.hidden = true; rp.pip.removeAttribute("src"); };
+        // Buffrar den lilla väntar den stora, högst 3 s (samma som i loggens spelare).
+        let held = false, holdTimer = null;
+        const release = () => { if (!held) return; held = false; clearTimeout(holdTimer); if (token === replayToken) rp.main.play().catch(() => {}); };
+        rp.pip.onwaiting = () => {
+          if (token !== replayToken || rp.pipBox.hidden || rp.main.paused) return;
+          held = true; rp.main.pause(); clearTimeout(holdTimer); holdTimer = setTimeout(release, 3000);
+        };
+        rp.pip.oncanplay = release;
         rp.pip.src = v[other].pip || v[other].url; rp.pip.load();   // den lätta kopian när den finns
       } else { rp.pipBox.hidden = true; rp.pip.onerror = null; rp.pip.removeAttribute("src"); }
       // Spelar den stora inte inom 20 s: nästa klipp.
@@ -290,8 +300,9 @@
         if (token !== replayToken || !started || !rp.pip.getAttribute("src") || rp.pip.readyState < 1 || rp.pip.seeking) return;
         const want = rp.main.currentTime + offset;
         if (Math.abs(rp.pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { rp.pip.currentTime = want; lastSeek = Date.now(); }
-        if (!rp.main.paused && rp.pip.paused) rp.pip.play().catch(() => {});
-        else if (rp.main.paused && !rp.pip.paused) rp.pip.pause();
+        const running = !rp.main.paused && rp.main.readyState >= 3;   // inte medan den stora buffrar
+        if (running && rp.pip.paused) rp.pip.play().catch(() => {});
+        else if (!running && !rp.pip.paused) rp.pip.pause();
       }, 500) : null;
     }
     // Ett klipp gick inte att spela: vänta lite och ta nästa. Går tre i rad (eller alla) inte att spela
@@ -315,7 +326,7 @@
       replayOn = false; replayToken++;
       clearTimeout(replayTimer); clearInterval(replaySync);
       rp.box.hidden = true;
-      for (const el of [rp.main, rp.pip]) { el.onloadedmetadata = el.onerror = el.onended = el.onseeked = el.onplaying = null; el.pause(); el.removeAttribute("src"); el.load(); }
+      for (const el of [rp.main, rp.pip]) { el.onloadedmetadata = el.onerror = el.onended = el.onseeked = el.onplaying = el.onwaiting = el.oncanplay = null; el.pause(); el.removeAttribute("src"); el.load(); }
     }
     let hlsLoading = null;
     function loadHls() {
@@ -1016,7 +1027,10 @@
       const wall = v[order[0]].start + main.currentTime, want = wall - v[order[1]].start;
       if (want < 0 || want > (pip.duration || v[order[1]].dur)) { pip.pause(); return; }
       if (!pip.seeking && Math.abs(pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
-      if (main.paused !== pip.paused) main.paused ? pip.pause() : pip.play().catch(() => {});
+      // Den lilla spelar bara när den stora verkligen spelar, inte medan den buffrar.
+      const running = !main.paused && main.readyState >= 3;
+      if (running && pip.paused) pip.play().catch(() => {});
+      else if (!running && !pip.paused) pip.pause();
     }
     // Gick klippet inte att hämta (nätet, eller ett svar som Safari inte godtar): försök igen två gånger
     // med en ny adress. Går den stora ändå inte visas en förklaring i stället för en överstruken knapp.
@@ -1047,6 +1061,20 @@
     });
     pip.addEventListener("waiting", () => { firstPlay = true; });
     pip.addEventListener("emptied", () => { firstPlay = true; });
+    // De två bilderna väntar på varandra (2026-12-01). Buffrar den stora pausas den lilla direkt, i stället
+    // för att fortsätta och hamna före (så blev det vid första besöket, när kamera 1 laddades segt). Buffrar den
+    // lilla väntar den stora, men högst 3 s, så att en seg liten bild aldrig håller upp klippet.
+    let heldByPip = false, holdTimer = null;
+    const release = () => { if (!heldByPip) return; heldByPip = false; clearTimeout(holdTimer); main.play().catch(() => {}); };
+    main.addEventListener("waiting", () => { if (order[1] && !pip.paused) pip.pause(); });
+    main.addEventListener("playing", () => { lastSeek = 0; sync(); });
+    pip.addEventListener("waiting", () => {
+      if (pipBox.hidden || main.paused || main.seeking) return;
+      heldByPip = true; main.pause();
+      clearTimeout(holdTimer); holdTimer = setTimeout(release, 3000);
+    });
+    pip.addEventListener("canplay", release);
+    pip.addEventListener("playing", release);
     main.addEventListener("timeupdate", sync);
     main.addEventListener("play", sync);
     main.addEventListener("pause", sync);
