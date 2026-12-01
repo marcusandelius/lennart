@@ -198,3 +198,5 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 - **Status:** texten `d_lucka_status_text` (och `d_lucka_tag`) ändras när luckan har provats mot Lennart.
 
 **Länk i meddelandet på startsidan** (sedan 2026-12-01): bredvid meddelandet i kontrollrummet finns ett fält för en valfri länk. Med en länk visas "Se mer →" efter texten. Länken ska gå till en sida på lennart.cam, `/…` eller `https://lennart.cam/…`, och loggens adresser byts till engelska på den engelska sidan (`site_notice_link`).
+
+**Rubrik på meddelandet** (sedan 2026-12-01): i kontrollrummet väljs rubriken före meddelandet: Meddelande, Incident, Nyhet, Uppdatering eller Varning (på engelska Notice, Incident, News, Update, Warning). Incident och Varning visas i rött, de andra i gult (`site_notice_kind`).

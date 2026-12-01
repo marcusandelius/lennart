@@ -775,6 +775,9 @@
         $("briefing").textContent = today.briefing[lang];
         $("s-nuts").textContent = num(today.nuts);
         $("noticetext").textContent = today.notice || "";
+        const kind = today.notice_kind || "meddelande";      // rubriken: MEDDELANDE, INCIDENT, NYHET …
+        $("noticelabel").textContent = L["nk_" + kind] || L.nk_meddelande;
+        $("notice").classList.toggle("alert", kind === "incident" || kind === "varning");
         // Valfri länk efter meddelandet, till en sida på lennart.cam. Loggens adresser byts till engelska på /en.
         if (today.notice_link) {
           let href = today.notice_link.replace(/^https:\/\/lennart\.cam/, "");

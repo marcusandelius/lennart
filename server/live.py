@@ -124,6 +124,7 @@ DEFAULTS = {
     "clips_max_gb": 20,          # så mycket klipp får ta plats på servern
     # Ett meddelande överst på startsidan, till exempel "Nötterna är slut". Tom text = inget meddelande.
     "site_notice": "",
+    "site_notice_kind": "meddelande",  # rubriken före meddelandet, se NOTICE_KINDS
     "site_notice_link": "",      # valfri länk efter meddelandet: en sida på lennart.cam, t.ex. /logg/<id>
 }
 
@@ -150,11 +151,13 @@ BOOL_KEYS = ("lucka_hold", "cam2_blur", "cam2_recog", "cam2_with_station", "cam2
 # Plockskivan drivs av ett 360°-servo (Marcus, 2026-11-27). Valet Vinkelservo togs bort 2026-12-01: valt av misstag
 # fick det 360°-servot att snurra i full fart. En sparad "vinkel" blir 360 när servern startar (tolerant()).
 DOSER_SERVOS = ("360",)
+# Rubriken före meddelandet på startsidan (2026-12-01). Incident och Varning visas i rött.
+NOTICE_KINDS = ("meddelande", "incident", "nyhet", "uppdatering", "varning")
 TEXT_KEYS = {"site_notice": 160, "site_notice_link": 200}  # fritext och hur många tecken den får vara
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark"), "stream_quality": STREAM_QUALITIES,
-           "recog_method": ("topp", "ekorrpoang", "ekorrkoll"), "recog_model": RECOG_MODELS, "cam2_rotation": CAMERA_ROTATIONS}
+           "recog_method": ("topp", "ekorrpoang", "ekorrkoll"), "recog_model": RECOG_MODELS, "cam2_rotation": CAMERA_ROTATIONS, "site_notice_kind": NOTICE_KINDS}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
 DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",

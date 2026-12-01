@@ -698,3 +698,8 @@ a.trailer:hover { border-color:var(--green); }
 .case .lucka p { margin:0 0 .6rem; }
 .noticelink { color:var(--amber); font-weight:700; white-space:nowrap; }
 .noticelink:hover { color:#FFE0A0; }
+/* Meddelandets rubrik Incident eller Varning: rött i stället för gult (2026-12-01). */
+.notice.alert { border-color:var(--red-row-line); border-left-color:var(--red); background:var(--red-bg); }
+.notice.alert .noticelabel { color:var(--red-text); }
+.notice.alert .noticelabel::before { background:var(--red); box-shadow:0 0 0 3px rgba(255,107,92,.2); }
+.notice.alert .noticelink { color:var(--red-text); }

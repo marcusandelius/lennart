@@ -189,6 +189,7 @@
   /* Wifi */
   .noticeform { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
   .noticeform input[type=text] { flex:1 1 18rem; max-width:none; }
+  .noticeform select { flex:0 0 auto; }
   input[type=text], input[type=password] { font:inherit; padding:.45rem .65rem; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); width:100%; max-width:20rem; }
   .netlist { list-style:none; margin:0; padding:0; display:grid; gap:.4rem; }
   .netlist li { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; padding:.6rem .8rem; border-radius:10px; background:var(--paper); border:1px solid var(--line); }
@@ -356,6 +357,10 @@
         <h2>Meddelande på startsidan</h2>
         <p class="lead">Visas överst på lennart.cam, på både svenska och engelska sidan, tills du tar bort det. Till exempel "Nötterna är slut, åker och köper fler." Med en länk visas "Se mer →" efter texten. Länken ska gå till en sida på lennart.cam, till exempel ett besök i loggen: /logg/…</p>
         <div class="noticeform">
+          <select id="site_notice_kind" aria-label="Rubrik före meddelandet">
+            <option value="meddelande">Meddelande</option><option value="incident">Incident</option><option value="nyhet">Nyhet</option>
+            <option value="uppdatering">Uppdatering</option><option value="varning">Varning</option>
+          </select>
           <input type="text" id="site_notice" maxlength="160" placeholder="Skriv ett meddelande …" aria-label="Meddelande på startsidan" autocomplete="off">
           <input type="text" id="site_notice_link" maxlength="200" placeholder="Länk, valfri: /logg/63bbc6295d8ce50f" aria-label="Länk efter meddelandet" autocomplete="off">
           <button type="button" id="notice-save">Visa på startsidan</button>
@@ -1194,6 +1199,7 @@
     $("stopOnly").hidden = S.doser_pause_ms === 0;
     if (document.activeElement !== $("site_notice")) $("site_notice").value = S.site_notice || "";
     if (document.activeElement !== $("site_notice_link")) $("site_notice_link").value = S.site_notice_link || "";
+    if (document.activeElement !== $("site_notice_kind")) $("site_notice_kind").value = S.site_notice_kind || "meddelande";
     noticeStatus();
     luckaSaved(); tbChannelHint(); tbUsText();
     $("dispensehint360").textContent = S.doser_pause_ms === 0
@@ -1205,17 +1211,19 @@
   // ---------- meddelande på startsidan ----------
   function noticeStatus() {
     const v = (S.site_notice || "").trim(), el = $("site_notice"), link = (S.site_notice_link || "").trim();
-    $("notice-status").textContent = v ? `Visas nu: "${v}"${link ? ` med länk till ${link}` : ""}` : "Inget meddelande visas.";
+    const kind = S.site_notice_kind || "meddelande", kindName = $("site_notice_kind").selectedOptions[0]?.textContent || kind;
+    $("notice-status").textContent = v ? `Visas nu, som ${kindName}: "${v}"${link ? ` med länk till ${link}` : ""}` : "Inget meddelande visas.";
     $("notice-clear").disabled = !v;
-    $("notice-save").disabled = el.value.trim() === v && $("site_notice_link").value.trim() === link;
+    $("notice-save").disabled = el.value.trim() === v && $("site_notice_link").value.trim() === link && $("site_notice_kind").value === kind;
     $("notice-count").textContent = `${el.value.length} / 160`;
   }
   async function saveNotice(text) {
-    const r = await save({ site_notice: text.trim(), site_notice_link: text.trim() ? $("site_notice_link").value.trim() : "" });
+    const r = await save({ site_notice: text.trim(), site_notice_link: text.trim() ? $("site_notice_link").value.trim() : "", site_notice_kind: $("site_notice_kind").value });
     if (r) toast(text.trim() ? "Meddelandet visas på startsidan." : "Meddelandet är borttaget.", "ok");
   }
   $("site_notice").addEventListener("input", noticeStatus);
   $("site_notice_link").addEventListener("input", noticeStatus);
+  $("site_notice_kind").addEventListener("change", noticeStatus);
   $("site_notice_link").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveNotice($("site_notice").value); } });
   $("site_notice").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveNotice(e.target.value); } });
   $("notice-save").addEventListener("click", () => saveNotice($("site_notice").value));

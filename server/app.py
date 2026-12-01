@@ -407,6 +407,7 @@ class Handler(BaseHTTPRequestHandler):
             if _today_cache["data"] is None or now - _today_cache["at"] > 2:
                 data = events.today(settings.values.get("guard_max_per_day", 20))
                 data["notice"] = settings.values["site_notice"].strip()
+                data["notice_kind"] = settings.values["site_notice_kind"]
                 data["notice_link"] = settings.values["site_notice_link"].strip() if data["notice"] else ""
                 _today_cache["data"] = json.dumps(data, ensure_ascii=False).encode()
                 _today_cache["at"] = now

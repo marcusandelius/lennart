@@ -67,7 +67,7 @@ STRINGS = {
         "intro_more": "Om Lennart",
         "intro_close": "Uppfattat",
         "briefing": "BRIEFING", "screen_label": "SKÄRMEN PÅ HUSET", "js_screen_label": "SKÄRMEN PÅ HUSET", "hl_btn": "▶ HIGHLIGHTS", 
-        "notice_label": "MEDDELANDE", "vote_kicker": "SWECLOCKERS · RÖSTNING 1–13 DEC", "vote_title": "Lennart tävlar!", "vote_text": "Det här projektet är mitt bidrag i en tävling från SweClockers / ASUS. Gillar du Lennarts matstation får du gärna lägga en röst på den.", "vote_sig": "Varma hälsningar, Marcus", "vote_btn": "Rösta på Lennart", "vote_note": "Det enda som behövs är en e-postadress.", "vote_close": "Stäng", "vote_share": "Dela", "case_vote": "Gillade du besöket? Lennarts matstation tävlar hos SweClockers.", "js_vote_days": "{n} dagar kvar att rösta.", "js_vote_last": "Sista dagen att rösta!", "js_share_title": "Lennarts matstation", "js_share_text": "Ekorren Lennart har en egen matstation med AI-kamera som bara släpper in honom. Den är med i SweClockers tävling, rösta gärna!", "js_link_copied": "Länken är kopierad", "js_hl_title": "HIGHLIGHTS", "js_hl_all": "Visa alla", "stat_nuts": "NÖTTER I DAG", "stat_denied": "NEKADE I DAG", "stat_threat": "HOTNIVÅ",
+        "notice_label": "MEDDELANDE", "js_nk_meddelande": "MEDDELANDE", "js_nk_incident": "INCIDENT", "js_nk_nyhet": "NYHET", "js_nk_uppdatering": "UPPDATERING", "js_nk_varning": "VARNING", "vote_kicker": "SWECLOCKERS · RÖSTNING 1–13 DEC", "vote_title": "Lennart tävlar!", "vote_text": "Det här projektet är mitt bidrag i en tävling från SweClockers / ASUS. Gillar du Lennarts matstation får du gärna lägga en röst på den.", "vote_sig": "Varma hälsningar, Marcus", "vote_btn": "Rösta på Lennart", "vote_note": "Det enda som behövs är en e-postadress.", "vote_close": "Stäng", "vote_share": "Dela", "case_vote": "Gillade du besöket? Lennarts matstation tävlar hos SweClockers.", "js_vote_days": "{n} dagar kvar att rösta.", "js_vote_last": "Sista dagen att rösta!", "js_share_title": "Lennarts matstation", "js_share_text": "Ekorren Lennart har en egen matstation med AI-kamera som bara släpper in honom. Den är med i SweClockers tävling, rösta gärna!", "js_link_copied": "Länken är kopierad", "js_hl_title": "HIGHLIGHTS", "js_hl_all": "Visa alla", "stat_nuts": "NÖTTER I DAG", "stat_denied": "NEKADE I DAG", "stat_threat": "HOTNIVÅ",
         "log_today": "INCIDENTLOGG · I DAG", "log_all": "Hela loggen",
         "viewers_title": "BESÖKARE",
         "st_now": "besökare nu", "st_total": "unika besökare", "st_peak": "flest samtidigt",
@@ -147,7 +147,7 @@ STRINGS = {
         "d_lucka_before_cut": "Snitt genom framkanten: klon hakar under listen.",
         "d_lucka_after_cut": "Snitt genom framkanten: klon tar stopp mot skålens kant.",
         "d_lucka_l_list": "LISTEN", "d_lucka_l_lid": "LUCKAN", "d_lucka_l_bowl": "SKÅLEN", "d_lucka_l_band": "SARGEN",
-        "d_lucka_l_claw": "KLON", "d_lucka_l_stop": "STOPP", "d_lucka_l_gap": "0,7 mm",
+        "d_lucka_l_stop": "STOPP", "d_lucka_l_gap": "0,7 mm",
         "d_lucka_problem": "Problemet",
         "d_lucka_problem_text": "Den gamla luckan hade en vit list runt framkanten som stack ut 1,6 mm framför skålen. Där fick Lennart in klorna eller tänderna underifrån och kunde bända upp luckan. Att låta servot hålla emot hela tiden räckte inte. Han fick upp den ändå.",
         "d_lucka_fix": "Lösningen",
@@ -240,7 +240,7 @@ STRINGS = {
         "intro_more": "About Lennart",
         "intro_close": "Got it",
         "briefing": "BRIEFING", "screen_label": "THE SCREEN ON THE HOUSE", "js_screen_label": "THE SCREEN ON THE HOUSE", "hl_btn": "▶ HIGHLIGHTS", 
-        "notice_label": "NOTICE", "vote_kicker": "SWECLOCKERS · VOTING 1–13 DEC", "vote_title": "Lennart is competing!", "vote_text": "This project is my entry in a contest from SweClockers / ASUS. If you like Lennart's feeding station, I would be glad for your vote.", "vote_sig": "Warm regards, Marcus", "vote_btn": "Vote for Lennart", "vote_note": "All you need is an email address.", "vote_close": "Close", "vote_share": "Share", "case_vote": "Enjoyed the visit? Lennart's feeding station is competing at SweClockers.", "js_vote_days": "{n} days left to vote.", "js_vote_last": "Last day to vote!", "js_share_title": "Lennart's feeding station", "js_share_text": "Lennart the squirrel has his own feeding station with an AI camera that only lets him in. It is competing at SweClockers, please vote!", "js_link_copied": "Link copied", "js_hl_title": "HIGHLIGHTS", "js_hl_all": "Show all", "stat_nuts": "NUTS TODAY", "stat_denied": "DENIED TODAY", "stat_threat": "THREAT LEVEL",
+        "notice_label": "NOTICE", "js_nk_meddelande": "NOTICE", "js_nk_incident": "INCIDENT", "js_nk_nyhet": "NEWS", "js_nk_uppdatering": "UPDATE", "js_nk_varning": "WARNING", "vote_kicker": "SWECLOCKERS · VOTING 1–13 DEC", "vote_title": "Lennart is competing!", "vote_text": "This project is my entry in a contest from SweClockers / ASUS. If you like Lennart's feeding station, I would be glad for your vote.", "vote_sig": "Warm regards, Marcus", "vote_btn": "Vote for Lennart", "vote_note": "All you need is an email address.", "vote_close": "Close", "vote_share": "Share", "case_vote": "Enjoyed the visit? Lennart's feeding station is competing at SweClockers.", "js_vote_days": "{n} days left to vote.", "js_vote_last": "Last day to vote!", "js_share_title": "Lennart's feeding station", "js_share_text": "Lennart the squirrel has his own feeding station with an AI camera that only lets him in. It is competing at SweClockers, please vote!", "js_link_copied": "Link copied", "js_hl_title": "HIGHLIGHTS", "js_hl_all": "Show all", "stat_nuts": "NUTS TODAY", "stat_denied": "DENIED TODAY", "stat_threat": "THREAT LEVEL",
         "log_today": "INCIDENT LOG · TODAY", "log_all": "Full log",
         "viewers_title": "VISITORS",
         "st_now": "visitors now", "st_total": "unique visitors", "st_peak": "peak at once",
@@ -316,7 +316,7 @@ STRINGS = {
         "d_lucka_before_cut": "Section through the front edge: the claw hooks under the trim.",
         "d_lucka_after_cut": "Section through the front edge: the claw stops at the edge of the bowl.",
         "d_lucka_l_list": "TRIM", "d_lucka_l_lid": "HATCH", "d_lucka_l_bowl": "BOWL", "d_lucka_l_band": "SURROUND",
-        "d_lucka_l_claw": "CLAW", "d_lucka_l_stop": "STOP", "d_lucka_l_gap": "0.7 mm",
+        "d_lucka_l_stop": "STOP", "d_lucka_l_gap": "0.7 mm",
         "d_lucka_problem": "The problem",
         "d_lucka_problem_text": "The old hatch had a white trim round its front edge that stuck out 1.6 mm in front of the bowl. Lennart could get his claws or teeth under it and prise the hatch open. Having the servo hold it shut all the time wasn't enough. He still got it open.",
         "d_lucka_fix": "The fix",
@@ -580,15 +580,13 @@ def lucka_section(lang: str) -> str:
             g += [f'<path class="ls-lucka" d="{NY}"/>', f'<path class="ls-sarg" d="{SARG}"/>',
                   '<path class="ls-claw" d="M73.5,8 L73.5,80" marker-end="url(#lsarrow)"/>',
                   '<path class="ls-stop" d="M66,89 L81,89"/>',
-                  lbl(80, 10, s["d_lucka_l_claw"], cls="ls-bad"),
                   lbl(118, 34, s["d_lucka_l_gap"], 77, 50),
                   lbl(4, 16, s["d_lucka_l_band"], 56, 40),
                   lbl(108, 128, s["d_lucka_l_stop"], 76, 92, "ls-bad")]
         else:
             g += [f'<path class="ls-lucka" d="{GAMMAL}"/>', f'<path class="ls-list" d="{GAMMAL_LIST}"/>',
                   '<path class="ls-claw" d="M34,205 C40,150 48,110 58,96 C61,92 63,92 64,96" marker-end="url(#lsarrow)"/>',
-                  lbl(4, 16, s["d_lucka_l_list"], 58, 40),
-                  lbl(8, 196, s["d_lucka_l_claw"], cls="ls-bad")]
+                  lbl(4, 16, s["d_lucka_l_list"], 58, 40)]
         g += [lbl(150, 76, s["d_lucka_l_lid"], cls="ls-on"), lbl(108, 160, s["d_lucka_l_bowl"], 99, 150)]
         return ('<svg class="lucka-cut" viewBox="0 0 230 220" aria-hidden="true"><defs><marker id="lsarrow" viewBox="0 0 10 10" '
                 'refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" '
