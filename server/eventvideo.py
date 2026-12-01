@@ -9,7 +9,9 @@ kommit in, och klipper sedan ut [händelsen − PRE_S, händelsen + POST_S] ur:
   Deras tider är serverns klocka när biten blev klar, alltså lite efter bilden, så där tas lite mer med.
 
 Bitarna sätts ihop med ffmpeg utan omkodning till en MP4 per kamera (DATA_DIR/events/<id>-cam1.mp4
-och <id>-cam2.mp4). Människor är redan suddade i videon om inställningen är på (stationen och
+och <id>-cam2.mp4). Kamera 2 får dessutom en lätt kopia i 360p (<id>-cam2s.mp4) för den lilla bilden i
+hörnet (2026-12-01). Den görs ur samma fil med samma bilder och tider, bara mindre, så att den går i takt
+med kamera 1 precis som originalet. Originalet i 720p används när kamera 2 är den stora bilden. Människor är redan suddade i videon om inställningen är på (stationen och
 cam2_blur). Klippen sparas för de VIDEO_KEEP senaste händelserna. Äldre händelser behåller bilden.
 """
 
@@ -39,6 +41,34 @@ class EventVideos:
 
         # Kamera 2:s bild till loggens kort, för händelser som fick klipp innan bilden fanns (2026-11-30).
         threading.Thread(target=self._backfill_images, name="händelsebilder", daemon=True).start()
+        # Den lätta kopian av kamera 2 för äldre händelser (2026-12-01).
+        threading.Thread(target=self._backfill_small, name="kamera2-kopior", daemon=True).start()
+
+    def _backfill_small(self) -> None:
+        time.sleep(20)
+        with self.store.lock:
+            todo = [e["id"] for e in self.store.events if (e.get("videos") or {}).get("cam2") and not e["videos"]["cam2"].get("small")]
+        made = sum(1 for eid in todo if self._small(eid))
+        if made:
+            print(f"Händelsevideo: lätt kopia av kamera 2 gjord för {made} äldre händelser", flush=True)
+
+    def _small(self, eid: str) -> bool:
+        """Gör den lätta kopian av kamera 2: 360p, samma bilder och tider som originalet (bara omskalad),
+        en nyckelbild i sekunden så att den lilla bilden kan hoppa exakt när den hålls i takt."""
+        src, out, tmp = (self.dir / f"{eid}-cam2{x}.mp4" for x in ("", "s", "s.tmp"))
+        if not src.exists():
+            return False
+        try:
+            subprocess.run(["nice", "-n", "10", "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(src), "-map", "0:v:0",
+                            "-vf", "scale=-2:360", "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-g", "10", "-keyint_min", "10",
+                            "-sc_threshold", "0", "-pix_fmt", "yuv420p", "-profile:v", "main", "-an", "-movflags", "+faststart",
+                            "-y", str(tmp)], check=True, timeout=180)
+            tmp.replace(out)
+        except (OSError, subprocess.SubprocessError) as e:
+            tmp.unlink(missing_ok=True)
+            print(f"Händelsevideo {eid}: den lätta kopian av kamera 2 gick inte att göra: {type(e).__name__}", flush=True)
+            return False
+        return self.store.set_small(eid)
 
     def _backfill_images(self) -> None:
         time.sleep(5)
@@ -86,6 +116,7 @@ class EventVideos:
         if videos:
             self.store.set_videos(eid, videos)
             if "cam2" in videos:
+                self._small(eid)
                 self._cam2_image(eid, t, videos["cam2"]["start"])
             print(f"Händelsevideo {eid}: {', '.join(f'{c} {v['dur']:.0f} s' for c, v in videos.items())}", flush=True)
             self.store.prune_videos(VIDEO_KEEP)

@@ -245,7 +245,7 @@ class EventStore:
         return True, ""
 
     def _remove_files(self, eid: str) -> None:
-        for name in (f"{eid}.jpg", f"{eid}-card.jpg", f"{eid}-cam2.jpg", f"{eid}-cam1.mp4", f"{eid}-cam2.mp4"):
+        for name in (f"{eid}.jpg", f"{eid}-card.jpg", f"{eid}-cam2.jpg", f"{eid}-cam1.mp4", f"{eid}-cam2.mp4", f"{eid}-cam2s.mp4"):
             try:
                 (self.dir / name).unlink()
             except FileNotFoundError:
@@ -268,7 +268,7 @@ class EventStore:
         with self.lock:
             e = self.by_id.get(eid)
             if e is None:                    # borttagen medan klippet gjordes
-                for cam in videos:
+                for cam in (*videos, "cam2s"):
                     (self.dir / f"{eid}-{cam}.mp4").unlink(missing_ok=True)
                 return
             e["videos"] = videos
@@ -280,7 +280,7 @@ class EventStore:
             with_video = [e for e in self.events if e.get("videos")]
             old = with_video[:-keep] if len(with_video) > keep else []
             for e in old:
-                for cam in e.pop("videos"):
+                for cam in (*e.pop("videos"), "cam2s"):
                     (self.dir / f"{e['id']}-{cam}.mp4").unlink(missing_ok=True)
             if old:
                 self._save()
@@ -323,9 +323,24 @@ class EventStore:
             picked = sorted((e for e in self.events if e.get("featured")), key=lambda e: e["featured"])
             return [self.public(e) for e in picked]
 
+    def set_small(self, eid: str) -> bool:
+        """Den lätta kopian av kamera 2 finns (eventvideo.py): den lilla bilden använder den."""
+        with self.lock:
+            v = ((self.by_id.get(eid) or {}).get("videos") or {}).get("cam2")
+            if v is None:
+                (self.dir / f"{eid}-cam2s.mp4").unlink(missing_ok=True)
+                return False
+            v["small"] = True
+            self._save()
+            return True
+
     def video_path(self, eid: str, cam: str) -> Path | None:
         e = self.by_id.get(eid) if ID.match(eid) else None
-        if e is None or cam not in (e.get("videos") or {}):
+        videos = (e or {}).get("videos") or {}
+        if cam == "cam2s":       # den lätta kopian av kamera 2
+            if not (videos.get("cam2") or {}).get("small"):
+                return None
+        elif e is None or cam not in videos:
             return None
         path = self.dir / f"{eid}-{cam}.mp4"
         return path if path.exists() else None
@@ -365,7 +380,9 @@ class EventStore:
                 "blocked": bool(e.get("person")) and not e.get("img"),
                 "via": e.get("via", "cam1"),
                 "featured": bool(e.get("featured")),
-                "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"]}
+                # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
+                "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"],
+                                 **({"pip": f"/media/e/{e['id']}-{cam}s.mp4"} if v.get("small") else {})}
                            for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}
 

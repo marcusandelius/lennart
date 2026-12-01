@@ -89,6 +89,9 @@
     if (ev.target.closest(".votelink")) { try { navigator.sendBeacon("/api/vote-click"); } catch (e) { /* räknas inte */ } }
   });
   const voteOpen = el => el && Date.now() < Number(el.dataset.end);
+  // Så långt isär kamera 1 och 2 får glida innan den lilla bilden flyttas (repris och klippen i loggen).
+  // Ungefär en bild hos kamera 2 (10 bilder/s) och under en bild hos kamera 1 (5 bilder/s). Var 0,4–0,5 s före 2026-12-01.
+  const SYNC_TOL = 0.15;
 
   // ---------- trailern på Om Lennart: YouTube laddas först vid klick (webbplats.trailer_section) ----------
   document.querySelectorAll(".trailer.yt").forEach(box => box.querySelector(".ytplay").addEventListener("click", () => {
@@ -243,7 +246,7 @@
       }
       // Den stora startar direkt (Safari på iPhone laddar inte en video som inte ombetts spela) och ställs på
       // rätt ställe när den vet sin längd. Rutan visas när den spelar. Den lilla (bara på större skärmar)
-      // ställs efter den stora och rättas om den glider mer än 0,4 s, så att de går i takt även vid första
+      // ställs efter den stora och rättas om den glider mer än SYNC_TOL, så att de går i takt även vid första
       // besöket, när klippen inte finns i webbläsarens cache än.
       function startMain(url) {
         rp.main.onloadedmetadata = () => { if (from > 0.05) rp.main.currentTime = from; };
@@ -263,10 +266,17 @@
       startMain(v[mainCam].url);
       if (other) {
         rp.pipBox.hidden = true;                      // visas först när den spelar, i takt med den stora
-        rp.pip.onplaying = () => { if (token === replayToken) rp.pipBox.hidden = false; };
+        rp.pip.onplaying = () => {
+          if (token !== replayToken || !rp.pipBox.hidden) return;
+          const want = rp.main.currentTime + offset;
+          if (Math.abs(rp.pip.currentTime - want) > SYNC_TOL) {
+            rp.pip.addEventListener("seeked", () => { if (token === replayToken) rp.pipBox.hidden = false; }, { once: true });
+            rp.pip.currentTime = want;
+          } else rp.pipBox.hidden = false;
+        };
         rp.pip.onloadedmetadata = () => { rp.pip.currentTime = Math.max(0, rp.main.currentTime + offset); if (started) rp.pip.play().catch(() => {}); };
         rp.pip.onerror = () => { rp.pipBox.hidden = true; rp.pip.removeAttribute("src"); };
-        rp.pip.src = v[other].url; rp.pip.load();
+        rp.pip.src = v[other].pip || v[other].url; rp.pip.load();   // den lätta kopian när den finns
       } else { rp.pipBox.hidden = true; rp.pip.onerror = null; rp.pip.removeAttribute("src"); }
       // Spelar den stora inte inom 20 s: nästa klipp.
       clearTimeout(replayTimer);
@@ -276,7 +286,7 @@
       replaySync = other ? setInterval(() => {
         if (token !== replayToken || !started || !rp.pip.getAttribute("src") || rp.pip.readyState < 1 || rp.pip.seeking) return;
         const want = rp.main.currentTime + offset;
-        if (Math.abs(rp.pip.currentTime - want) > 0.4 && Date.now() - lastSeek > 2000) { rp.pip.currentTime = want; lastSeek = Date.now(); }
+        if (Math.abs(rp.pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { rp.pip.currentTime = want; lastSeek = Date.now(); }
         if (!rp.main.paused && rp.pip.paused) rp.pip.play().catch(() => {});
         else if (rp.main.paused && !rp.pip.paused) rp.pip.pause();
       }, 500) : null;
@@ -1015,8 +1025,8 @@
       photo.querySelector(".evlabel").textContent = label(order[0]);
       main.addEventListener("loadedmetadata", () => { if (time != null) main.currentTime = Math.max(0, time - big.start); main.play().catch(() => {}); }, { once: true });
       if (order[1]) {
-        pipBox.hidden = false;
-        pip.src = v[order[1]].url;
+        pipBox.hidden = true;           // visas först när den spelar i takt med den stora (pip playing nedan)
+        pip.src = v[order[1]].pip || v[order[1]].url;     // den lätta kopian i hörnet, originalet när den är stor
         pip.load();                    // Safari på iPhone förladdar inte själv
         pipBox.querySelector(".piplabel").textContent = label(order[1]).split(" · ")[0];
       }
@@ -1027,13 +1037,13 @@
     // står still (så blev det på lennart.cam 2026-11-30, där klippen laddas över nätet).
     let lastSeek = 0;
     function sync() {
-      if (!order[1] || pipBox.hidden) return;
+      if (!order[1] || !pip.getAttribute("src")) return;
       // Inte laddad än: starta den om den stora spelar, så att den laddas och kommer igång av sig själv
       // (på iPhone laddas den annars aldrig). Den flyttas till rätt ställe när den vet sin längd.
       if (pip.readyState < 1) { if (!main.paused && pip.paused) pip.play().catch(() => {}); return; }
       const wall = v[order[0]].start + main.currentTime, want = wall - v[order[1]].start;
       if (want < 0 || want > (pip.duration || v[order[1]].dur)) { pip.pause(); return; }
-      if (!pip.seeking && Math.abs(pip.currentTime - want) > 0.5 && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
+      if (!pip.seeking && Math.abs(pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
       if (main.paused !== pip.paused) main.paused ? pip.pause() : pip.play().catch(() => {});
     }
     // Gick klippet inte att hämta (nätet, eller ett svar som Safari inte godtar): försök igen två gånger
@@ -1049,8 +1059,22 @@
       msg.textContent = L.clip_failed;
     }
     main.addEventListener("error", () => retry(main, v[order[0]].url));
-    pip.addEventListener("error", () => { if (pip.getAttribute("src")) retry(pip, v[order[1]].url); });
+    pip.addEventListener("error", () => { if (pip.getAttribute("src")) retry(pip, v[order[1]].url); });   // originalet om kopian inte går
     pip.addEventListener("loadedmetadata", () => { lastSeek = 0; sync(); });
+    // När den lilla bilden kommer i gång (eller igen efter att ha buffrat) rättas den direkt, inte först efter 2 s,
+    // och den syns först när den går i takt med den stora. Då kan den aldrig synas osynkad.
+    let firstPlay = true;
+    pip.addEventListener("playing", () => {
+      if (!firstPlay || !order[1]) return;
+      firstPlay = false;
+      const want = v[order[0]].start + main.currentTime - v[order[1]].start;
+      if (Math.abs(pip.currentTime - want) > SYNC_TOL) {
+        pip.addEventListener("seeked", () => { pipBox.hidden = false; }, { once: true });
+        pip.currentTime = want; lastSeek = Date.now();
+      } else pipBox.hidden = false;
+    });
+    pip.addEventListener("waiting", () => { firstPlay = true; });
+    pip.addEventListener("emptied", () => { firstPlay = true; });
     main.addEventListener("timeupdate", sync);
     main.addEventListener("play", sync);
     main.addEventListener("pause", sync);

@@ -133,6 +133,8 @@ När kamerorna inte går att visa (stationen hörs inte av, livebilden är avst�
 
 ## Händelsevideo
 
+**Lätt kopia av kamera 2** (2026-12-01): servern gör en kopia i 360p av kamera 2:s klipp (`<id>-cam2s.mp4`, ungefär en fjärdedel av storleken) som används i den lilla bilden, i loggens spelare och i reprisen. Originalet i 720p används när kamera 2 är den stora bilden (Ändra kameravinkel). Kopian görs ur samma fil med samma bilder och tider (kontrollerat bild för bild), så synken påverkas inte. Den lilla bilden syns först när den spelar i takt med den stora och rättas om de glider isär mer än 0,15 sekunder (`SYNC_TOL`, förut 0,4–0,5). Uppmätt med strypt nät och tom cache: högst 0,01 sekunder isär när båda syns. Äldre händelser fick kopian när servern startade.
+
 Finns klipp från båda kamerorna har spelaren knappen **Ändra kameravinkel** uppe till höger ("Byt vinkel" på mobilen), som byter stor och liten bild på samma ställe i tiden, precis som ett klick på den lilla bilden (2026-11-30).
 
 **Klippen och Cloudflare** (2026-11-30): händelseklippen skickas med `Cache-Control: private`, så att Cloudflare inte sparar dem utan skickar varje Range-fråga vidare till servern. Ett nytt klipp som Cloudflare inte hade sparat gav annars hela filen (200) i stället för en del (206), och då visade Safari på iPhone en överstruken play-knapp. Spelaren försöker dessutom igen två gånger om ett klipp inte laddar, och visar annars en förklaring.
