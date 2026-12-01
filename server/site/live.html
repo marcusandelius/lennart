@@ -49,8 +49,9 @@
       <h2 id="voteRubrik">{{t:vote_title}}</h2>
       <p>{{t:vote_text}}</p>
       <p class="vote-sig">{{t:vote_sig}}</p>
-      <div><a class="btn primary" id="votebtn" href="https://projekt.sweclockers.com/asus/bidrag/8ac3f283-5c15-44d9-be54-9b27d7069e45" target="_blank" rel="noopener">{{t:vote_btn}}</a></div>
-      <small>{{t:vote_note}}</small>
+      <div class="vote-row"><a class="btn primary votelink" id="votebtn" href="https://projekt.sweclockers.com/asus/bidrag/8ac3f283-5c15-44d9-be54-9b27d7069e45" target="_blank" rel="noopener">{{t:vote_btn}}</a>
+        <button type="button" class="btn" id="voteshare"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg><span>{{t:vote_share}}</span></button></div>
+      <small><b class="vote-left" id="voteleft"></b> {{t:vote_note}}</small>
       <button type="button" class="vote-x" id="voteclose" aria-label="{{t:vote_close}}">×</button>
     </section>
     <section class="intro" id="intro" aria-labelledby="introRubrik" hidden>
@@ -65,7 +66,9 @@
     <section class="screenbox" aria-labelledby="screenRubrik">
       <h2 class="label" id="screenRubrik">{{t:screen_label}}</h2>
       <div class="housefront" aria-live="polite" aria-atomic="true">
-        <div class="stamp waiting" id="stamp"><p class="big" id="stampbig"><span>&nbsp;</span></p></div>
+        <div class="stamp waiting" id="stamp"><p class="big" id="stampbig"><span>&nbsp;</span></p>
+          <video class="hlv" id="hlv" muted playsinline disablepictureinpicture preload="none" aria-hidden="true" hidden></video>
+          <a class="hltag" id="hltag" hidden></a></div>
       </div>
       <p class="sub" id="stampsub">&nbsp;</p>
     </section>

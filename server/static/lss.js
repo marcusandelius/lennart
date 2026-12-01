@@ -70,6 +70,26 @@
     return e.nut ? L.ev_nut : L.ev_nonut;
   }
 
+  // ---------- highlights: valda klipp först, sedan de senaste besöken med klipp (repris och skärmen på huset) ----------
+  let hlCache = null, hlCacheAt = 0;
+  function getHighlights() {
+    if (hlCache && Date.now() - hlCacheAt < 300000) return hlCache;
+    hlCacheAt = Date.now();
+    return hlCache = Promise.all([getJSON("/api/events?kind=featured&limit=20"), getJSON("/api/events?kind=granted&limit=40")]).then(([feat, recent]) => {
+      const seen = new Set(), list = [];
+      for (const e of [...feat.events, ...recent.events]) {
+        if (seen.has(e.id) || !e.videos || !Object.keys(e.videos).length) continue;
+        seen.add(e.id); list.push(e);
+      }
+      return list.slice(0, 12);
+    }).catch(() => { hlCache = null; return []; });
+  }
+  // Klick på Rösta på Lennart räknas på servern (startsidan och händelsesidorna), utan id.
+  document.addEventListener("click", ev => {
+    if (ev.target.closest(".votelink")) { try { navigator.sendBeacon("/api/vote-click"); } catch (e) { /* räknas inte */ } }
+  });
+  const voteOpen = el => el && Date.now() < Number(el.dataset.end);
+
   // ---------- trailern på Om Lennart: YouTube laddas först vid klick (webbplats.trailer_section) ----------
   document.querySelectorAll(".trailer.yt").forEach(box => box.querySelector(".ytplay").addEventListener("click", () => {
     const f = document.createElement("iframe");
@@ -157,12 +177,22 @@
       if (!box) return;
       let closed = false;
       try { closed = sessionStorage.getItem("lennart-rosta") === "stangd"; } catch (e) { /* utan lagring: visa */ }
-      box.hidden = closed || Date.now() > Number(box.dataset.end);
+      box.hidden = closed || !voteOpen(box);
       $("voteclose").addEventListener("click", () => {
         box.hidden = true;
         try { sessionStorage.setItem("lennart-rosta", "stangd"); } catch (e) { /* bara den här gången */ }
       });
-      $("votebtn").addEventListener("click", () => { try { navigator.sendBeacon("/api/vote-click"); } catch (e) { /* räknas inte */ } });
+      // Nedräkning: dagar kvar till och med 13 december (data-end är midnatt efter sista dagen)
+      const left = Math.ceil((Number(box.dataset.end) - Date.now()) / 86400000);
+      $("voteleft").textContent = left <= 1 ? L.vote_last : fmt(L.vote_days, { n: left });
+      // Dela: telefonens egen delningsmeny, annars kopieras länken
+      const share = $("voteshare"), label = share.querySelector("span"), orig = label.textContent;
+      share.addEventListener("click", async () => {
+        const data = { title: L.share_title, text: L.share_text, url: location.origin + L.routes.live };
+        if (navigator.share) { try { await navigator.share(data); } catch (e) { /* avbrutet */ } return; }
+        try { await navigator.clipboard.writeText(data.url); label.textContent = L.link_copied; setTimeout(() => { label.textContent = orig; }, 2500); }
+        catch (e) { prompt("", data.url); }
+      });
     })();
 
     // ---------- repris: när stationen vilar spelas tidigare besök i livebilden (2026-11-30) ----------
@@ -179,16 +209,8 @@
       if (calm || (navigator.connection && navigator.connection.saveData)) return;
       replayOn = true;
       const token = ++replayToken;
-      try {
-        const [feat, recent] = await Promise.all([getJSON("/api/events?kind=featured&limit=20"), getJSON("/api/events?kind=granted&limit=40")]);
-        const seen = new Set(), list = [];
-        for (const e of [...feat.events, ...recent.events]) {
-          if (seen.has(e.id) || !e.videos || !Object.keys(e.videos).length) continue;
-          seen.add(e.id); list.push(e);
-        }
-        if (token !== replayToken) return;
-        replayList = list.slice(0, 12);
-      } catch (e) { replayList = []; }
+      replayList = await getHighlights();
+      if (token !== replayToken) return;
       if (!replayList.length || token !== replayToken) { replayOn = false; return; }
       replayIdx = 0; replayFails = 0;
       replayPlay(token);
@@ -638,6 +660,7 @@
         big = `<span>${esc(L.waiting1)}</span><span>${esc(L.waiting2)}</span>`;
         sub = e ? `${L.latest} ${ago(now - e.t, e.t)} · ${eventText(e)}` : L.none_yet;
       }
+      hlTick(key);
       const stamp = $("stamp");
       if (key !== stampKey) {
         const glitch = stampKey !== null;
@@ -649,6 +672,47 @@
       if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;
     }
     setInterval(tick, 500);
+    // Highlights på skärmen på huset (2026-12-01): när skärmen har väntat på besökare en stund spelas ett
+    // tidigare besök inne i skärmen i 14 sekunder, sedan väntläget igen i 30 sekunder, och så vidare.
+    // Ett riktigt besök tar över direkt. Bara på dator (på mobilen ligger skärmen långt ner) och bara när
+    // stationen är igång: när den vilar spelar livebilden redan reprisen.
+    const HL_FIRST = 30000, HL_GAP = 30000, HL_LEN = 14;
+    const wide = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
+    const hlv = $("hlv"), hltag = $("hltag");
+    let hlOn = false, hlWaitSince = 0, hlNextAt = 0, hlIdx = 0, hlFails = 0, hlTimer = null, hlToken = 0;
+    function hlTick(key) {
+      const ok = key === "waiting" && stationOnline && !replayOn && !document.hidden && wide.matches && hlFails < 3 && !calm;
+      if (!ok) { if (hlOn) hlStop(); hlWaitSince = key === "waiting" ? hlWaitSince : 0; return; }
+      const now = Date.now();
+      hlWaitSince ||= now;
+      if (!hlOn && now - hlWaitSince > HL_FIRST && now >= hlNextAt) hlStart();
+    }
+    async function hlStart() {
+      hlOn = true;
+      const token = ++hlToken, list = await getHighlights();
+      if (token !== hlToken) return;
+      if (!list.length) { hlFails = 3; hlStop(); return; }
+      const e = list[hlIdx++ % list.length], cam = e.videos.cam1 ? "cam1" : "cam2", v = e.videos[cam];
+      const from = Math.max(0, e.t - v.start - 4);
+      hlv.onloadedmetadata = () => { if (from > 0.05) hlv.currentTime = from; };
+      hlv.onplaying = () => {
+        if (token !== hlToken) return;
+        hlv.hidden = false; $("stamp").classList.add("hl");
+        hltag.href = caseUrl(e.id); hltag.textContent = `${L.highlight} · ${shortStamp(e.t).toUpperCase()}`; hltag.hidden = false;
+        clearTimeout(hlTimer); hlTimer = setTimeout(hlStop, HL_LEN * 1000);
+      };
+      hlv.onerror = () => { if (token === hlToken) { hlFails++; hlStop(); } };
+      hlv.src = v.url; hlv.load();
+      hlv.play().catch(err => { if (err && err.name === "NotAllowedError") { hlFails = 3; hlStop(); } });
+      clearTimeout(hlTimer); hlTimer = setTimeout(() => { if (token === hlToken && hlv.hidden) { hlFails++; hlStop(); } }, 15000);
+    }
+    function hlStop() {
+      hlOn = false; hlToken++; clearTimeout(hlTimer);
+      hlNextAt = Date.now() + HL_GAP;
+      hlv.onloadedmetadata = hlv.onplaying = hlv.onerror = null;
+      hlv.pause(); hlv.removeAttribute("src"); hlv.load(); hlv.hidden = true; hltag.hidden = true;
+      $("stamp").classList.remove("hl");
+    }
     // "för 12 min sedan" den första timmen, sedan klockslaget.
     function ago(s, t) {
       if (s < 60) return L.rel_now;
@@ -767,6 +831,17 @@
         const r = kind === "wrong" ? { ...(await getJSON("/api/admin/wrong")), more: false }
           : await getJSON(`/api/events?limit=${kind === "featured" ? 100 : 40}${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
         if (reset) list.innerHTML = "";
+        // Highlights överst under Alla: de klipp som valts i adminvyn, högst fyra, med länk till fliken
+        if (reset && kind === "") {
+          const hl = await getJSON("/api/events?kind=featured&limit=4").catch(() => ({ events: [] }));
+          if (hl.events.length && kind === "") {
+            const sec = document.createElement("section");
+            sec.className = "daygroup hlstrip";
+            sec.innerHTML = `<h2 class="label">${esc(L.hl_title)}<a class="hlall" href="#">${esc(L.hl_all)} →</a></h2><ul class="cards">${hl.events.map(cardHtml).join("")}</ul>`;
+            sec.querySelector(".hlall").addEventListener("click", ev => { ev.preventDefault(); $("filterfeatured").click(); });
+            list.prepend(sec);
+          }
+        }
         if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : kind === "featured" ? L.featured_empty : L.empty)}</p>`;
         if (kind === "featured") {
           // Highlights: en lista i vald ordning, inte grupperad per dag
@@ -828,6 +903,7 @@
       catch (e) { prompt("", location.href); }
     });
     eventVideo(box.dataset.id);
+    if (voteOpen($("casevote"))) $("casevote").hidden = false;
     // Piltangenterna bläddrar i loggen (← äldre, → nyare), utom när man skriver eller spolar i videon.
     document.addEventListener("keydown", ev => {
       if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.target.closest("input, textarea, select, video")) return;

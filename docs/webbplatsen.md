@@ -41,6 +41,8 @@ Rutorna har samma stil överallt: en tunn ram och en ifylld etikett i Liberation
 
 ## Loggen
 
+Under Alla visas de fyra första Highlights som en egen rad överst i loggen, med länken Visa alla till fliken (sedan 2026-12-01).
+
 **Highlights** (sedan 2026-11-30): en flik i loggen med klipp som Marcus väljer själv. På en händelses sida finns knappen *Lägg till i Highlights* i adminrutan (syns bara för inloggad admin). Fliken visas när minst ett klipp är valt, och klippen ligger i den ordning de valdes, först vald överst. Urvalet sparas som `featured` i händelsen (`server/events.py`) och hämtas med `/api/events?kind=featured`. Fliken räknar inte visningar.
 
 1. Vakten på stationen bestämmer sig (se [igenkanning.md](igenkanning.md)).
@@ -107,7 +109,13 @@ Briefingen på startsidan tar hänsyn till solen. Ekorrar är dagdjur och ser d�
 
 Överst i sidokolumnen på startsidan (direkt under livebilden på mobilen) finns rutan **Lennart tävlar!** med Marcus text och knappen **Rösta på Lennart**, som öppnar bidraget hos SweClockers i en ny flik. Rutan försvinner av sig själv när röstningen stänger, 14 december kl. 00.00 svensk tid (`data-end` i `server/site/live.html`; sluttiden enligt villkoren, exakt klockslag [verifiera]). Krysset stänger rutan, och det kommer bara den fliken ihåg (sessionStorage). Formuleringen är "en tävling från SweClockers / ASUS": villkoren säger att tävlingen arrangeras av SweClockers i samarbete med ASUS, och ProArt P16 är priset.
 
+Rutan har också knappen **Dela**, som öppnar telefonens delningsmeny med en kort text och länken till lennart.cam (på datorn kopieras länken), och en nedräkning: "13 dagar kvar att rösta." och sista dagen "Sista dagen att rösta!". På varje händelsesida finns raden "Gillade du besöket? Lennarts matstation tävlar hos SweClockers. Rösta på Lennart →" under knapparna, med samma sluttid (2026-12-01).
+
 Klick på knappen räknas på servern (`POST /api/vote-click`, `stats.vote_click`): totalt, per dygn och unikt per dygn med samma engångskod som unika besökare. Siffrorna visas i kontrollrummet under **Statistik**. Ett klick betyder inte att rösten faktiskt lagts hos SweClockers.
+
+## Highlights på skärmen på huset
+
+När skärmen på huset har visat VÄNTAR PÅ BESÖKARE… i 30 sekunder spelas ett highlight-klipp inne i skärmen i 14 sekunder, med etiketten HIGHLIGHT och besökets tid (länk till besöket). Sedan väntläget i 30 sekunder, och så vidare genom samma lista som reprisen: Highlights först, sedan de senaste besöken med klipp. Ett riktigt besök tar över direkt. Bara på skärmar bredare än 900 px (på mobilen ligger skärmen långt ner) och bara när stationen är igång och livebilden visas: när stationen vilar spelar livebilden redan reprisen (2026-12-01).
 
 ## Paus i sändningen
 

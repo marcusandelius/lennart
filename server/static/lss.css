@@ -629,3 +629,22 @@ a.trailer:hover { border-color:var(--green); }
 .vote-x { position:absolute; top:.35rem; right:.4rem; width:36px; height:36px; display:grid; place-items:center; background:none; border:0; border-radius:6px;
   color:var(--dim); font-size:1.4rem; line-height:1; cursor:pointer; }
 .vote-x:hover, .vote-x:focus-visible { color:var(--green); background:rgba(92,255,143,.08); }
+
+/* Rösta-rutan: knapparna och nedräkningen */
+.vote-row { display:flex; flex-wrap:wrap; gap:.5rem; }
+.vote-row .btn svg { flex:none; }
+.vote .vote-left { color:var(--green); font-weight:700; }
+/* Händelsesidan: Rösta-raden under knapparna */
+.casevote { margin:.9rem 0 0; padding:.7rem .9rem; border:1px solid var(--green-line); border-radius:var(--radius); background:var(--green-row); font-size:.95rem; }
+.casevote[hidden] { display:none; }
+.casevote a { font-family:var(--mono); font-weight:700; color:var(--green); white-space:nowrap; }
+/* Skärmen på huset: highlight inne i skärmen */
+.stamp .hlv { position:absolute; inset:7px; width:calc(100% - 14px); height:calc(100% - 14px); object-fit:cover; z-index:0; }
+.stamp .hlv[hidden], .stamp .hltag[hidden] { display:none; }
+.stamp.hl .big { visibility:hidden; }
+.stamp .hltag { position:absolute; left:12px; bottom:12px; z-index:2; font-family:var(--mono); font-weight:700; font-size:.68rem; letter-spacing:.06em;
+  color:#04140A; background:var(--green); padding:.15rem .4rem; border-radius:3px; text-decoration:none; }
+.stamp .hltag:hover { text-decoration:underline; }
+/* Loggen: highlights överst */
+.hlstrip h2 { display:flex; align-items:baseline; justify-content:space-between; }
+.hlstrip .hlall { font-size:.72rem; letter-spacing:.04em; color:var(--green); text-transform:none; }
