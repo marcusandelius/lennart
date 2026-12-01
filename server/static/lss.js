@@ -681,6 +681,11 @@
         $("stampbig").innerHTML = big;
         if (glitch) { stamp.classList.remove("glitch"); void stamp.offsetWidth; stamp.classList.add("glitch"); }
       }
+      // Medan ett highlight spelas visar skärmen inte vad huset visar: byt rubrik och rad under
+      const hlShown = hlOn && !hlv.hidden;
+      if (hlShown) sub = L.hl_sub;
+      const head = hlShown ? L.hl_label : L.screen_label;
+      if ($("screenRubrik").textContent !== head) $("screenRubrik").textContent = head;
       if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;
     }
     setInterval(tick, 500);
@@ -710,7 +715,7 @@
       hlv.onplaying = () => {
         if (token !== hlToken) return;
         hlv.hidden = false; $("stamp").classList.add("hl");
-        hltag.href = caseUrl(e.id); hltag.textContent = `${L.highlight} · ${shortStamp(e.t).toUpperCase()}`; hltag.hidden = false;
+        hltag.href = caseUrl(e.id); hltag.textContent = `${shortStamp(e.t).toUpperCase()} · ${L.replay_see.toUpperCase()} →`;   // rubriken säger redan HIGHLIGHT hltag.hidden = false;
         clearTimeout(hlTimer); hlTimer = setTimeout(hlStop, HL_LEN * 1000);
       };
       hlv.onerror = () => { if (token === hlToken) { hlFails++; hlStop(); } };

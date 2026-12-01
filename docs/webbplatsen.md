@@ -115,7 +115,7 @@ Klick på knappen räknas på servern (`POST /api/vote-click`, `stats.vote_click
 
 ## Highlights på skärmen på huset
 
-När skärmen på huset har visat VÄNTAR PÅ BESÖKARE… i 30 sekunder spelas ett highlight-klipp inne i skärmen i 14 sekunder, med etiketten HIGHLIGHT och besökets tid (länk till besöket). Sedan väntläget i 30 sekunder, och så vidare genom samma lista som reprisen: Highlights först, sedan de senaste besöken med klipp. Ett riktigt besök tar över direkt. Bara på skärmar bredare än 900 px (på mobilen ligger skärmen långt ner) och bara när stationen är igång och livebilden visas: när stationen vilar spelar livebilden redan reprisen (2026-12-01).
+När skärmen på huset har visat VÄNTAR PÅ BESÖKARE… i 30 sekunder spelas ett highlight-klipp inne i skärmen i 14 sekunder, med besökets tid och SE BESÖKET → (länk till besöket). Medan klippet spelas heter rutan HIGHLIGHT · TIDIGARE BESÖK i stället för SKÄRMEN PÅ HUSET, och raden under säger att det är en repris. Sedan väntläget i 30 sekunder, och så vidare genom samma lista som reprisen: Highlights först, sedan de senaste besöken med klipp. Ett riktigt besök tar över direkt. Bara på skärmar bredare än 900 px (på mobilen ligger skärmen långt ner) och bara när stationen är igång och livebilden visas: när stationen vilar spelar livebilden redan reprisen (2026-12-01).
 
 ## Paus i sändningen
 
