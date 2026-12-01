@@ -208,7 +208,9 @@
     // så att mobilen inte laddar två videor). Pausrutan ligger kvar under, om inget klipp går att spela.
     let replayOn = false, replayList = [], replayIdx = 0, replayTimer = null, replayToken = 0, replaySync = null;
     let replayFails = 0, replayBlocked = false;
-    const rp = { box: $("replay"), main: $("rpmain"), pipBox: $("rppip"), pip: $("rppipvideo") };
+    const rp = { box: $("replay"), main: $("rpmain"), pipBox: $("rppip"), pip: $("rppipvideo"), angle: $("rpangle") };
+    // Ändra kameravinkel i reprisen: rpSwap = kamera 2 stor. Valet gäller tills sidan laddas om.
+    let rpSwap = false, rpCur = null, rpEnds = 0;
     const RP_BEFORE = 4, RP_LEN = 14;       // sekunder före beslutet, och hur länge varje klipp visas
     async function replayStart() {
       if (replayOn || replayBlocked || document.hidden) return;
@@ -222,20 +224,29 @@
       replayIdx = 0; replayFails = 0;
       replayPlay(token);
     }
-    function replayPlay(token) {
+    // at och left används när besökaren byter vinkel mitt i ett klipp: fortsätt på samma ögonblick
+    // (sekunder sedan 1970) och visa klippet så länge det hade kvar.
+    function replayPlay(token, at = null, left = null) {
       if (token !== replayToken) return;
       const e = replayList[replayIdx % replayList.length];
-      const v = e.videos, mainCam = v.cam1 ? "cam1" : "cam2";
-      // Kamera 2 i hörnet: på mobilen bara med den lätta kopian (pip), så att telefonen inte laddar 720p-originalet.
-      const other = mainCam === "cam1" && v.cam2 && (innerWidth > 600 || v.cam2.pip) ? "cam2" : null;
-      const from = Math.max(0, e.t - v[mainCam].start - RP_BEFORE);
+      const v = e.videos, two = !!(v.cam1 && v.cam2);
+      const mainCam = two ? (rpSwap ? "cam2" : "cam1") : (v.cam1 ? "cam1" : "cam2");
+      // Den andra kameran i hörnet. Kamera 2 på mobilen bara med den lätta kopian (pip), så att telefonen inte
+      // laddar 720p-originalet. Kamera 1 har ingen lätt kopia, så den visas i hörnet bara på större skärmar.
+      const other = !two ? null : mainCam === "cam1" ? (innerWidth > 600 || v.cam2.pip ? "cam2" : null)
+        : (innerWidth > 600 ? "cam1" : null);
+      rpCur = { v, mainCam, started: false };
+      rp.angle.hidden = !two;
+      rp.angle.setAttribute("aria-pressed", String(mainCam === "cam2"));
+      if (other) rp.pipBox.querySelector(".piplabel").textContent = other === "cam1" ? "CAM 01" : "CAM 02";
+      const from = at != null ? Math.max(0, at - v[mainCam].start) : Math.max(0, e.t - v[mainCam].start - RP_BEFORE);
       const offset = other ? v[mainCam].start - v[other].start : 0;     // lilla = stora + offset
       let started = false, retried = false;
       // Texterna och rutan byts först när klippet faktiskt spelar, så att inget blinkar förbi om ett klipp
       // inte går att spela. Under tiden syns pausrutan.
       function begin() {
         if (started || token !== replayToken) return;
-        started = true; replayFails = 0;
+        started = true; replayFails = 0; rpCur.started = true;
         const camName = (L[mainCam] || mainCam).toUpperCase();
         $("rplabel").textContent = innerWidth > 600 ? camName : camName.split(" · ")[0];   // skylten nere säger REPRIS
         $("rptime").textContent = shortStamp(e.t).toUpperCase();
@@ -244,11 +255,12 @@
         rpcap.textContent = e.title ? `${e.title} · ${L.replay_see} →` : `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
         rp.box.hidden = false;
         if (other) { rp.pip.currentTime = rp.main.currentTime + offset; rp.pip.play().catch(() => {}); }
-        const bar = $("rpbar");
-        bar.style.transition = "none"; bar.style.width = "0%"; void bar.offsetWidth;
-        bar.style.transition = `width ${RP_LEN}s linear`; bar.style.width = "100%";
+        const len = left ?? RP_LEN, bar = $("rpbar");
+        bar.style.transition = "none"; bar.style.width = `${(1 - len / RP_LEN) * 100}%`; void bar.offsetWidth;
+        bar.style.transition = `width ${len}s linear`; bar.style.width = "100%";
         clearTimeout(replayTimer);
-        replayTimer = setTimeout(() => replayNext(token), RP_LEN * 1000);
+        rpEnds = Date.now() + len * 1000;
+        replayTimer = setTimeout(() => replayNext(token), len * 1000);
       }
       // Den stora startar direkt (Safari på iPhone laddar inte en video som inte ombetts spela) och ställs på
       // rätt ställe när den vet sin längd. Rutan visas när den spelar. Den lilla (bara på större skärmar)
@@ -293,7 +305,7 @@
         };
         rp.pip.oncanplay = release;
         rp.pip.src = v[other].pip || v[other].url; rp.pip.load();   // den lätta kopian när den finns
-      } else { rp.pipBox.hidden = true; rp.pip.onerror = null; rp.pip.removeAttribute("src"); }
+      } else { rp.pipBox.hidden = true; rp.pip.onerror = null; rp.pip.pause(); rp.pip.removeAttribute("src"); rp.pip.load(); }
       // Spelar den stora inte inom 20 s: nästa klipp.
       clearTimeout(replayTimer);
       replayTimer = setTimeout(() => { if (!started) replayFail(token); }, 20000);
@@ -318,6 +330,14 @@
       replayTimer = setTimeout(() => replayNext(token), 1500);
     }
     function replayGiveUp() { replayBlocked = true; replayStop(); }
+    // Byt vinkel mitt i klippet: samma ögonblick, samma tid kvar, och sedan samma vinkel för resten av klippen.
+    rp.angle.addEventListener("click", () => {
+      if (!replayOn || !rpCur) return;
+      rpSwap = !rpSwap;
+      const c = rpCur, at = c.started ? c.v[c.mainCam].start + rp.main.currentTime : null;
+      const left = c.started ? Math.max(2, (rpEnds - Date.now()) / 1000) : null;
+      replayPlay(++replayToken, at, left);
+    });
     function replayNext(token) {
       if (token !== replayToken || !replayOn) return;
       clearTimeout(replayTimer);

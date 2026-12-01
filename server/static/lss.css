@@ -678,3 +678,9 @@ a.trailer:hover { border-color:var(--green); }
 .lucka-check { margin:.9rem 0 0; color:var(--dim); }
 .lucka-status { margin:.6rem 0 0; padding:.6rem .8rem; border:1px dashed var(--amber-line); border-radius:8px; background:var(--amber-bg); }
 .lucka-status .label { color:var(--amber); margin-right:.5rem; }
+
+/* Ändra kameravinkel i reprisen (2026-12-01). aria-pressed visar bara vilken kamera som är stor, inte avstängt. */
+.replay .rpangle { position:absolute; right:8px; bottom:12px; z-index:4; }
+.replay .rpangle[aria-pressed="false"] { color:var(--text); }
+.replay .rpangle .short { display:none; }
+@media (max-width:600px) { .replay .rpangle .long { display:none; } .replay .rpangle .short { display:inline; } }
