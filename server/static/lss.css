@@ -648,3 +648,5 @@ a.trailer:hover { border-color:var(--green); }
 .hlbtn { display:inline-flex; align-items:center; text-decoration:none; font-family:var(--mono); font-weight:700; font-size:.72rem; letter-spacing:.12em; padding:.4rem .75rem; border-radius:6px;
   border:1px solid var(--amber); background:var(--amber); color:#04140A; cursor:pointer; white-space:nowrap; }
 .hlbtn:hover, .hlbtn:focus-visible { background:#FFD98A; }
+/* Namnet på ett besök, under rubriken på rapporten */
+.paper .casetitle { margin:-.2rem 0 .8rem; font-family:var(--mono); font-weight:700; font-size:1.15rem; color:var(--paper-ink); }

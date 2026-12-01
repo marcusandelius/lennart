@@ -12,6 +12,7 @@ Adresser:
   POST /api/device/event Stationen skickar en händelse med bild (kräver enhetsnyckel).
   POST /api/admin/events/<id>/delete  Ta bort en händelse och dess bilder (kräver inloggning).
   POST /api/admin/events/<id>/wrong   Markera eller avmarkera fel beslut ({"wrong": bool, "note": text}).
+  POST /api/admin/events/<id>/title  Namnge besöket ({"title": text, högst 80 tecken, tom = ta bort}).
   POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Highlights ({"featured": bool}).
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
@@ -175,6 +176,7 @@ EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
 EVENT_WRONG = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/wrong$")
 EVENT_FEATURED = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/featured$")
+EVENT_TITLE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/title$")
 HOST_OK = re.compile(r"^[a-z0-9.-]+(:[0-9]+)?$")
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
@@ -794,6 +796,25 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(403, {"fel": "Fel ursprung"})
                 return
             if not events.delete(EVENT_DELETE.match(path).group(1)):
+                self._json(404, {"fel": "Händelsen finns inte"})
+                return
+            _today_cache["data"] = None
+            self._json(200, {"ok": True})
+        elif EVENT_TITLE.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(2048)
+            if data is None:
+                return
+            title = data.get("title", "")
+            if not isinstance(title, str):
+                self._json(400, {"fel": "Namnet ska vara en text"})
+                return
+            if not events.set_title(EVENT_TITLE.match(path).group(1), title):
                 self._json(404, {"fel": "Händelsen finns inte"})
                 return
             _today_cache["data"] = None

@@ -7,6 +7,7 @@
   <article class="paper">
     <div class="phead"><span>{{t:org}} · {{v:report_kind}}</span><span>{{t:confidential}}</span></div>
     <h1>{{v:heading}}</h1>
+    {{r:casetitle}}
     <div class="photo">{{r:photo}}</div>
     <dl class="facts">
       <dt>{{t:f_date}}</dt><dd>{{v:date}}</dd>
@@ -30,6 +31,7 @@
   <section class="panel adminbox" id="adminbox" hidden aria-labelledby="adminRubrik">
     <h2 class="label" id="adminRubrik">{{t:admin_head}}</h2>
     <div class="cliplinks" id="cliplinks"></div>
+    <div class="wrongform titleform"><input type="text" id="titlein" maxlength="80" placeholder="{{t:admin_title_ph}}" aria-label="{{t:admin_title_ph}}"><button type="button" class="btn" id="titlebtn">{{t:admin_title_save}}</button></div>
     <div class="featrow"><button type="button" class="btn" id="featbtn"></button><span class="hint" id="featstate"></span></div>
     <p class="wrongstate" id="wrongstate"></p>
     <div class="wrongform">

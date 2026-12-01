@@ -41,6 +41,8 @@ Rutorna har samma stil överallt: en tunn ram och en ifylld etikett i Liberation
 
 ## Loggen
 
+**Namn på besök** (sedan 2026-12-01): i adminrutan på ett besöks sida kan Marcus ge besöket ett namn, högst 80 tecken, till exempel "Lennart tar sats". Namnet visas under rubriken på rapporten, överst på kortet i loggen och i Highlights, i reprisen på startsidan och först i sidans titel och delningsrubrik. Tomt fält tar bort namnet. Sparas som `title` i händelsen (`server/events.py`, `POST /api/admin/events/<id>/title`).
+
 Under Alla visas de fyra första Highlights som en egen rad överst i loggen, med länken Visa alla till fliken (sedan 2026-12-01).
 
 **Highlights** (sedan 2026-11-30): en flik i loggen med klipp som Marcus väljer själv. På en händelses sida finns knappen *Lägg till i Highlights* i adminrutan (syns bara för inloggad admin). Fliken visas när minst ett klipp är valt, och klippen ligger i den ordning de valdes, först vald överst. Urvalet sparas som `featured` i händelsen (`server/events.py`) och hämtas med `/api/events?kind=featured`. Fliken räknar inte visningar.

@@ -104,7 +104,7 @@ STRINGS = {
         "share": "Dela rapporten", "save_image": "Spara bilden", "back_log": "Till loggen",
         "admin_delete": "Ta bort händelsen",
         "admin_head": "ADMIN · SYNS BARA FÖR DIG", "admin_wrong_note": "Vad blev fel? (valfritt)",
-        "js_admin_wrong": "Markera som fel beslut", "js_admin_wrong_undo": "Ta bort markeringen",
+        "js_admin_wrong": "Markera som fel beslut", "admin_title_ph": "Namnge besöket, till exempel Lennart tar sats", "admin_title_save": "Spara namnet", "js_admin_title_saved": "Namnet är sparat.", "js_admin_wrong_undo": "Ta bort markeringen",
         "js_admin_wrong_marked": "Markerad som fel beslut {date}.", "js_admin_download": "Ladda ner {cam}",
         "filter_featured": "Highlights", "js_featured_empty": "Inga klipp är valda än.", "js_admin_feat": "Lägg till i Highlights", "js_admin_feat_undo": "Ta bort från Highlights", "js_admin_feat_on": "Ligger i Highlights i loggen.", "filter_wrong": "Fel beslut", "js_wrong_empty": "Inga händelser är markerade som fel beslut.", "js_wrong_badge": "FEL BESLUT",
         "missing_title": "Ärendet finns inte",
@@ -256,7 +256,7 @@ STRINGS = {
         "share": "Share the report", "save_image": "Save the image", "back_log": "Back to the log",
         "admin_delete": "Delete this event",
         "admin_head": "ADMIN · ONLY YOU CAN SEE THIS", "admin_wrong_note": "What went wrong? (optional)",
-        "js_admin_wrong": "Mark as wrong decision", "js_admin_wrong_undo": "Remove the mark",
+        "js_admin_wrong": "Mark as wrong decision", "admin_title_ph": "Name the visit, for example Lennart takes a leap", "admin_title_save": "Save the name", "js_admin_title_saved": "The name is saved.", "js_admin_wrong_undo": "Remove the mark",
         "js_admin_wrong_marked": "Marked as a wrong decision {date}.", "js_admin_download": "Download {cam}",
         "filter_featured": "Highlights", "js_featured_empty": "No clips are picked yet.", "js_admin_feat": "Add to Highlights", "js_admin_feat_undo": "Remove from Highlights", "js_admin_feat_on": "Shown in Highlights in the log.", "filter_wrong": "Wrong decisions", "js_wrong_empty": "No events are marked as wrong decisions.", "js_wrong_badge": "WRONG DECISION",
         "missing_title": "Case not found",
@@ -508,12 +508,14 @@ def case_values(e: dict, lang: str, older: str | None = None, newer: str | None 
     save = (f'<a class="btn" href="{html.escape(e["card"])}" download="lennart-{e["kind"]}-{no}.jpg">'
             f'{html.escape(s["save_image"])}</a>') if e["card"] else ""
     report = e["report"][lang]
-    title = f"{stamp} · {heading} · {who} · Lennart.cam"
+    named = e.get("title") or ""          # namnet Marcus gett besöket (2026-12-01)
+    title = f"{named + ' · ' if named else ''}{stamp} · {heading} · {who} · Lennart.cam"
+    casetitle = f'<p class="casetitle">”{html.escape(named)}”</p>' if named else ""
     values = {"id": e["id"], "log": ROUTES["log"][lang], "casenav": case_nav(lang, older, newer), "report_kind": s["report_denied" if denied else "report_granted"],
               "heading": heading, "photo": photo, "date": events.date_text(e["t"], lang),
               "time": events.clock(e["t"], lang), "who": who,
               "action": action,
               "threat": threat, "threat_class": "hot" if denied and e["threat"] in ("forhojd", "hog") else "",
               "history": history, "report": report, "save": save,
-              "share_title": f"{stamp} · {who}", "share_text": report}
+              "share_title": f"{named} · {stamp}" if named else f"{stamp} · {who}", "share_text": report, "casetitle": casetitle}
     return title, report, values

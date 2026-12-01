@@ -63,7 +63,8 @@
     return `<li><a class="evcard ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">`
       + `<span class="cardimg">${img}${box}<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`
       + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
-      + `<span class="cardmeta"><b>${esc(who)}</b><small>${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
+      // Har besöket fått ett namn står det överst, och vem det var flyttar ner till raden under (2026-12-01).
+      + `<span class="cardmeta"><b>${esc(e.title || who)}</b><small>${e.title ? `${esc(who)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
   }
   function eventText(e) {
     if (e.kind === "denied") return fmt(L.ev_denied, { who: e.who[lang], no: no4(e.no) });
@@ -238,7 +239,7 @@
         $("rptime").textContent = shortStamp(e.t).toUpperCase();
         const rpcap = $("rpcap");
         rpcap.href = caseUrl(e.id);
-        rpcap.textContent = `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
+        rpcap.textContent = e.title ? `${e.title} · ${L.replay_see} →` : `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
         rp.box.hidden = false;
         if (other) { rp.pip.currentTime = rp.main.currentTime + offset; rp.pip.play().catch(() => {}); }
         const bar = $("rpbar");
@@ -907,6 +908,7 @@
       if (!ok || !box.dataset.id) return;
       wrongMark(box.dataset.id);
       featuredMark(box.dataset.id);
+      titleForm(box.dataset.id);
       const del = $("delete");
       del.hidden = false;
       del.addEventListener("click", async () => {
@@ -919,6 +921,20 @@
   }
 
   // ---------- admin: markera fel beslut (testmaterial för igenkänningen) ----------
+  // Admin namnger besöket (2026-12-01). Namnet syns i loggen, på rapporten, i reprisen och när länken delas.
+  async function titleForm(id) {
+    const input = $("titlein"), btn = $("titlebtn");
+    try { input.value = (await getJSON(`/api/event/${id}`)).title || ""; } catch (e) {}
+    const save = async () => {
+      const r = await fetch(`/api/admin/events/${id}/title`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: input.value.trim() }) });
+      if (!r.ok) return;
+      $("sharemsg").textContent = L.admin_title_saved;
+      setTimeout(() => location.reload(), 700);
+    };
+    btn.addEventListener("click", save);
+    input.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); save(); } });
+  }
   // Admin väljer om händelsen ska ligga i loggens Highlights
   async function featuredMark(id) {
     const btn = $("featbtn"), state = $("featstate");

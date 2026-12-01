@@ -142,6 +142,9 @@ def report(e: dict, lang: str) -> str:
 
 # ---------- lagringen ----------
 
+TITLE_MAX = 80                 # så långt ett namn på ett besök får vara
+
+
 class EventStore:
     def __init__(self, data_dir: str) -> None:
         self.dir = Path(data_dir) / "events"
@@ -323,6 +326,20 @@ class EventStore:
             picked = sorted((e for e in self.events if e.get("featured")), key=lambda e: e["featured"])
             return [self.public(e) for e in picked]
 
+    def set_title(self, eid: str, title: str) -> bool:
+        """Admin namnger besöket (2026-12-01), till exempel "Lennart tar sats". Tom text tar bort namnet."""
+        title = re.sub(r"[\x00-\x1f\x7f]", "", title).strip()[:TITLE_MAX]
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return False
+            if title:
+                e["title"] = title
+            else:
+                e.pop("title", None)
+            self._save()
+            return True
+
     def set_small(self, eid: str) -> bool:
         """Den lätta kopian av kamera 2 finns (eventvideo.py): den lilla bilden använder den."""
         with self.lock:
@@ -379,6 +396,7 @@ class EventStore:
                 "img2": f"/media/e/{e['id']}-cam2.jpg" if e.get("img2") and e.get("img") else None,
                 "blocked": bool(e.get("person")) and not e.get("img"),
                 "via": e.get("via", "cam1"),
+                "title": e.get("title", ""),
                 "featured": bool(e.get("featured")),
                 # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
                 "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"],
