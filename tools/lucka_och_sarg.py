@@ -1,11 +1,12 @@
-"""Luckan med rundad framkant och sargen runt skålen (2026-12-01).
+"""Luckan med rundad framkant och sargen runt skålen (2026-12-01, version 12).
 
 Lennart bände upp luckan genom att haka klorna under en list längst fram. Det här gör två delar ur
 version 9:s STL-filer (tas fram med tools/extract_from_html.py ur förhandsgranskningen):
 
-- 08_lucka_svart_v11.stl, 08_lucka_vit_v11.stl: luckan. Gångjärn, tapphål och servokoppling exakt som
+- 08_lucka_svart_v12.stl, 08_lucka_vit_v12.stl: luckan. Gångjärn, tapphål och servokoppling exakt som
   förut. Plattan har Marcus rundade profil: en rundad nos på 1 mm längst fram, en mjuk kurva upp till
-  3,9 mm ungefär 10 mm bakåt, och sedan rakt ner mot gångjärnet. Ingen list, inga trappsteg.
+  3,9 mm ungefär 10 mm bakåt, och sedan rakt ner mot gångjärnet. Ingen list, inga trappsteg. Kortsidorna
+  är rundade uppåt (R 2 mm), och urtaget vid gångjärnsfästet har rundat hörn och rundad överkant.
 - 08d_sarg.stl: ett U-format band som limmas på skålens utsida, fram och på sidorna, ovanför bokstäverna.
   Det går 1,5 mm högre än luckans högsta punkt, med rundad topp, så att luckan ligger nedsänkt bakom en
   vägg. En klo som går ner i springan (0,7 mm) tar stopp mot skålens kant och kommer aldrig under
@@ -52,15 +53,37 @@ def profile():
         pts.append((cy + NOSE_R * math.cos(t), NOSE_R + NOSE_R * math.sin(t)))
     return pts
 
-prof = CrossSection([profile()]).extrude(X_RIGHT - X_LEFT + 2)
-plate = prof.transform([[0, 0, 1, X_LEFT - 1], [1, 0, 0, 0], [0, 1, 0, 0]])   # (profil-y, profil-z, längd) -> (x, y, z)
-R = 3.0                        # rundade främre hörn sett ovanifrån
-foot = (CrossSection.square([X_RIGHT - X_LEFT, Y_BACK + 5 - Y_FRONT - R]).translate([X_LEFT, Y_FRONT + R])
-        + CrossSection.square([X_RIGHT - X_LEFT - 2 * R, R + 1]).translate([X_LEFT + R, Y_FRONT])
-        + CrossSection.circle(R, 48).translate([X_LEFT + R, Y_FRONT + R])
-        + CrossSection.circle(R, 48).translate([X_RIGHT - R, Y_FRONT + R])).extrude(20).translate([0, 0, -5])
-plate = plate ^ foot
-plate = plate - box(-60, -35.6, 9.45, 40, -1, 20)                 # urtaget till vänster baktill, som originalet
+# Kortsidorna rundas uppåt med radien END_R: plattan byggs som höljet kring profilskivor, där skivorna närmast
+# ändarna är lägre, så att ovansidan böjer ner mot kanten som en kvartscirkel (vid toppen exakt, mot nosen mjukare).
+END_R = 2.0
+prof_pts = np.array(profile())
+def slice_at(x, drop):
+    z = prof_pts[:, 1] * (1 - drop / H_PEAK)
+    return np.column_stack([np.full(len(prof_pts), x), prof_pts[:, 0], z])
+slices = []
+for th in np.linspace(0, math.pi / 2, 10):
+    d, drop = END_R * (1 - math.cos(th)), END_R * (1 - math.sin(th))
+    slices += [slice_at(X_LEFT + d, drop), slice_at(X_RIGHT - d, drop)]
+plate = Manifold.hull_points(np.vstack(slices).astype(np.float32))
+R = 3.0                        # rundade hörn sett ovanifrån
+Y_NOTCH, X_NOTCH = 9.45, -35.6 # urtaget till vänster baktill, som originalet (plats för gångjärnsfästet)
+foot2d = (CrossSection.square([X_RIGHT - X_LEFT, Y_BACK + 5 - Y_FRONT - R]).translate([X_LEFT, Y_FRONT + R])
+          + CrossSection.square([X_RIGHT - X_LEFT - 2 * R, R + 1]).translate([X_LEFT + R, Y_FRONT])
+          + CrossSection.circle(R, 48).translate([X_LEFT + R, Y_FRONT + R])
+          + CrossSection.circle(R, 48).translate([X_RIGHT - R, Y_FRONT + R]))
+foot2d = foot2d - CrossSection.square([X_NOTCH + 30, 40]).translate([-30, Y_NOTCH])
+# även urtagets yttre hörn rundas, R mm sett ovanifrån
+foot2d = (foot2d - CrossSection.square([R + 1, R]).translate([X_LEFT - 1, Y_NOTCH - R])
+          + CrossSection.circle(R, 48).translate([X_LEFT + R, Y_NOTCH - R]))
+plate = plate ^ foot2d.extrude(20).translate([0, 0, -5])
+# Urtagets framsida (mot gångjärnsfästet) får också en rundad överkant, radien NOTCH_R.
+NOTCH_R = 1.5
+h_notch = H_BACK + (H_PEAK - H_BACK) * (Y_BACK - Y_NOTCH) / (Y_BACK - Y_PEAK)   # plattans höjd vid urtaget
+yz = (CrossSection.square([Y_NOTCH - NOTCH_R + 40, 30]).translate([-40, -5])
+      + CrossSection.square([NOTCH_R + 0.01, h_notch - NOTCH_R + 5]).translate([Y_NOTCH - NOTCH_R, -5])
+      + CrossSection.circle(NOTCH_R, 32).translate([Y_NOTCH - NOTCH_R, h_notch - NOTCH_R]))
+round_notch = yz.extrude(X_NOTCH - (X_LEFT - 1)).transform([[0, 0, 1, X_LEFT - 1], [1, 0, 0, 0], [0, 1, 0, 0]])
+plate = (plate ^ (round_notch + box(X_NOTCH, 60, -60, 60, -10, 30)))
 plate = plate - box(31.9, 60, Y_COUPLING - 0.25, 40, -1, 20)      # under servokopplingen står originalet kvar
 keep = B ^ (box(-60, 60, Y_BACK - 0.5, 60, -1, 30) + box(31.9, 60, Y_COUPLING - 0.25, 60, -1, 30))
 lidB = keep + plate
@@ -125,8 +148,8 @@ tb, tw = tri(lidB), tri(lidW)
 # Förenkla bort hörn som ligger nästan på samma ställe (från stavarna i toppen), annars slår skivningsprogrammet
 # ihop dem och nätet går sönder. Sargen skrivs ut stående, som den sitter.
 ts = tri(sarg.simplify(0.01).translate([0, 0, -Z0]))
-tb.export(f"{OUT}/08_lucka_svart_v11.stl"); tw.export(f"{OUT}/08_lucka_vit_v11.stl"); ts.export(f"{OUT}/08d_sarg.stl")
-for n, f in (("lucka svart", "08_lucka_svart_v11"), ("lucka vit", "08_lucka_vit_v11"), ("sarg", "08d_sarg")):
+tb.export(f"{OUT}/08_lucka_svart_v12.stl"); tw.export(f"{OUT}/08_lucka_vit_v12.stl"); ts.export(f"{OUT}/08d_sarg.stl")
+for n, f in (("lucka svart", "08_lucka_svart_v12"), ("lucka vit", "08_lucka_vit_v12"), ("sarg", "08d_sarg")):
     t = trimesh.load(f"{OUT}/{f}.stl")        # läs in igen som ett skivningsprogram gör (hörn slås ihop)
     print(f"{n:12} sluten efter omläsning {t.is_watertight} | bitar {len(t.split(only_watertight=False))} | "
           f"volym {t.volume:7.1f} mm³ | mått {np.round(t.extents, 1)}")
