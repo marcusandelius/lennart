@@ -500,7 +500,7 @@
       try {
         const info = await getJSON("/api/live/info");
         cam2Motion = !!info.cam2_motion; live.cam2 = info.cam2;
-        if (cam2Motion) lastActivity = Date.now();
+        if (cam2Motion) noteMove();
         pip.classList.toggle("moving", cam2Motion);
         if (!info.cam2) { pipUpdate(); return; }
         // Byt till kamera 2 när den ser rörelse och kamera 1 inte ser något djur, och tillbaka när det lugnat sig.
@@ -587,7 +587,6 @@
     // ---------- rutorna ----------
     // AI-rutorna visas alltid (knappen för att stänga av dem byttes mot Ändra kameravinkel 2026-11-30).
     let looks = [], lastLook = 0, clockOffset = 0;
-    let lastActivity = Date.now();   // senaste rörelse eller djur i bilden, för highlights på skärmen på huset
     const showBoxes = true;
     async function pollLooks() {
       if (!watching || !showBoxes || document.hidden) return;
@@ -596,7 +595,7 @@
         clockOffset = r.now - Date.now() / 1000;
         for (const lk of r.looks) {
           looks.push(lk); lastLook = Math.max(lastLook, lk.t);
-          if (lk.m || lk.items.length) lastActivity = Date.now();   // något rör sig eller ett djur syns
+          if (lk.items.length) noteAnimal(); else if (lk.m) noteMove();   // djur, eller rörelse i bilden
         }
         looks = looks.filter(lk => lk.t > r.now - 30);
       } catch (e) { /* nästa gång */ }
@@ -686,60 +685,117 @@
         $("stampbig").innerHTML = big;
         if (glitch) { stamp.classList.remove("glitch"); void stamp.offsetWidth; stamp.classList.add("glitch"); }
       }
-      // Medan ett highlight spelas visar skärmen inte vad huset visar: byt rubrik och rad under
-      const hlShown = hlOn && !hlv.hidden;
-      if (hlShown) sub = L.hl_sub;
-      const head = hlShown ? L.hl_label : L.screen_label;
-      if ($("screenRubrik").textContent !== head) { $("screenRubrik").textContent = head; $("screenRubrik").classList.toggle("hlhead", hlShown); }
+      // Medan ett highlight spelas visar skärmen inte vad huset visar: raden under säger att det är en repris
+      if (hlMode === "highlights" && !hlv.hidden) sub = L.hl_sub;
       if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;
     }
     setInterval(tick, 500);
-    // Highlights på skärmen på huset (2026-12-01): när skärmen har väntat på besökare en stund spelas ett
-    // tidigare besök inne i skärmen i 14 sekunder, sedan väntläget igen i 30 sekunder, och så vidare.
-    // Ett riktigt besök tar över direkt. Bara på dator (på mobilen ligger skärmen långt ner) och bara när
-    // stationen är igång: när den vilar spelar livebilden redan reprisen.
-    // Ändrat 2026-12-01: highlights rullar ett efter ett så länge bilden är stilla (ingen rörelse, inget djur
-    // och ingen rörelse i kamera 2 på QUIET_MS), och skärmen går tillbaka direkt när något händer.
-    const HL_FIRST = 0, HL_GAP = 1500, HL_LEN = 14, QUIET_MS = 8000;
+    // ---------- skärmen på huset: flikarna SKÄRMEN och HIGHLIGHTS (2026-12-01) ----------
+    // HIGHLIGHTS spelar tidigare besök ett efter ett inne i skärmen. Den växlar av sig själv: highlights i
+    // 10 minuter, skärmen i 1 minut, och så vidare. Ett riktigt besök visar alltid skärmen direkt. Mycket
+    // rörelse (rörelse i de flesta av de senaste sekunderna) eller ett djur i bild visar skärmen i minst en
+    // minut. Klickar besökaren på en flik gäller det valet, och den automatiska växlingen slutar. Bara på
+    // dator och bara när stationen är igång: när den vilar spelar livebilden redan reprisen.
+    const HL_ON_MS = 600000, SCREEN_MS = 60000, CALM_MS = 60000, HL_LEN = 14, HL_GAP = 1500;
+    const BUSY_WINDOW_MS = 6000, BUSY_MOVES = 4;      // så här många rörelser på 6 s räknas som mycket rörelse
     const wide = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
-    const hlv = $("hlv"), hltag = $("hltag");
-    let hlOn = false, hlWaitSince = 0, hlNextAt = 0, hlIdx = 0, hlFails = 0, hlTimer = null, hlToken = 0;
-    function hlTick(key) {
-      const quiet = Date.now() - lastActivity > QUIET_MS;
-      const ok = key === "waiting" && stationOnline && !replayOn && !document.hidden && wide.matches && hlFails < 3 && !calm && quiet;
-      if (!ok) { if (hlOn) hlStop(); hlWaitSince = key === "waiting" ? hlWaitSince : 0; return; }
+    const hlv = $("hlv"), hltag = $("hltag"), tabScreen = $("tab-screen"), tabHl = $("tab-hl");
+    const hlpip = $("hlpipv"), hlpipBox = $("hlpip");
+    let hlSync = null;
+    let hlMode = "screen", modeSince = 0, userMode = null, busyUntil = 0, moves = [];
+    let hlPlaying = false, hlIdx = 0, hlFails = 0, hlTimer = null, hlToken = 0;
+    function noteMove() {
       const now = Date.now();
-      hlWaitSince ||= now;
-      if (!hlOn && now - hlWaitSince > HL_FIRST && now >= hlNextAt) hlStart();
+      moves = moves.filter(t => now - t < BUSY_WINDOW_MS); moves.push(now);
+      if (moves.length >= BUSY_MOVES) busyUntil = now + CALM_MS;
     }
-    async function hlStart() {
-      hlOn = true;
+    function noteAnimal() { busyUntil = Date.now() + CALM_MS; }
+    const hlAvailable = () => stationOnline && !replayOn && wide.matches && hlFails < 3 && !calm;
+    function wantMode(key) {
+      if (!hlAvailable() || document.hidden) return "screen";
+      if (key !== "waiting") return "screen";                     // ett riktigt besök visas alltid
+      if (userMode) return userMode;                              // besökaren har valt flik
+      if (Date.now() < busyUntil) return "screen";                // mycket rörelse eller ett djur nyss
+      const t = Date.now() - modeSince;
+      if (hlMode === "highlights") return t > HL_ON_MS ? "screen" : "highlights";
+      return t > SCREEN_MS || !modeSince ? "highlights" : "screen";
+    }
+    function showTabs() {
+      const on = hlAvailable();
+      $("screentabs").hidden = !on; $("screenRubrik").classList.toggle("sr-only", on);
+      tabScreen.setAttribute("aria-selected", String(hlMode === "screen"));
+      tabHl.setAttribute("aria-selected", String(hlMode === "highlights"));
+    }
+    function hlTick(key) {
+      const m = wantMode(key);
+      if (m !== hlMode) {
+        hlMode = m; modeSince = Date.now();
+        if (m === "highlights") hlNext(); else hlStopAll();
+      } else if (m === "highlights" && !hlPlaying) hlNext();
+      showTabs();
+    }
+    for (const [tab, mode] of [[tabScreen, "screen"], [tabHl, "highlights"]]) {
+      tab.addEventListener("click", () => { userMode = mode; tick(); });
+    }
+    async function hlNext() {
+      hlPlaying = true;
       const token = ++hlToken, list = await getHighlights();
-      if (token !== hlToken) return;
-      if (!list.length) { hlFails = 3; hlStop(); return; }
+      if (token !== hlToken || hlMode !== "highlights") return;
+      if (!list.length) { hlFails = 3; hlStopAll(); return; }
       const e = list[hlIdx++ % list.length], cam = e.videos.cam1 ? "cam1" : "cam2", v = e.videos[cam];
       const from = Math.max(0, e.t - v.start - 4);
+      const again = () => { if (token === hlToken && hlMode === "highlights") hlNext(); };
       hlv.onloadedmetadata = () => { if (from > 0.05) hlv.currentTime = from; };
       hlv.onplaying = () => {
         if (token !== hlToken) return;
         hlFails = 0;      // räknar bara misslyckanden i rad
         hlv.hidden = false; $("stamp").classList.add("hl"); $("hlbadge").hidden = false;
-        hltag.href = caseUrl(e.id); hltag.textContent = `${shortStamp(e.t).toUpperCase()} · ${L.replay_see.toUpperCase()} →`; hltag.hidden = false;   // skylten säger redan HIGHLIGHT
-        clearTimeout(hlTimer); hlTimer = setTimeout(hlStop, HL_LEN * 1000);
+        hltag.href = caseUrl(e.id); hltag.textContent = `${shortStamp(e.t).toUpperCase()} · ${L.replay_see.toUpperCase()} →`; hltag.hidden = false;
+        clearTimeout(hlTimer); hlTimer = setTimeout(again, HL_LEN * 1000);
       };
-      hlv.onerror = () => { if (token === hlToken) { hlFails++; hlStop(); } };
-      hlv.src = v.url; hlv.load();
-      hlv.play().catch(err => { if (err && err.name === "NotAllowedError") { hlFails = 3; hlStop(); } });
-      clearTimeout(hlTimer); hlTimer = setTimeout(() => { if (token === hlToken && hlv.hidden) { hlFails++; hlStop(); } }, 15000);
+      hlv.onended = again;
+      hlv.onerror = () => { if (token === hlToken) { hlFails++; clearTimeout(hlTimer); hlTimer = setTimeout(again, HL_GAP); } };
+      hlv.src = v.url; hlv.load();          // förra klippets sista bild står kvar tills nästa spelar
+      // Kamera 2 i hörnet, med den lätta kopian, i takt med kamera 1 (samma regler som reprisen, SYNC_TOL).
+      hlPipStop();
+      const v2 = cam === "cam1" ? e.videos.cam2 : null;
+      if (v2) {
+        const offset = v.start - v2.start;              // kamera 2:s tid = kamera 1:s tid + offset
+        let lastSeek = 0;
+        hlpip.onplaying = () => {
+          if (token !== hlToken || !hlpipBox.hidden) return;
+          const want = hlv.currentTime + offset;
+          if (Math.abs(hlpip.currentTime - want) > SYNC_TOL) {
+            hlpip.addEventListener("seeked", () => { if (token === hlToken) hlpipBox.hidden = false; }, { once: true });
+            hlpip.currentTime = want; lastSeek = Date.now();
+          } else hlpipBox.hidden = false;
+        };
+        hlpip.onerror = () => hlPipStop();
+        hlpip.src = v2.pip || v2.url; hlpip.load();
+        hlSync = setInterval(() => {
+          if (token !== hlToken || !hlpip.getAttribute("src") || hlpip.readyState < 1 || hlpip.seeking) return;
+          const want = hlv.currentTime + offset;
+          if (want < 0 || want > (hlpip.duration || v2.dur)) { hlpip.pause(); return; }
+          if (Math.abs(hlpip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { hlpip.currentTime = want; lastSeek = Date.now(); }
+          if (!hlv.paused && hlpip.paused) hlpip.play().catch(() => {});
+          else if (hlv.paused && !hlpip.paused) hlpip.pause();
+        }, 500);
+      }
+      hlv.play().catch(err => { if (err && err.name === "NotAllowedError") { hlFails = 3; hlStopAll(); } });
+      clearTimeout(hlTimer); hlTimer = setTimeout(() => { if (token === hlToken) { hlFails++; again(); } }, 15000);
     }
-    window.__hl = () => ({ hlOn, hlFails, hlIdx, quietMs: Date.now() - lastActivity, key: stampKey, stationOnline, replayOn, next: hlNextAt - Date.now() });   // för testerna
-    function hlStop() {
-      hlOn = false; hlToken++; clearTimeout(hlTimer);
-      hlNextAt = Date.now() + HL_GAP;
-      hlv.onloadedmetadata = hlv.onplaying = hlv.onerror = null;
+    function hlPipStop() {
+      clearInterval(hlSync); hlSync = null;
+      hlpip.onplaying = hlpip.onerror = null;
+      hlpip.pause(); hlpip.removeAttribute("src"); hlpip.load(); hlpipBox.hidden = true;
+    }
+    function hlStopAll() {
+      hlPlaying = false; hlToken++; clearTimeout(hlTimer); hlPipStop();
+      hlv.onloadedmetadata = hlv.onplaying = hlv.onerror = hlv.onended = null;
       hlv.pause(); hlv.removeAttribute("src"); hlv.load(); hlv.hidden = true; hltag.hidden = true; $("hlbadge").hidden = true;
       $("stamp").classList.remove("hl");
     }
+    window.__hl = () => ({ hlMode, userMode, hlPlaying, hlFails, busyMs: busyUntil - Date.now(), key: stampKey, stationOnline, replayOn });   // för testerna
     // "för 12 min sedan" den första timmen, sedan klockslaget.
     function ago(s, t) {
       if (s < 60) return L.rel_now;

@@ -657,3 +657,18 @@ a.trailer:hover { border-color:var(--green); }
 .stamp.hl { box-shadow:inset 0 0 0 7px #1A1A1A, 0 0 0 2px var(--amber); }
 .stamp.hl .hltag { background:rgba(6,18,11,.85); color:var(--green); }
 .screenbox .label.hlhead { color:var(--amber); }
+/* Skärmen på huset: flikarna SKÄRMEN och HIGHLIGHTS */
+.sr-only { position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.screentabs { display:flex; gap:.25rem; }
+.screentabs[hidden] { display:none; }
+.screentabs button { font-family:var(--mono); font-weight:700; font-size:.72rem; letter-spacing:.16em; padding:.35rem .7rem; border-radius:6px 6px 0 0;
+  border:1px solid transparent; border-bottom:0; background:none; color:var(--dim); cursor:pointer; }
+.screentabs button:hover { color:var(--text); }
+.screentabs button[aria-selected="true"] { color:var(--green); border-color:var(--line-2); background:var(--panel); }
+.screentabs #tab-hl[aria-selected="true"] { color:var(--amber); }
+/* kamera 2 i hörnet av highlight-klippet på skärmen på huset */
+.stamp .hlpip { position:absolute; right:12px; top:12px; z-index:2; width:36%; aspect-ratio:16 / 9; border:1.5px solid var(--bright); border-radius:4px;
+  overflow:hidden; background:#000; box-shadow:0 4px 10px rgba(0,0,0,.5); }
+.stamp .hlpip[hidden] { display:none; }
+.stamp .hlpip video { width:100%; height:100%; object-fit:cover; display:block; }
+.stamp .hlpip span { position:absolute; left:3px; top:3px; font-family:var(--mono); font-weight:700; font-size:.55rem; letter-spacing:.06em; color:var(--bright); background:rgba(0,0,0,.6); padding:1px 3px; }

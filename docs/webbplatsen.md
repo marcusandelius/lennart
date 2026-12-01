@@ -113,11 +113,13 @@ Rutan har också knappen **Dela**, som öppnar telefonens delningsmeny med en ko
 
 Klick på knappen räknas på servern (`POST /api/vote-click`, `stats.vote_click`): totalt, per dygn och unikt per dygn med samma engångskod som unika besökare. Siffrorna visas i kontrollrummet under **Statistik**. Ett klick betyder inte att rösten faktiskt lagts hos SweClockers.
 
-## Highlights på skärmen på huset
+## Skärmen på huset: flikarna SKÄRMEN och HIGHLIGHTS
 
-Så länge bilden är stilla rullar highlights ett efter ett inne i skärmen på huset, 14 sekunder vardera med en kort paus emellan (sedan 2026-12-01, förut ett klipp var 45:e sekund). Stilla betyder att stationen inte sett rörelse över rörelsegränsen (`motion_sensitivity`) eller något djur, och att kamera 2 inte sett rörelse, de senaste 8 sekunderna. Startsidan får bara en flagga om något rör sig (`m` i `/api/live/sightings`), inte hur mycket. Så fort något rör sig går skärmen tillbaka till den riktiga skärmen, och ett riktigt besök tar över direkt.
+Ovanför skärmen på huset finns två flikar (sedan 2026-12-01). **HIGHLIGHTS** spelar tidigare besök ett efter ett inne i skärmen, 14 sekunder vardera, med kamera 2 i hörnet (den lätta kopian, i takt med kamera 1 som i reprisen). **SKÄRMEN** är kopian av stationens skärm.
 
-Under ett highlight har skärmen en gul ram och skylten ▶ HIGHLIGHT, rubriken blir HIGHLIGHT · TIDIGARE BESÖK i gult och raden under säger att det är en repris. Längst ner står besökets tid och SE BESÖKET → (länk till besöket). Listan är densamma som reprisens: Highlights först, sedan de senaste besöken med klipp. Bara på skärmar bredare än 900 px och bara när stationen är igång och livebilden visas.
+Växlingen sker av sig själv: highlights i 10 minuter, skärmen i 1 minut, och så vidare. Ett riktigt besök visar alltid skärmen direkt. Mycket rörelse, alltså rörelse i minst fyra av de senaste sex sekunderna (stationens rörelse över `motion_sensitivity`, eller rörelse i kamera 2), eller ett djur i bild, visar skärmen i minst en minut. Enstaka rörelser byter inte. Klickar besökaren på en flik gäller det valet, och den automatiska växlingen slutar för det besöket, men ett riktigt besök visas ändå.
+
+Under ett highlight har skärmen en gul ram och skylten ▶ HIGHLIGHT, och raden under säger att det är en repris. Längst ner står besökets tid och SE BESÖKET → (länk till besöket). Listan är densamma som reprisens: Highlights först, sedan de senaste besöken med klipp. Flikarna och highlights finns bara på skärmar bredare än 900 px och bara när stationen är igång och livebilden visas. Annars står rubriken SKÄRMEN PÅ HUSET som förut.
 
 ## Paus i sändningen
 
