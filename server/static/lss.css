@@ -641,3 +641,40 @@ a.trailer:hover { border-color:var(--green); }
 .hlbtn:hover, .hlbtn:focus-visible { background:#FFD98A; }
 /* Namnet på ett besök, under rubriken på rapporten */
 .paper .casetitle { margin:-.2rem 0 .8rem; font-family:var(--mono); font-weight:700; font-size:1.15rem; color:var(--paper-ink); }
+
+/* Incidenten med luckan på Om Lennart (2026-12-01): problemet, före och efter, snitten och lösningen. */
+.lucka h2 { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .7rem; }
+.lucka-tag { font-size:.68rem; letter-spacing:.14em; color:var(--amber); background:var(--amber-bg); border:1px solid var(--amber-line);
+  border-radius:4px; padding:.2em .55em; }
+.lucka-lead { font-size:1.08rem; color:var(--bright); max-width:46rem; }
+.lucka h3.label { margin:1.1rem 0 .45rem; }
+.lucka-problem { max-width:46rem; }
+.lucka-problem h3.label { color:var(--red-text); }
+.lucka-video { margin:.9rem 0 0; }
+.lucka-video video { width:100%; aspect-ratio:16 / 9; background:#000; border-radius:8px; border:1px solid var(--line-2); display:block; }
+.lucka-video figcaption, .lucka-fig figcaption, .lucka-cutbox p { font-family:var(--mono); font-size:.8rem; color:var(--dim); margin:.45rem 0 0; }
+.lucka-duo { display:grid; gap:1rem; margin-top:1rem; }
+@media (min-width:720px) { .lucka-duo { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+.lucka-fig { margin:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--deep); }
+.lucka-fig > figcaption { margin:0; padding:.55rem .75rem; border-bottom:1px solid var(--line); }
+.lucka-fig > figcaption b { color:var(--red-text); letter-spacing:.12em; margin-right:.4rem; }
+.lucka-fig.after > figcaption b { color:var(--green); }
+.lucka-fig img { width:100%; height:auto; aspect-ratio:1050 / 675; object-fit:cover; }
+.lucka-cutbox { padding:.75rem; border-top:1px solid var(--line); }
+.lucka-cutbox p { margin-top:.3rem; }
+.lucka-cut { display:block; width:100%; max-width:22rem; height:auto; margin:0 auto; background:#07140C; border-radius:6px; }
+.ls-skal { fill:#A23A2C; }
+.ls-lucka { fill:#2B2E33; stroke:#5B6068; stroke-width:.8; }
+.ls-list { fill:#E9E6DC; }
+.ls-sarg { fill:#D0573F; }
+.ls-claw { fill:none; stroke:var(--amber); stroke-width:2.4; stroke-linecap:round; stroke-dasharray:5 3.5; }
+.ls-head { fill:var(--amber); }
+.ls-stop { stroke:var(--red); stroke-width:3; stroke-linecap:round; }
+.ls-lead { stroke:var(--dim); stroke-width:.7; fill:none; }
+.ls-t { font-family:var(--mono); font-weight:700; font-size:10px; letter-spacing:.06em; fill:var(--text); }
+.ls-t.ls-on { fill:#AEB5BE; }
+.ls-t.ls-bad { fill:var(--amber); }
+.lucka-fixh { color:var(--green); }
+.lucka-check { margin:.9rem 0 0; color:var(--dim); }
+.lucka-status { margin:.6rem 0 0; padding:.6rem .8rem; border:1px dashed var(--amber-line); border-radius:8px; background:var(--amber-bg); }
+.lucka-status .label { color:var(--amber); margin-right:.5rem; }

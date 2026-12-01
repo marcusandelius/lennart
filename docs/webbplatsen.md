@@ -185,3 +185,11 @@ Kamera 1 och 2 spelas som två separata HLS-strömmar, och varje ström ligger o
 **Båda klippen i takt även på långsamt nät** (2026-11-30): den lilla videon i händelsespelaren och i klipparkivet flyttas bara när den är redo och inte redan flyttar sig, högst varannan sekund. Tidigare avbröt varje ny flytt den förra innan den laddat klart, och den lilla videon stod still på lennart.cam. Testat lokalt med 0,7 sekunders fördröjning per begäran: båda spelar samtidigt och följs åt exakt.
 
 **Kamera 2:s fördröjning uppmätt** (2026-11-30): rörelsen i båda kamerornas klipp jämfördes för besök 0016–0018. Kamera 2 visade samma rörelse 2,6–3,0 sekunder senare än kamera 1, så kamera 2:s klockslag ligger ca 4,8 sekunder efter bilden, inte 2 som först antogs. `CAM2_LAG_S = 4.8` i `server/cam2.py` används nu för händelseklippen, klipparkivet och livevyn (samma värde i `static/lss.js`). Gamla händelser och klipp rättas en gång när servern startar (märks `lag` respektive `lag_s`). Efter rättelsen låg de tre besöken i takt inom ±0,2 sekunder. Klipparkivet använder dessutom exakta starttider (`started_ts`) i stället för hela sekunder.
+
+## Incidenten med luckan (Om Lennart)
+
+Avsnittet "Incident: luckan" förklarar varför luckan byttes: problemet med listen, före och efter i 3D (`server/static/lucka/fore.jpg` och `efter.jpg`), ett snitt genom framkanten före och efter, och de fyra delarna i lösningen. Snitten är riktiga snitt ur 3D-filerna och skapas med `tools/lucka_snitt.py` till `server/lucka_snitt.py`.
+
+- **Video:** sätt `LUCKA_EVENT` i `server/webbplats.py` till id:t på händelsen i loggen där Lennart bänder upp luckan (adressen `/logg/<id>`). Videon från kamera 1 visas då överst, med en länk till rapporten. Tomt = ingen video.
+- **Status:** texten `d_lucka_status_text` (och `d_lucka_tag`) ändras när luckan är utskriven och provad.
+

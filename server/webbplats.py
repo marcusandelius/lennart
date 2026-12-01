@@ -29,6 +29,8 @@ LANGS = ("sv", "en")
 REPO_URL = "https://github.com/marcusandelius/lennart"
 # Länken till trailern (publicerad 2026-11-30). Tom = platshållaren KOMMER SNART.
 TRAILER_URL = "https://youtu.be/sU3NMdMlPzM"
+# Händelsen i loggen där Lennart bänder upp luckan (id ur adressen /logg/<id>). Tom = ingen video i avsnittet.
+LUCKA_EVENT = ""
 
 ROUTES = {
     "live": {"sv": "/", "en": "/en"},
@@ -138,6 +140,26 @@ STRINGS = {
         "d_how3_t": "Beslutet", "d_how3": "Ekorre i två av tre granskningar: ACCESS GRANTED. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras och suddas ut.",
         "d_how3_check": "Ekorre i två av tre granskningar: ACCESS GRANTED. En andra AI-modell dubbelkollar bilden, så att Lennart känns igen även när den första tvekar. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras och suddas ut.",
         "d_how4_t": "Leveransen", "d_how4": "Luckan går upp, plockskivan matar ut en hasselnöt och skärmen på huset visar beslutet. En spärrtid och en dagsgräns håller ransonen rimlig. Allt hamnar i loggen, med video från båda kamerorna.",
+        "d_lucka": "Incident: luckan", "d_lucka_tag": "UNDER PRÖVNING",
+        "d_lucka_lead": "Lennart har kommit på att han inte behöver vänta på ACCESS GRANTED. Ibland bänder han upp luckan själv.",
+        "d_lucka_video": "Lennart bänder upp luckan.", "d_lucka_video_link": "Se hela rapporten",
+        "d_lucka_before": "FÖRE", "d_lucka_after": "EFTER",
+        "d_lucka_before_v": "Version 9", "d_lucka_after_v": "Version 12 med sarg",
+        "d_lucka_before_alt": "Den gamla luckan i 3D: svart lucka med en vit list runt framkanten som sticker ut framför den röda skålen.",
+        "d_lucka_after_alt": "Den nya luckan i 3D: slät svart lucka som ligger nedsänkt bakom en röd sarg runt skålen.",
+        "d_lucka_before_cut": "Snitt genom framkanten: klon hakar under listen.",
+        "d_lucka_after_cut": "Snitt genom framkanten: klon tar stopp mot skålens kant.",
+        "d_lucka_l_list": "LISTEN", "d_lucka_l_lid": "LUCKAN", "d_lucka_l_bowl": "SKÅLEN", "d_lucka_l_band": "SARGEN",
+        "d_lucka_l_claw": "KLON", "d_lucka_l_stop": "STOPP", "d_lucka_l_gap": "0,7 mm",
+        "d_lucka_problem": "Problemet",
+        "d_lucka_problem_text": "Den gamla luckan hade en vit list runt framkanten som stack ut 1,6 mm framför skålen. Där fick Lennart in klorna underifrån och kunde bända upp luckan. Att låta servot hålla emot hela tiden räckte inte. Han fick upp den ändå.",
+        "d_lucka_fix": "Lösningen",
+        "d_lucka_s1_t": "Ingen list", "d_lucka_s1": "Den nya luckan har inget att ta tag i. Framkanten är en rundad nos på 1 mm, ovansidan en mjuk kurva och kortsidorna är rundade.",
+        "d_lucka_s2_t": "Sargen", "d_lucka_s2": "En 2 mm tunn sarg limmas runt skålen och går 1,5 mm högre än luckan. Luckan ligger nedsänkt bakom den, med en springa på 0,7 mm.",
+        "d_lucka_s3_t": "Kanten tar stopp", "d_lucka_s3": "En klo som letar sig ner i springan tar stopp mot skålens kant och kommer aldrig in under luckan.",
+        "d_lucka_s4_t": "Regnet", "d_lucka_s4": "Sargen bildar en liten ränna. Små hål i höjd med kanten släpper ut vattnet, så att luckan inte fryser fast.",
+        "d_lucka_check": "Kontrollerat i 3D-modellen: luckan går att öppna hela vägen utan att ta i sargen. Servot håller fortfarande emot.",
+        "d_lucka_status": "Status", "d_lucka_status_text": "Delarna skrivs ut. Inte provad mot Lennart än.",
         "d_hw": "Hårdvara",
         "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ skärm (ST7789, 320 × 240)|PCA9685 servokort|MG90S-servo för luckan|360°-servo för plockskivan|3D-utskrivet falurött hus i PETG",
         "d_sw": "Programvara",
@@ -288,6 +310,26 @@ STRINGS = {
         "d_how3_t": "The decision", "d_how3": "A squirrel in two out of three checks: ACCESS GRANTED. A bird or another animal: ACCESS DENIED. People are ignored and blurred.",
         "d_how3_check": "A squirrel in two out of three checks: ACCESS GRANTED. A second AI model double-checks the picture, so Lennart is recognised even when the first one hesitates. A bird or another animal: ACCESS DENIED. People are ignored and blurred.",
         "d_how4_t": "Delivery", "d_how4": "The hatch opens, the pick disc releases a hazelnut and the screen on the house shows the decision. A cooldown and a daily limit keep the rations sensible. Everything ends up in the log, with video from both cameras.",
+        "d_lucka": "Incident: the hatch", "d_lucka_tag": "UNDER TEST",
+        "d_lucka_lead": "Lennart has worked out that he doesn't need to wait for ACCESS GRANTED. Sometimes he prises the hatch open himself.",
+        "d_lucka_video": "Lennart prising the hatch open.", "d_lucka_video_link": "See the full report",
+        "d_lucka_before": "BEFORE", "d_lucka_after": "AFTER",
+        "d_lucka_before_v": "Version 9", "d_lucka_after_v": "Version 12 with surround",
+        "d_lucka_before_alt": "The old hatch in 3D: a black hatch with a white trim round the front edge that sticks out in front of the red bowl.",
+        "d_lucka_after_alt": "The new hatch in 3D: a smooth black hatch sitting recessed behind a red surround on the bowl.",
+        "d_lucka_before_cut": "Section through the front edge: the claw hooks under the trim.",
+        "d_lucka_after_cut": "Section through the front edge: the claw stops at the edge of the bowl.",
+        "d_lucka_l_list": "TRIM", "d_lucka_l_lid": "HATCH", "d_lucka_l_bowl": "BOWL", "d_lucka_l_band": "SURROUND",
+        "d_lucka_l_claw": "CLAW", "d_lucka_l_stop": "STOP", "d_lucka_l_gap": "0.7 mm",
+        "d_lucka_problem": "The problem",
+        "d_lucka_problem_text": "The old hatch had a white trim round its front edge that stuck out 1.6 mm in front of the bowl. Lennart could get his claws under it and prise the hatch open. Having the servo hold it shut all the time wasn't enough. He still got it open.",
+        "d_lucka_fix": "The fix",
+        "d_lucka_s1_t": "No trim", "d_lucka_s1": "The new hatch has nothing to grab. The front edge is a 1 mm rounded nose, the top is a gentle curve and the short sides are rounded.",
+        "d_lucka_s2_t": "The surround", "d_lucka_s2": "A thin 2 mm surround is glued round the bowl and rises 1.5 mm above the hatch. The hatch sits recessed behind it, with a 0.7 mm gap.",
+        "d_lucka_s3_t": "The edge stops it", "d_lucka_s3": "A claw that finds its way into the gap stops at the edge of the bowl and never gets under the hatch.",
+        "d_lucka_s4_t": "The rain", "d_lucka_s4": "The surround forms a small channel. Small holes level with the edge let the water out, so the hatch doesn't freeze shut.",
+        "d_lucka_check": "Checked in the 3D model: the hatch opens all the way without touching the surround. The servo still holds it shut.",
+        "d_lucka_status": "Status", "d_lucka_status_text": "The parts are being printed. Not yet tested on Lennart.",
         "d_hw": "Hardware",
         "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ screen (ST7789, 320 × 240)|PCA9685 servo board|MG90S servo for the hatch|360° servo for the pick disc|3D-printed house in Falu red, PETG",
         "d_sw": "Software",
@@ -519,3 +561,62 @@ def case_values(e: dict, lang: str, older: str | None = None, newer: str | None 
               "history": history, "report": report, "save": save,
               "share_title": f"{named} · {stamp}" if named else f"{stamp} · {who}", "share_text": report, "casetitle": casetitle}
     return title, report, values
+
+
+def lucka_section(lang: str, event: dict | None = None) -> str:
+    """Incidenten med luckan på Om Lennart: problemet, före och efter i 3D, snitten och lösningen.
+
+    event är händelsen i LUCKA_EVENT (som events.public ger den). Har den video från kamera 1 visas den överst."""
+    from lucka_snitt import SKAL, GAMMAL, GAMMAL_LIST, NY, SARG
+    s = STRINGS[lang]; e = lambda k: html.escape(s[k])
+
+    def lbl(x, y, text, x2=None, y2=None, cls=""):
+        line = f'<path class="ls-lead" d="M{x2},{y2} L{x},{y}"/>' if x2 is not None else ""
+        return f'{line}<text x="{x}" y="{y}" class="ls-t {cls}">{html.escape(text)}</text>'
+
+    def svg(after: bool) -> str:
+        # Utsnittet: y från -53 mm (vänster, framför huset) och z ner från 37 mm, 10 enheter per mm.
+        # Skålens framsida är x 70, kanten y 90, luckans undersida y 88.
+        g = [f'<path class="ls-skal" d="{SKAL}"/>']
+        if after:
+            g += [f'<path class="ls-lucka" d="{NY}"/>', f'<path class="ls-sarg" d="{SARG}"/>',
+                  '<path class="ls-claw" d="M73.5,8 L73.5,80" marker-end="url(#lsarrow)"/>',
+                  '<path class="ls-stop" d="M66,89 L81,89"/>',
+                  lbl(80, 10, s["d_lucka_l_claw"], cls="ls-bad"),
+                  lbl(118, 34, s["d_lucka_l_gap"], 77, 50),
+                  lbl(4, 16, s["d_lucka_l_band"], 56, 40),
+                  lbl(108, 128, s["d_lucka_l_stop"], 76, 92, "ls-bad")]
+        else:
+            g += [f'<path class="ls-lucka" d="{GAMMAL}"/>', f'<path class="ls-list" d="{GAMMAL_LIST}"/>',
+                  '<path class="ls-claw" d="M34,205 C40,150 48,110 58,96 C61,92 63,92 64,96" marker-end="url(#lsarrow)"/>',
+                  lbl(4, 16, s["d_lucka_l_list"], 58, 40),
+                  lbl(8, 196, s["d_lucka_l_claw"], cls="ls-bad")]
+        g += [lbl(150, 76, s["d_lucka_l_lid"], cls="ls-on"), lbl(108, 160, s["d_lucka_l_bowl"], 99, 150)]
+        return ('<svg class="lucka-cut" viewBox="0 0 230 220" aria-hidden="true"><defs><marker id="lsarrow" viewBox="0 0 10 10" '
+                'refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" '
+                'class="ls-head"/></marker></defs>' + "".join(g) + "</svg>")
+
+    def fig(after: bool) -> str:
+        k = "after" if after else "before"
+        img = "efter" if after else "fore"
+        return (f'<figure class="lucka-fig {k}"><figcaption><b>{e("d_lucka_" + k)}</b> {e("d_lucka_" + k + "_v")}</figcaption>'
+                f'<img src="/static/lucka/{img}.jpg" width="1050" height="675" alt="{e("d_lucka_" + k + "_alt")}" loading="lazy">'
+                f'<div class="lucka-cutbox">{svg(after)}<p>{e("d_lucka_" + k + "_cut")}</p></div></figure>')
+
+    video = ""
+    v = (event or {}).get("videos", {}).get("cam1") if event and not event.get("blocked") else None
+    if v:
+        link = CASE_PREFIX[lang] + event["id"]
+        poster = f' poster="{html.escape(event["card"] or event["img"] or "")}"' if (event.get("card") or event.get("img")) else ""
+        video = (f'<figure class="lucka-video"><video src="{html.escape(v["url"])}"{poster} controls playsinline muted preload="none" '
+                 f'aria-label="{e("d_lucka_video")}"></video><figcaption>{e("d_lucka_video")} '
+                 f'<a href="{link}">{e("d_lucka_video_link")} →</a></figcaption></figure>')
+    steps = "".join(f'<li><b>{e(f"d_lucka_s{i}_t")}</b>{e(f"d_lucka_s{i}")}</li>' for i in range(1, 5))
+    return (f'<section class="panel wide lucka" id="luckan" aria-labelledby="dLucka">'
+            f'<h2 id="dLucka">{e("d_lucka")} <span class="lucka-tag">{e("d_lucka_tag")}</span></h2>'
+            f'<p class="lucka-lead">{e("d_lucka_lead")}</p>{video}'
+            f'<div class="lucka-problem"><h3 class="label">{e("d_lucka_problem")}</h3><p>{e("d_lucka_problem_text")}</p></div>'
+            f'<div class="lucka-duo">{fig(False)}{fig(True)}</div>'
+            f'<h3 class="label lucka-fixh">{e("d_lucka_fix")}</h3><ol class="steps">{steps}</ol>'
+            f'<p class="lucka-check">{e("d_lucka_check")}</p>'
+            f'<p class="lucka-status"><span class="label">{e("d_lucka_status")}</span> {e("d_lucka_status_text")}</p></section>')

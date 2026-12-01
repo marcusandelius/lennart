@@ -293,6 +293,7 @@ class Handler(BaseHTTPRequestHandler):
         if page == "about":
             values["hw"] = webbplats.hw_list(lang)
             values["trailer"] = webbplats.trailer_section(lang)
+            values["lucka"] = webbplats.lucka_section(lang, events.get(webbplats.LUCKA_EVENT) if webbplats.LUCKA_EVENT else None)
             # Beskriv regeln som faktiskt används: med Ekorrkoll nämns dubbelkollen (detect.judge).
             values["how3"] = S["d_how3_check"] if settings.values.get("recog_method") == "ekorrkoll" else S["d_how3"]
         self._page(page, lang, title=title, description=desc, alt_path=alt, canonical=routes[page], body_values=values)
