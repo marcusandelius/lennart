@@ -933,7 +933,10 @@
           <button type="button" class="big secondary" data-lucka-go="closed">Stäng</button>
           <span class="hint" id="lucka-saved" style="margin:0"></span>
         </div>
-        <p class="hint">Luckan rör sig långsamt, så att ingen kläms.</p>
+        <div class="field">
+          <label for="lucka_speed">Hastighet</label>
+          <div><span class="inline"><input type="number" id="lucka_speed" data-key="lucka_speed" data-label="Luckans hastighet" step="10"><span class="unit">°/s</span></span><p class="hint">Hur fort luckan öppnas och stängs, 30–300 grader per sekund. Lägre = lugnare, så att ingen kläms. Var 65 °/s före 1 december.</p></div>
+        </div>
         <label class="switch"><div><b>Håll luckan stängd</b><span>I stängt läge behåller servot signalen och håller emot, så att Lennart inte kan bända upp luckan. Har luckan släppts stängs den igen inom en halv minut. Spara det stängda läget precis där luckan når ramen, inte längre in: annars trycker servot mot ramen hela tiden och blir varmt.</span></div><input type="checkbox" data-key="lucka_hold"></label>
       </div>
       <div class="card">

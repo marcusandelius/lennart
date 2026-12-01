@@ -30,6 +30,7 @@ RELEASE_AFTER_S = 1.0   # släpp signalen så här länge efter en rörelse
 # (till exempel efter en omstart) stängs den och hålls igen efter så här lång tid utan andra kommandon.
 RECLOSE_IDLE_S = 30
 GLIDE_STEP_S = 0.02     # ny vinkel var 20:e ms under ett lugnt vrid, nära servots 50 Hz
+SLOW_STEP_S = 0.03      # ny vinkel var 30:e ms när luckan öppnas och stängs
 VICK_DEG = 12           # vicket i plockläget
 SWEEP_ANGLES = (10, 170)  # inte ända ut till 0° och 180°, där servot kan ta i mot sitt stopp
 SWEEP_STEP_S = 0.5      # MG90S hinner 160° på cirka 0,25 s
@@ -92,7 +93,8 @@ class ServoController:
         self.config = {"servo_doser_channel": 0, "servo_lucka_channel": 1,
                        "servo_min_us": 500, "servo_max_us": 2500, "dispense_angle": 119,
                        "pick_angle": 0, "dispense_move_ms": 1500,
-                       "lucka_closed_angle": 0, "lucka_open_angle": 0, "lucka_hold": True}
+                       "lucka_closed_angle": 0, "lucka_open_angle": 0, "lucka_hold": True,
+                       "lucka_speed": 100}
         self.on_change = on_change         # anropas efter varje kommando, t.ex. för att rapportera direkt
         self.board: PCA9685 | None = None
         self.error = ""
@@ -149,11 +151,13 @@ class ServoController:
 
     def _move(self, name: str, angle: int, slow: bool = False) -> None:
         start = self.position[name]
-        if slow and start is not None:
-            step = 2 if angle > start else -2
-            for a in range(start, angle, step):     # 2° var 30:e ms ≈ 65° per sekund
-                self.board.pulse(self._channel(name), self._us(a))
-                time.sleep(0.03)
+        if slow and start is not None and start != angle:
+            # En ny vinkel var 30:e ms, med farten lucka_speed grader per sekund (65 före 2026-12-01).
+            per_step = max(1.0, float(self.config.get("lucka_speed", 100))) * SLOW_STEP_S
+            steps = math.ceil(abs(angle - start) / per_step)
+            for i in range(1, steps):
+                self.board.pulse(self._channel(name), self._us(start + (angle - start) * i / steps))
+                time.sleep(SLOW_STEP_S)
         self.board.pulse(self._channel(name), self._us(angle))
         self.position[name] = angle
         self.holding[name] = True
