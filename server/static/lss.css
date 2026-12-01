@@ -84,6 +84,7 @@ button { font:inherit; color:inherit; }
 }
 .foot { max-width:1180px; margin:2.5rem auto 0; padding:1.25rem 1rem 1.75rem; border-top:1px solid var(--line); color:var(--dim); font-size:.85rem; display:flex; flex-wrap:wrap; gap:.4rem 1.5rem; }
 .foot p { margin:0; }
+.foot p:first-child { flex:1 1 0; min-width:0; }   /* låset stannar till höger, och tävlingsnamnet hålls ihop */
 .foot a { color:var(--text); }
 
 .wrap { max-width:1180px; margin:0 auto; padding:0 1rem; }
@@ -648,3 +649,4 @@ a.trailer:hover { border-color:var(--green); }
 /* Loggen: highlights överst */
 .hlstrip h2 { display:flex; align-items:baseline; justify-content:space-between; }
 .hlstrip .hlall { font-size:.72rem; letter-spacing:.04em; color:var(--green); text-transform:none; }
+@media (max-width:600px) { .rppip { width:38%; top:30px; } }

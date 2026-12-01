@@ -49,7 +49,7 @@ STRINGS = {
         "nav_label": "Huvudmeny",
         "lang_label": "In English", "lang_short": "EN",
         "live_badge": "LIVE",
-        "footer_contest": "Bidrag till SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.”",
+        "footer_contest": "Bidrag till SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.”",
         "footer_server": "Version på servern",
         # Live
         "live_title": "Lennart.cam – live från matstationen",
@@ -204,7 +204,7 @@ STRINGS = {
         "nav_label": "Main menu",
         "lang_label": "På svenska", "lang_short": "SV",
         "live_badge": "LIVE",
-        "footer_contest": "Entry in the SweClockers/ASUS contest “Gick inte. Nu går det.” (It didn't work. Now it does.)",
+        "footer_contest": "Entry in the SweClockers/ASUS contest “Gick inte. Nu går det.” (It didn't work. Now it does.)",
         "footer_server": "Server version",
         "live_title": "Lennart.cam – live from the feeding station",
         "og_alt": "Lennart.cam: Lennart the squirrel looks into the camera on the patio holding a nut, with a green AI box around him and the screen showing ACCESS GRANTED. The feeding station is seen in CAM 02 in the top right.",

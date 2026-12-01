@@ -221,7 +221,9 @@
     function replayPlay(token) {
       if (token !== replayToken) return;
       const e = replayList[replayIdx % replayList.length];
-      const v = e.videos, mainCam = v.cam1 ? "cam1" : "cam2", other = mainCam === "cam1" && v.cam2 && innerWidth > 600 ? "cam2" : null;
+      const v = e.videos, mainCam = v.cam1 ? "cam1" : "cam2";
+      // Kamera 2 i hörnet: på mobilen bara med den lätta kopian (pip), så att telefonen inte laddar 720p-originalet.
+      const other = mainCam === "cam1" && v.cam2 && (innerWidth > 600 || v.cam2.pip) ? "cam2" : null;
       const from = Math.max(0, e.t - v[mainCam].start - RP_BEFORE);
       const offset = other ? v[mainCam].start - v[other].start : 0;     // lilla = stora + offset
       let started = false, retried = false;
