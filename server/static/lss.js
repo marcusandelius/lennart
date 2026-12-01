@@ -85,6 +85,8 @@
       return list.slice(0, 12);
     }).catch(() => { hlCache = null; return []; });
   }
+  // Unika besökare: varje sida säger hej en gång när den öppnas (server/stats.py, en gång per dygn).
+  try { navigator.sendBeacon("/api/hello"); } catch (e) { /* räknas inte */ }
   // Klick på Rösta på Lennart räknas på servern (startsidan och händelsesidorna), utan id.
   document.addEventListener("click", ev => {
     if (ev.target.closest(".votelink")) { try { navigator.sendBeacon("/api/vote-click"); } catch (e) { /* räknas inte */ } }

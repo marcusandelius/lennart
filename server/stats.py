@@ -7,8 +7,8 @@ laddas om eller göms säger den till (/api/live/leave), så att en omladdning i
 
 Ingen spårning: inget sparas om besökaren, ingen cookie och ingen IP-adress.
 
-Unika besökare (sedan 2026-11-30, Marcus beslut): räknas när livebilden startar, en gång per
-besökare och dygn. Servern gör en kod av IP-adressen och webbläsarens namn (User-Agent) blandade
+Unika besökare (sedan 2026-11-30, Marcus beslut): räknas en gång per besökare och dygn. Sedan 2026-12-01
+när någon sida på lennart.cam öppnas (/api/hello), förut bara när livebilden startade. Servern gör en kod av IP-adressen och webbläsarens namn (User-Agent) blandade
 med ett slumpvärde som bara finns i minnet och byts vid midnatt. Samma besökare samma dygn ger
 samma kod och räknas en gång. Koden går inte att räkna tillbaka till en IP-adress, och vid
 midnatt slängs både slumpvärdet och koderna. Den som kommer tillbaka en annan dag räknas igen.

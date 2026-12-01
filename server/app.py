@@ -17,6 +17,7 @@ Adresser:
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
+  POST /api/hello       En sida öppnades: räknas som unik besökare (en gång per dygn, inget sparas).
   POST /api/vote-click  Någon klickade på Rösta på Lennart (räknas, visas i adminvyn).
   POST /api/live/leave?s=  Startsidan stängs: räknas inte längre i Besökare nu.
   GET  /api/live/info    Om livebilden är på, antal tittare med mera.
@@ -177,6 +178,8 @@ EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
 EVENT_WRONG = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/wrong$")
 EVENT_FEATURED = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/featured$")
 EVENT_TITLE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/title$")
+# Sökrobotar, förhandsvisningar och automatiska webbläsare räknas inte som besökare.
+BOT_UA = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|python|curl|wget", re.I)
 HOST_OK = re.compile(r"^[a-z0-9.-]+(:[0-9]+)?$")
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
@@ -747,7 +750,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
-        if path == "/api/vote-click":
+        if path == "/api/hello":
+            # Varje sida på lennart.cam säger hej en gång när den öppnas (navigator.sendBeacon i lss.js), så att
+            # unika besökare räknas även när livebilden inte startar (2026-12-01). Samma engångskod per dygn som
+            # förut. Sökrobotar och förhandsvisningar (de flesta kör inte JavaScript) räknas inte.
+            ua = self.headers.get("User-Agent", "")
+            if not BOT_UA.search(ua):
+                stats.visitor(self._client_ip(), ua)
+            self._send(204, b"", "text/plain; charset=utf-8")
+        elif path == "/api/vote-click":
             # Klick på Rösta på Lennart (navigator.sendBeacon från startsidan). Visas i adminvyn.
             stats.vote_click(self._client_ip(), self.headers.get("User-Agent", ""))
             self._send(204, b"", "text/plain; charset=utf-8")
