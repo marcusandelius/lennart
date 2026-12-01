@@ -673,16 +673,7 @@
         <h2>Nötdoseringen</h2>
         <p class="lead">Plockskivan lutar 45°. Hålet i skivan plockar en nöt längst ner i nöthögen (<b>plockläget</b>). Servot vrider sedan upp hålet till <b>utfallet</b>, där nöten faller ner i rännan till skålen.</p>
         <div class="status" id="doserstatus"><span class="dot"></span><p>–</p></div>
-        <div class="field">
-          <span class="label" id="doserservolabel">Servo för skivan</span>
-          <div>
-            <div class="seg" role="radiogroup" aria-labelledby="doserservolabel">
-              <label><input type="radio" name="doser_servo" value="360" data-key="doser_servo"><span>360°-servo</span></label>
-              <label><input type="radio" name="doser_servo" value="vinkel" data-key="doser_servo"><span>Vinkelservo</span></label>
-            </div>
-            <p class="hint" id="doserservohint"></p>
-          </div>
-        </div>
+        <p class="hint">Skivan drivs av ett 360°-servo. Det snurrar så länge det får signal och styrs med tid, så skivans läge kan glida lite för varje varv. Kalibrera det i guiden nedan.</p>
       </div>
       <div class="card" id="doser360" hidden>
         <h2>Kalibrera nötdoseringen</h2>
@@ -1198,9 +1189,6 @@
     const is360 = S.doser_servo === "360";
     $("doser360").hidden = !is360;
     $("doserVinkel").hidden = is360;
-    $("doserservohint").textContent = is360
-      ? "Snurrar så länge det får signal. Styrs med tid, och skivans läge kan glida lite för varje varv."
-      : "Ställer sig på en exakt vinkel. Skivan hamnar på samma ställe varje gång.";
     if ($("calibAtime")) { calibTexts(); showSegments(); vTexts(); }
     $("stopOnly").hidden = S.doser_pause_ms === 0;
     if (document.activeElement !== $("site_notice")) $("site_notice").value = S.site_notice || "";
@@ -1698,8 +1686,7 @@
       const apply = isDoser && S.doser_servo !== "360" ? { label: "Ställ in nötdoseringen för 360°-servo", changes: { doser_servo: "360" } } : null;
       tbEnd(`Det är ett 360°-servo: det snurrar i stället för att ställa sig på ett läge.${isLucka ? " Luckan behöver ett vinkelservo för att Öppna och Stäng ska fungera." : ""}${isDoser && S.doser_servo === "360" ? " Nötdoseringen är redan inställd för det." : ""}`, true, apply);
     } else if (tb.answers.includes("vinkel")) {
-      const apply = isDoser && S.doser_servo !== "vinkel" ? { label: "Ställ in nötdoseringen för vinkelservo", changes: { doser_servo: "vinkel" } } : null;
-      tbEnd(`Det är ett vinkelservo: det ställer sig på ett läge som beror på signalen.${isLucka ? " Det stämmer för luckan. Spara luckans lägen i fliken Luckan." : ""}`, true, apply);
+      tbEnd(`Det är ett vinkelservo: det ställer sig på ett läge som beror på signalen.${isLucka ? " Det stämmer för luckan. Spara luckans lägen i fliken Luckan." : ""}${isDoser ? " Plockskivan behöver ett 360°-servo: kontrollera att rätt servo sitter på skivans kanal." : ""}`, true, null);
     } else {
       tbEnd("Servot reagerade inte. Kontrollera att det sitter på rätt kanal och får ström (servokortets skruvplint).", false, null);
     }

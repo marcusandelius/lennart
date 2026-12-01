@@ -59,7 +59,7 @@ Görs en gång, se steg 9 i [SETUP-PI.md](SETUP-PI.md).
 
 1. Logga in på https://lennart.cam/admin.
 2. Under fliken **Servokort** ska det stå "Servokortet är anslutet", med en grön prick, när kortet hittats.
-3. Öppna fliken **Nötdosering** och välj vilket servo som driver plockskivan: **360°-servo** (just nu) eller **Vinkelservo**. Fliken visar då knapparna och inställningarna som passar. Allt sparas direkt när det ändras.
+3. Öppna fliken **Nötdosering**. Plockskivan drivs alltid av ett **360°-servo**. Valet mellan 360°-servo och vinkelservo togs bort 2026-12-01: Vinkelservo valdes av misstag när luckan servades, och då fick 360°-servot vinkelpulser och snurrade i full fart. En sparad "vinkel" blir 360 när servern startar. Allt sparas direkt när det ändras.
 
 ### Guiden för nötdoseringen (sedan 2026-11-28)
 
@@ -105,7 +105,7 @@ Har servot en justerskruv för stilla-punkten [verifiera på servot] och guiden 
 
 **Felet växer för varje varv.** Är tiden för ett helt varv 2 % fel har hålet glidit en femtedel av ett varv efter 10 nötter. Kolla då och då att hålet står i plockläget, och knuffa tillrätta vid behov. En givare som känner av när skivan passerar plockläget, till exempel en magnet i skivan och en hallgivare, skulle låta servot hitta hem varje varv. Det är inte beslutat.
 
-### Plockskivan med vinkelservo
+### Plockskivan med vinkelservo (används inte sedan 2026-12-01)
 
 1. Dra reglaget till exempelvis 90° och tryck **Flytta**. Servot vrider sig och släpps efter en sekund.
 2. **Testa utmatning** går till plocklägets vinkel (standard 0°), gör ett vick på 12° två gånger och vrids sedan lugnt upp till utmatningsvinkeln (standard 119°). Vridet tar den tid som står i **Tid för vridet** (standard 1 500 ms), med mjuk start och inbromsning. Efter ett stopp på 0,3 s vrids skivan lika lugnt tillbaka.
@@ -126,7 +126,7 @@ Servots vinklar säger inget om vilket håll som är öppet, eftersom det beror 
 
 ### Testbänk och "Vilken sorts servo är det?"
 
-I fliken **Servokort** finns en testbänk för valfri kanal 0–15. Guiden skickar två signaler, två sekunder var, en åt varje håll. Du svarar om servot vred sig och stannade (vinkelservo), snurrade hela tiden (360°-servo) eller inte reagerade. Gäller det nötdoseringens kanal kan inställningen för skivan ändras med en knapp. Under **Skicka en egen signal** går det att prova valfri signal i en sekund.
+I fliken **Servokort** finns en testbänk för valfri kanal 0–15. Guiden skickar två signaler, två sekunder var, en åt varje håll. Du svarar om servot vred sig och stannade (vinkelservo), snurrade hela tiden (360°-servo) eller inte reagerade. Gäller det nötdoseringens kanal och servot är ett vinkelservo säger guiden att skivan behöver ett 360°-servo. Under **Skicka en egen signal** går det att prova valfri signal i en sekund.
 
 ## Testa från startsidan
 

@@ -85,7 +85,7 @@ DEFAULTS = {
     # Plockskivan kan drivas av ett 360°-servo. Det har ingen vinkel: pulsen styr fart och riktning,
     # så rörelsen styrs med tid. En utmatning är ett helt varv framåt: till utfallet, ett kort stopp,
     # och resten av varvet tillbaka till plockläget. Tiderna provas fram på plats, se docs/koppling-servon.md.
-    "doser_servo": "360",      # "360" eller "vinkel"
+    "doser_servo": "360",      # alltid 360°-servo sedan 2026-12-01 (valet togs bort, se DOSER_SERVOS)
     "doser_neutral_us": 1500,  # pulsen där 360°-servot står still
     "doser_speed_us": 120,     # så mycket pulsen skiljer sig från stilla-läget: större = fortare
     "doser_up_ms": 1000,       # snurrtid från plockläget fram till utfallet [provas fram]
@@ -146,7 +146,9 @@ LIMITS = {
 RECOG_MODELS = ("yolov8n-oiv7", "yolov8s-oiv7")   # ONNX-filer i pi/models, se docs/igenkanning.md
 STREAM_QUALITIES = ("auto", "720p", "540p", "360p", "360p-5")
 BOOL_KEYS = ("lucka_hold", "cam2_blur", "cam2_recog", "cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
-DOSER_SERVOS = ("360", "vinkel")
+# Plockskivan drivs av ett 360°-servo (Marcus, 2026-11-27). Valet Vinkelservo togs bort 2026-12-01: valt av misstag
+# fick det 360°-servot att snurra i full fart. En sparad "vinkel" blir 360 när servern startar (tolerant()).
+DOSER_SERVOS = ("360",)
 TEXT_KEYS = {"site_notice": 160}  # fritext och hur många tecken den får vara
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
