@@ -6,18 +6,7 @@
   <div class="dossier">
     {{r:trailer}}
 
-    <section class="panel wide" aria-labelledby="dSubject">
-      <h2 id="dSubject">{{t:d_subject}}: LENNART</h2>
-      <dl class="kv">
-          <dt>{{t:d_species}}</dt><dd>{{t:d_species_v}}</dd>
-          <dt>{{t:d_status}}</dt><dd>{{t:d_status_v}}</dd>
-          <dt>{{t:d_visits}}</dt><dd id="d-visits">–</dd>
-          <dt>{{t:d_nuts}}</dt><dd id="d-nuts">–</dd>
-          <dt>{{t:d_since}}</dt><dd id="d-since">–</dd>
-        </dl>
-    </section>
-
-    <section class="panel wide" aria-labelledby="dHouse">
+    <section class="panel duo" aria-labelledby="dHouse">
       <h2 id="dHouse">{{t:d_house}}</h2>
       <p>{{t:d_house_text}}</p>
       <div class="house3d" id="house3d">
@@ -32,12 +21,32 @@
       </div>
     </section>
 
+    <section class="panel wide" aria-labelledby="dSubject">
+      <h2 id="dSubject">{{t:d_subject}}: LENNART</h2>
+      <dl class="kv">
+          <dt>{{t:d_species}}</dt><dd>{{t:d_species_v}}</dd>
+          <dt>{{t:d_status}}</dt><dd>{{t:d_status_v}}</dd>
+          <dt>{{t:d_visits}}</dt><dd id="d-visits">–</dd>
+          <dt>{{t:d_nuts}}</dt><dd id="d-nuts">–</dd>
+          <dt>{{t:d_since}}</dt><dd id="d-since">–</dd>
+          <dt>{{t:d_streak}}</dt><dd id="d-streak">–</dd>
+          <dt>{{t:d_usual}}</dt><dd id="d-usual">–</dd>
+        </dl>
+      <figure class="hours" id="d-hours" hidden>
+        <figcaption class="label">{{t:d_hours}}</figcaption>
+        <div class="hourbars" id="hourbars" role="img"></div>
+        <div class="houraxis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      </figure>
+    </section>
+
+
+
     <section class="panel wide" aria-labelledby="dHow">
       <h2 id="dHow">{{t:d_how}}</h2>
       <ol class="steps">
         <li><b>{{t:d_how1_t}}</b>{{t:d_how1}}</li>
         <li><b>{{t:d_how2_t}}</b>{{t:d_how2}}</li>
-        <li><b>{{t:d_how3_t}}</b>{{t:d_how3}}</li>
+        <li><b>{{t:d_how3_t}}</b>{{v:how3}}</li>
         <li><b>{{t:d_how4_t}}</b>{{t:d_how4}}</li>
       </ol>
     </section>
@@ -56,11 +65,6 @@
     <section class="panel wide" aria-labelledby="dAi">
       <h2 id="dAi">{{t:d_ai}}</h2>
       <p>{{t:d_ai_text}}</p>
-      <div class="linkrow">
-        <a class="btn" href="{{v:repo}}">{{t:d_repo}}</a>
-        <a class="btn" href="{{v:repo}}/blob/main/TOKENS.md">{{t:d_tokens}}</a>
-        <a class="btn" href="{{v:repo}}/blob/main/KALLOR.md">{{t:d_sources}}</a>
-      </div>
     </section>
 
     <section class="panel" id="station" aria-labelledby="dStatus">
@@ -83,7 +87,6 @@
     <section class="panel" aria-labelledby="dPrivacy">
       <h2 id="dPrivacy">{{t:d_privacy}}</h2>
       <p>{{t:d_privacy_text}}</p>
-      <div class="linkrow"><a class="btn" href="{{v:repo}}/issues">GitHub</a></div>
     </section>
 
   </div>

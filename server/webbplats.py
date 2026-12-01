@@ -27,8 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).parent / "site"
 LANGS = ("sv", "en")
 REPO_URL = "https://github.com/marcusandelius/lennart"
-# Länken till trailern. Tom = avsnittet visas inte. Fylls i när trailern är publicerad.
-TRAILER_URL = ""
+# Länken till trailern (publicerad 2026-11-30). Tom = platshållaren KOMMER SNART.
+TRAILER_URL = "https://youtu.be/sU3NMdMlPzM"
 
 ROUTES = {
     "live": {"sv": "/", "en": "/en"},
@@ -49,29 +49,28 @@ STRINGS = {
         "nav_label": "Huvudmeny",
         "lang_label": "In English", "lang_short": "EN",
         "live_badge": "LIVE",
-        "footer_contest": "Bidrag till SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.”",
-        "footer_source": "Källkoden på GitHub",
+        "footer_contest": "Bidrag till SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.”",
         "footer_server": "Version på servern",
         # Live
         "live_title": "Lennart.cam – live från matstationen",
-        "og_alt": "Lennart.cam: Lennarts faluröda matstation i 3D och en skärm som visar ACCESS GRANTED",
+        "og_alt": "Lennart.cam: ekorren Lennart tittar in i kameran på uteplatsen med en nöt i tassarna, en grön AI-ruta runt honom och skärmen ACCESS GRANTED. Uppe till höger syns matstationen i CAM 02.",
         "live_desc": "Ekorren Lennart har en egen matstation. Kameran känner igen honom och släpper ut en hasselnöt. Fåglar, katter och andra objudna gäster nekas.",
         "cam_label": "CAM 01 · UTEPLATSEN", "cam2_label": "Kamera 2, en annan vinkel",
         "pip_hint": "Kamera 2. Klicka för att byta vinkel.", "pip_motion": "RÖRELSE", "js_auto": "AUTO", "pip_close": "Dölj kamera 2", "pip_back": "Tillbaka till kamera 1",
-        "js_cam1": "CAM 01 · UTEPLATSEN", "js_cam2": "CAM 02 · ANNAN VINKEL", "js_still": "STÅR STILL",
+        "js_cam1": "CAM 01 · UTEPLATSEN", "js_cam2": "CAM 02 · ANNAN VINKEL",
+        "js_play_clip": "SPELA KLIPPET", "js_clip_preparing": "Klippet förbereds …", "js_clip_failed": "Klippet gick inte att spela. Ladda om sidan och försök igen.", "js_still": "STÅR STILL",
         "monitor_label": "Livebild från kameran vid matstationen",
         "fullscreen": "Visa livebilden i helskärm",
-        "boxes": "AI-rutor", "on": "PÅ", "off": "AV", "admin_link": "Kontrollrum (för behörig personal)",
-        "boxes_help": "Rutorna visar vad igenkänningen ser. Människor visas aldrig som rutor.",
+        "angle_btn": "Ändra kameravinkel", "js_angle_btn": "Ändra kameravinkel", "js_angle_short": "Byt vinkel", "admin_link": "Kontrollrum (för behörig personal)",
         "intro_title": "Vad är det här?",
         "intro_text": "Ekorren Lennart har en egen matstation på en uteplats. En kamera och en AI-modell känner igen honom, öppnar luckan och släpper ut en hasselnöt. Fåglar, katter och andra objudna gäster nekas. Allt du ser är på riktigt.",
         "intro_more": "Om Lennart",
         "intro_close": "Uppfattat",
-        "briefing": "BRIEFING", "screen_label": "SKÄRMEN PÅ HUSET",
-        "stat_nuts": "NÖTTER I DAG", "stat_denied": "NEKADE I DAG", "stat_threat": "HOTNIVÅ",
+        "briefing": "BRIEFING", "screen_label": "SKÄRMEN PÅ HUSET", "js_screen_label": "SKÄRMEN PÅ HUSET", "hl_btn": "▶ HIGHLIGHTS", 
+        "notice_label": "MEDDELANDE", "vote_kicker": "SWECLOCKERS · RÖSTNING 1–13 DEC", "vote_title": "Lennart tävlar!", "vote_text": "Det här projektet är mitt bidrag i en tävling från SweClockers / ASUS. Gillar du Lennarts matstation får du gärna lägga en röst på den.", "vote_sig": "Varma hälsningar, Marcus", "vote_btn": "Rösta på Lennart", "vote_note": "Det enda som behövs är en e-postadress.", "vote_close": "Stäng", "vote_share": "Dela", "case_vote": "Gillade du besöket? Lennarts matstation tävlar hos SweClockers.", "js_vote_days": "{n} dagar kvar att rösta.", "js_vote_last": "Sista dagen att rösta!", "js_share_title": "Lennarts matstation", "js_share_text": "Ekorren Lennart har en egen matstation med AI-kamera som bara släpper in honom. Den är med i SweClockers tävling, rösta gärna!", "js_link_copied": "Länken är kopierad", "js_hl_title": "HIGHLIGHTS", "js_hl_all": "Visa alla", "stat_nuts": "NÖTTER I DAG", "stat_denied": "NEKADE I DAG", "stat_threat": "HOTNIVÅ",
         "log_today": "INCIDENTLOGG · I DAG", "log_all": "Hela loggen",
-        "viewers_title": "TITTARE",
-        "st_now": "tittar nu", "st_total": "tittningar totalt", "st_peak": "flest samtidigt",
+        "viewers_title": "BESÖKARE",
+        "st_now": "besökare nu", "st_total": "unika besökare", "st_peak": "flest samtidigt",
         "test_title": "Testa stationen",
         "test_note": "Syns bara för dig som är inloggad. Kommandot skickas till Pi:n och utförs inom några sekunder.",
         "test_visit": "Simulera besök av Lennart", "test_visit_d": "ACCESS GRANTED på skärmen, luckan öppnas, en nöt matas ut och luckan stängs igen, precis som när kameran känner igen honom",
@@ -88,11 +87,12 @@ STRINGS = {
         # Rapporten
         "report_denied": "INCIDENTRAPPORT", "report_granted": "BESÖKSRAPPORT",
         "confidential": "KONFIDENTIELLT*", "confidential_note": "*Inte konfidentiellt alls. Dela gärna.",
-        "f_date": "Datum", "f_time": "Tid", "f_who": "Individ", "f_conf": "Säkerhet", "f_action": "Åtgärd",
+        "f_date": "Datum", "f_time": "Tid", "f_who": "Individ", "f_action": "Åtgärd",
         "f_threat": "Hotnivå", "f_history": "Historik",
         "action_denied": "Tillträde nekat, luckan stängd",
         "action_nut": "Luckan öppnad, 1 hasselnöt utdelad",
         "action_nonut": "Insläppt, ingen nöt",
+        "via_cam2": "sedd av CAM 02",
         "img_blocked": "BILDEN SPÄRRAD",
         "img_blocked_note": "En människa syntes i bilden. Sådana bilder publiceras aldrig.",
         "img_none": "INGEN BILD",
@@ -103,6 +103,10 @@ STRINGS = {
         "photo_alt": "Bilden som beslutet togs på: {who} kl. {time}",
         "share": "Dela rapporten", "save_image": "Spara bilden", "back_log": "Till loggen",
         "admin_delete": "Ta bort händelsen",
+        "admin_head": "ADMIN · SYNS BARA FÖR DIG", "admin_wrong_note": "Vad blev fel? (valfritt)",
+        "js_admin_wrong": "Markera som fel beslut", "admin_title_ph": "Namnge besöket, till exempel Lennart tar sats", "admin_title_save": "Spara namnet", "js_admin_title_saved": "Namnet är sparat.", "js_admin_wrong_undo": "Ta bort markeringen",
+        "js_admin_wrong_marked": "Markerad som fel beslut {date}.", "js_admin_download": "Ladda ner {cam}",
+        "filter_featured": "Highlights", "js_featured_empty": "Inga klipp är valda än.", "js_admin_feat": "Lägg till i Highlights", "js_admin_feat_undo": "Ta bort från Highlights", "js_admin_feat_on": "Ligger i Highlights i loggen.", "filter_wrong": "Fel beslut", "js_wrong_empty": "Inga händelser är markerade som fel beslut.", "js_wrong_badge": "FEL BESLUT",
         "missing_title": "Ärendet finns inte",
         "missing_text": "Det kan ha tagits bort, eller så är länken fel.",
         # Efterlysta
@@ -113,10 +117,10 @@ STRINGS = {
         "vip_visits": "Besök", "vip_nuts": "Nötter", "vip_first": "Först registrerad",
         # Dossier
         "about_title": "Om Lennart",
-        "about_desc": "Om ekorren Lennart och hans matstation: huset i 3D, hur den fungerar, hur den byggdes och hur vi hanterar bilder.",
-        "about_lead": "Allt om huvudpersonen, huset och hur stationen byggdes.",
+        "about_desc": "Allt om ekorren Lennart och hans matstation: huset i 3D, hur igenkänningen fungerar, hur stationen byggdes med AI och hur bilder hanteras.",
+        "about_lead": "Ekorren, huset och tekniken bakom Lennarts egen matstation.",
         "d_house": "Huset i 3D",
-        "d_house_text": "Det faluröda huset som stationen sitter i, version 9 av 3D-modellen. Allt är 3D-utskrivet. Dra för att snurra, scrolla eller nyp för att zooma.",
+        "d_house_text": "Det faluröda huset är modellerat i kod och 3D-utskrivet i PETG. Här är version 9. Dra för att snurra, scrolla eller nyp för att zooma, och lyft av taket för att se in.",
         "d_house_load": "Visa i 3D",
         "d_house_roof": "Lyft av taket", "d_house_reset": "Återställ",
         "d_house_alt": "Lennarts matstation: ett falurött hus med vita knutar, grått tak, skorsten, blomlådor och en gräsmatta framför luckan",
@@ -125,40 +129,51 @@ STRINGS = {
         "d_species": "Art", "d_species_v": "Ekorre (Sciurus vulgaris)",
         "d_status": "Status", "d_status_v": "Behörig",
         "d_visits": "Besök hittills", "d_nuts": "Nötter hittills", "d_since": "Först registrerad",
+        "d_streak": "Dagar i rad", "d_usual": "Brukar komma", "d_hours": "BESÖK PER TIMME (SVENSK TID)",
+        "js_usual": "kring kl. {h}", "js_days_one": "1 dag", "js_days": "{n} dagar",
+        "js_hours_aria": "Lennarts besök per timme. Flest kring kl. {h}.", "js_hour_tip": "kl. {h}: {n} besök",
         "d_how": "Så fungerar stationen",
-        "d_how1_t": "Kameran", "d_how1": "En kamera i det faluröda huset filmar plattformen hela tiden.",
-        "d_how2_t": "Igenkänningen", "d_how2": "En AI-modell körs direkt på en Raspberry Pi 5 i huset och tittar ungefär en gång i sekunden. Ingen molntjänst behövs.",
-        "d_how3_t": "Beslutet", "d_how3": "Ekorre två gånger i rad: ACCESS GRANTED. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras.",
-        "d_how4_t": "Leveransen", "d_how4": "Ett servo öppnar luckan, en plockskiva matar ut en hasselnöt och skärmen visar beslutet.",
+        "d_how1_t": "Kameran", "d_how1": "Två kameror vaktar. Kamera 1 sitter i huset och ser ut över uteplatsen, kamera 2 ser huset från sidan.",
+        "d_how2_t": "Igenkänningen", "d_how2": "En AI-modell på en Raspberry Pi 5 i huset granskar bilden ungefär en gång i sekunden. Kamera 2 granskas med samma modell på webbplatsens server. Ingen AI-tjänst utifrån.",
+        "d_how3_t": "Beslutet", "d_how3": "Ekorre i två av tre granskningar: ACCESS GRANTED. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras och suddas ut.",
+        "d_how3_check": "Ekorre i två av tre granskningar: ACCESS GRANTED. En andra AI-modell dubbelkollar bilden, så att Lennart känns igen även när den första tvekar. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras och suddas ut.",
+        "d_how4_t": "Leveransen", "d_how4": "Luckan går upp, plockskivan matar ut en hasselnöt och skärmen på huset visar beslutet. En spärrtid och en dagsgräns håller ransonen rimlig. Allt hamnar i loggen, med video från båda kamerorna.",
         "d_hw": "Hårdvara",
-        "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ skärm (ST7789, 320 × 240)|PCA9685 servokort|MG90S-servo för luckan|360°-servo för plockskivan|3D-utskrivet falurött hus",
+        "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ skärm (ST7789, 320 × 240)|PCA9685 servokort|MG90S-servo för luckan|360°-servo för plockskivan|3D-utskrivet falurött hus i PETG",
         "d_sw": "Programvara",
-        "d_sw_text": "Python på både stationen och servern. Igenkänningen är YOLOv8n tränad på Open Images V7 (Ultralytics, AGPL-3.0), körd med ONNX Runtime. Videon strömmas som HLS. Alla bibliotek, modeller och licenser finns i KALLOR.md.",
+        "d_sw_text": "Python på både stationen och servern. Igenkänningen är YOLOv8n tränad på Open Images V7 (Ultralytics, AGPL-3.0), och dubbelkollen är MobileNetV2 tränad på ImageNet (ONNX Model Zoo, Apache-2.0). Båda körs med ONNX Runtime. Videon strömmas som HLS. Alla bibliotek, modeller och licenser finns förtecknade i projektet.",
         "d_ai": "Byggt med AI",
-        "d_ai_text": "Stationen och webbplatsen har byggts tillsammans med AI (Claude från Anthropic) sedan 16 oktober 2026, för SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.” Hela historiken finns i repot: varje commit, varje beslut och tokenförbrukningen.",
-        "d_repo": "Repot", "d_tokens": "Tokenlogg", "d_sources": "Källor och licenser",
-        "d_trailer": "Trailern", "d_trailer_text": "Se filmen där allt började.", "d_trailer_link": "Se trailern",
-        "d_trailer_soon": "KOMMER SNART", "d_trailer_soon_text": "Filmen om Lennart och hans matstation är inte riktigt klar än.",
+        "d_ai_text": "Allt här, från 3D-modellen och kopplingen till koden och webbplatsen, har jag byggt tillsammans med AI (Claude från Anthropic) under SweClockers/ASUS-tävlingen ”Gick inte. Nu går det.”, med start 27 oktober 2026. Varje ändring och varje beslut är sparat, och tokenförbrukningen är redovisad.",
+        "d_trailer": "Trailern", "d_trailer_lead": "Hela historien om Lennart och hans matstation, på film.", "d_trailer_text": "Se filmen.", "d_trailer_link": "Se trailern",
+        "d_trailer_play": "SPELA TRAILERN", "d_trailer_yt": "Spelas från YouTube.", "d_trailer_soon": "KOMMER SNART", "d_trailer_soon_text": "Den är inte riktigt klar än.",
         "d_status_h": "Teknisk status",
         "s_seen": "Senast hörd av", "s_camera": "Kamera", "s_display": "Skärm", "s_fps": "Bilder per sekund",
         "s_temp": "Temperatur", "s_net": "Uppkoppling", "s_uptime": "Igång sedan", "s_throttle": "Strypning",
         "s_version": "Version på stationen", "s_message": "Meddelande",
         "d_privacy": "Integritet",
-        "d_privacy_text": "Människor suddas ut i livevideon. En bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Tittarsiffrorna använder ingen cookie och sparar ingen IP-adress. Vill du att en bild tas bort? Skapa ett ärende på GitHub.",
+        "d_privacy_text": "Människor suddas ut i livevideon, och en bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Inga cookies och inga sparade IP-adresser. Unika besökare räknas med en engångskod som slängs varje natt, och klick på Rösta räknas utan att något om dig sparas. Trailern hämtas från YouTube först när du trycker på play. Bilder tas bort på begäran.",
         # Skripten
         "js_waking": "VÄCKER KAMERAN …",
         "js_ai_none": "AI · INGET I BILD", "js_ai_one": "AI · 1 DJUR", "js_ai_many": "AI · {n} DJUR",
         "js_nosignal": "SIGNAL SAKNAS",
+        "replay_label": "Repris av tidigare besök", "replay_badge": "REPRIS", "replay_text": "Stationen vilar. Här är några av Lennarts besök.", "js_replay_see": "Se besöket", "js_replay": "REPRIS", "js_pause_title": "PAUS I SÄNDNINGEN",
+        "js_pause_text": "Kameran vilar ögonen en stund. Lennart klarar sig fint utan publik.",
+        "js_pause_foot": "Bilden kommer tillbaka av sig själv.",
         "js_offline": "Stationen hörs inte av just nu. Bilden startar av sig själv när den är tillbaka.",
         "js_off": "Livebilden är avstängd just nu.",
         "js_paused": "Pausad medan fliken inte syns.",
         "js_error": "Livebilden kunde inte visas just nu. Den försöker igen strax.",
-        "js_note_hls": "Video{level}, några sekunder efter verkligheten.",
         "js_note_mjpeg": "Enskilda bilder. Full takt när något rör sig.",
-        "js_viewers_one": "1 tittar", "js_viewers": "{n} tittar",
-        "js_waiting1": "VÄNTAR PÅ", "js_waiting2": "BESÖKARE…",
+        "js_viewers_one": "1 besökare", "js_viewers": "{n} besökare",
+        "js_waiting1": "VÄNTAR PÅ", "js_waiting2": "BESÖKARE…", "js_off1": "STATIONEN", "js_off2": "VILAR…", "js_off_sub": "Skärmen är avstängd en stund. Tillbaka snart.",
         "js_latest": "Senast", "js_none_yet": "Inga besök registrerade än.",
-        "js_ev_nut": "Lennart identifierad. 1 hasselnöt utdelad.",
+        "js_sum_visit_one": "1 besök", "js_sum_visits": "{n} besök", "js_sum_nut_one": "1 nöt", "js_sum_nuts": "{n} nötter", "js_sum_denied": "{n} nekade",
+        "js_img_blocked": "BILDEN SPÄRRAD", "js_img_none": "INGEN BILD",
+        "case_older": "Äldre", "case_newer": "Nyare", "case_nav": "Bläddra i loggen",
+        "js_rel_now": "nyss", "js_rel_min": "för {n} min sedan", "js_rel_clock": "kl. {t}", "js_rel_yesterday": "i går kl. {t}", "js_rel_date": "{d} kl. {t}",
+        "js_arrival": "LENNART ÄR HÄR!", "js_arrival_text": "Han blev just insläppt. Titta i livebilden.", "js_arrival_report": "Se rapporten",
+        "js_arrival_title": "● Lennart är här!",
+        "js_ev_nut": "Lennart identifierad. 1 hasselnöt utdelad.", "js_ev_seen": "Lennart identifierad.",
         "js_ev_nonut": "Lennart identifierad. Ingen nöt den här gången.",
         "js_ev_denied": "{who} nekad. Ärende nr {no}.",
         "js_granted": "INSLÄPPT", "js_denied": "NEKAD", "js_case": "ÄRENDE", "js_visit": "BESÖK",
@@ -167,7 +182,7 @@ STRINGS = {
         "js_empty": "Inga händelser än. Stationen vaktar.",
         "js_loading": "Hämtar …",
         "js_today": "I dag", "js_yesterday": "I går",
-        "js_st_note": "Räknat sedan {since}. En tittning är ett besök där livebilden startade. Ingen cookie och ingen IP-adress sparas.",
+        "js_st_note": "Räknat sedan {since}.",
         "js_threat_lag": "LÅG", "js_threat_mattlig": "MÅTTLIG", "js_threat_forhojd": "FÖRHÖJD", "js_threat_hog": "HÖG", "js_threat_kritisk": "KRITISK",
         "js_squirrel": "EKORRE", "js_unknown": "OKÄND", "js_person": "MÄNNISKA",
         "js_threat_word": "Hotnivå", "js_poster": "EFTERLYST", "js_attempts": "Försök", "js_last_seen": "Senast sedd", "js_first_seen": "Först sedd",
@@ -189,28 +204,27 @@ STRINGS = {
         "nav_label": "Main menu",
         "lang_label": "På svenska", "lang_short": "SV",
         "live_badge": "LIVE",
-        "footer_contest": "Entry in the SweClockers/ASUS contest “Gick inte. Nu går det.” (It didn't work. Now it does.)",
-        "footer_source": "Source code on GitHub",
+        "footer_contest": "Entry in the SweClockers/ASUS contest “Gick inte. Nu går det.” (It didn't work. Now it does.)",
         "footer_server": "Server version",
         "live_title": "Lennart.cam – live from the feeding station",
-        "og_alt": "Lennart.cam: Lennart's Falu-red feeding station in 3D and a screen showing ACCESS GRANTED",
+        "og_alt": "Lennart.cam: Lennart the squirrel looks into the camera on the patio holding a nut, with a green AI box around him and the screen showing ACCESS GRANTED. The feeding station is seen in CAM 02 in the top right.",
         "live_desc": "Lennart the squirrel has his own feeding station. The camera recognises him and releases a hazelnut. Birds, cats and other uninvited guests are denied.",
         "cam_label": "CAM 01 · PATIO", "cam2_label": "Camera 2, another angle",
         "pip_hint": "Camera 2. Click to switch angle.", "pip_motion": "MOTION", "js_auto": "AUTO", "pip_close": "Hide camera 2", "pip_back": "Back to camera 1",
-        "js_cam1": "CAM 01 · PATIO", "js_cam2": "CAM 02 · SECOND ANGLE", "js_still": "FROZEN",
+        "js_cam1": "CAM 01 · PATIO", "js_cam2": "CAM 02 · SECOND ANGLE",
+        "js_play_clip": "PLAY THE CLIP", "js_clip_preparing": "Preparing the clip …", "js_clip_failed": "The clip could not be played. Reload the page and try again.", "js_still": "FROZEN",
         "monitor_label": "Live picture from the camera at the feeding station",
         "fullscreen": "Show the live picture full screen",
-        "boxes": "AI boxes", "on": "ON", "off": "OFF", "admin_link": "Control room (authorised personnel)",
-        "boxes_help": "The boxes show what the recognition sees. People are never shown as boxes.",
+        "angle_btn": "Switch camera angle", "js_angle_btn": "Switch camera angle", "js_angle_short": "Switch", "admin_link": "Control room (authorised personnel)",
         "intro_title": "What is this?",
         "intro_text": "Lennart the squirrel has his own feeding station on a Swedish patio. A camera and an AI model recognise him, open the hatch and release a hazelnut. Birds, cats and other uninvited guests are denied. Everything you see is real.",
         "intro_more": "About Lennart",
         "intro_close": "Got it",
-        "briefing": "BRIEFING", "screen_label": "THE SCREEN ON THE HOUSE",
-        "stat_nuts": "NUTS TODAY", "stat_denied": "DENIED TODAY", "stat_threat": "THREAT LEVEL",
+        "briefing": "BRIEFING", "screen_label": "THE SCREEN ON THE HOUSE", "js_screen_label": "THE SCREEN ON THE HOUSE", "hl_btn": "▶ HIGHLIGHTS", 
+        "notice_label": "NOTICE", "vote_kicker": "SWECLOCKERS · VOTING 1–13 DEC", "vote_title": "Lennart is competing!", "vote_text": "This project is my entry in a contest from SweClockers / ASUS. If you like Lennart's feeding station, I would be glad for your vote.", "vote_sig": "Warm regards, Marcus", "vote_btn": "Vote for Lennart", "vote_note": "All you need is an email address.", "vote_close": "Close", "vote_share": "Share", "case_vote": "Enjoyed the visit? Lennart's feeding station is competing at SweClockers.", "js_vote_days": "{n} days left to vote.", "js_vote_last": "Last day to vote!", "js_share_title": "Lennart's feeding station", "js_share_text": "Lennart the squirrel has his own feeding station with an AI camera that only lets him in. It is competing at SweClockers, please vote!", "js_link_copied": "Link copied", "js_hl_title": "HIGHLIGHTS", "js_hl_all": "Show all", "stat_nuts": "NUTS TODAY", "stat_denied": "DENIED TODAY", "stat_threat": "THREAT LEVEL",
         "log_today": "INCIDENT LOG · TODAY", "log_all": "Full log",
-        "viewers_title": "VIEWERS",
-        "st_now": "watching now", "st_total": "views in total", "st_peak": "peak at once",
+        "viewers_title": "VISITORS",
+        "st_now": "visitors now", "st_total": "unique visitors", "st_peak": "peak at once",
         "test_title": "Test the station",
         "test_note": "Only visible to you because you are logged in. The command is sent to the Pi and runs within seconds.",
         "test_visit": "Simulate a visit from Lennart", "test_visit_d": "ACCESS GRANTED on the screen, the hatch opens, one nut is dispensed and the hatch closes again, just like when the camera recognises him",
@@ -225,11 +239,12 @@ STRINGS = {
         "log_more": "Show older",
         "report_denied": "INCIDENT REPORT", "report_granted": "VISIT REPORT",
         "confidential": "CONFIDENTIAL*", "confidential_note": "*Not confidential at all. Feel free to share.",
-        "f_date": "Date", "f_time": "Time", "f_who": "Individual", "f_conf": "Confidence", "f_action": "Action",
+        "f_date": "Date", "f_time": "Time", "f_who": "Individual", "f_action": "Action",
         "f_threat": "Threat level", "f_history": "History",
         "action_denied": "Access denied, hatch closed",
         "action_nut": "Hatch opened, 1 hazelnut dispensed",
         "action_nonut": "Admitted, no nut",
+        "via_cam2": "seen by CAM 02",
         "img_blocked": "IMAGE WITHHELD",
         "img_blocked_note": "A person was in the picture. Such pictures are never published.",
         "img_none": "NO IMAGE",
@@ -240,6 +255,10 @@ STRINGS = {
         "photo_alt": "The picture the decision was based on: {who} at {time}",
         "share": "Share the report", "save_image": "Save the image", "back_log": "Back to the log",
         "admin_delete": "Delete this event",
+        "admin_head": "ADMIN · ONLY YOU CAN SEE THIS", "admin_wrong_note": "What went wrong? (optional)",
+        "js_admin_wrong": "Mark as wrong decision", "admin_title_ph": "Name the visit, for example Lennart takes a leap", "admin_title_save": "Save the name", "js_admin_title_saved": "The name is saved.", "js_admin_wrong_undo": "Remove the mark",
+        "js_admin_wrong_marked": "Marked as a wrong decision {date}.", "js_admin_download": "Download {cam}",
+        "filter_featured": "Highlights", "js_featured_empty": "No clips are picked yet.", "js_admin_feat": "Add to Highlights", "js_admin_feat_undo": "Remove from Highlights", "js_admin_feat_on": "Shown in Highlights in the log.", "filter_wrong": "Wrong decisions", "js_wrong_empty": "No events are marked as wrong decisions.", "js_wrong_badge": "WRONG DECISION",
         "missing_title": "Case not found",
         "missing_text": "It may have been removed, or the link is wrong.",
         "wanted_title": "Wanted",
@@ -248,10 +267,10 @@ STRINGS = {
         "vip_head": "AUTHORISED", "vip_text": "The only name on the guest list.",
         "vip_visits": "Visits", "vip_nuts": "Nuts", "vip_first": "First recorded",
         "about_title": "About Lennart",
-        "about_desc": "About Lennart the squirrel and his feeding station: the house in 3D, how it works, how it was built and how pictures are handled.",
-        "about_lead": "Everything about the subject, the house and how the station was built.",
+        "about_desc": "All about Lennart the squirrel and his feeding station: the house in 3D, how the recognition works, how the station was built with AI and how pictures are handled.",
+        "about_lead": "The squirrel, the house and the tech behind Lennart's very own feeding station.",
         "d_house": "The house in 3D",
-        "d_house_text": "The Falu-red house that holds the station, version 9 of the 3D model. Everything is 3D printed. Drag to spin, scroll or pinch to zoom.",
+        "d_house_text": "The Falu-red house is modelled in code and 3D printed in PETG. This is version 9. Drag to spin, scroll or pinch to zoom, and lift the roof to look inside.",
         "d_house_load": "Show in 3D",
         "d_house_roof": "Lift the roof", "d_house_reset": "Reset",
         "d_house_alt": "Lennart's feeding station: a Falu-red house with white trim, grey roof, chimney, flower boxes and a lawn in front of the hatch",
@@ -260,39 +279,50 @@ STRINGS = {
         "d_species": "Species", "d_species_v": "Red squirrel (Sciurus vulgaris)",
         "d_status": "Status", "d_status_v": "Authorised",
         "d_visits": "Visits so far", "d_nuts": "Nuts so far", "d_since": "First recorded",
+        "d_streak": "Days in a row", "d_usual": "Usually comes", "d_hours": "VISITS PER HOUR (SWEDISH TIME)",
+        "js_usual": "around {h}:00", "js_days_one": "1 day", "js_days": "{n} days",
+        "js_hours_aria": "Lennart's visits per hour. Most around {h}:00.", "js_hour_tip": "{h}:00: {n} visits",
         "d_how": "How the station works",
-        "d_how1_t": "The camera", "d_how1": "A camera in the red wooden house films the platform all the time.",
-        "d_how2_t": "Recognition", "d_how2": "An AI model runs directly on a Raspberry Pi 5 inside the house and looks about once a second. No cloud service needed.",
-        "d_how3_t": "The decision", "d_how3": "A squirrel twice in a row: ACCESS GRANTED. A bird or another animal: ACCESS DENIED. People are ignored.",
-        "d_how4_t": "Delivery", "d_how4": "A servo opens the hatch, a pick disc releases one hazelnut and the screen shows the decision.",
+        "d_how1_t": "The camera", "d_how1": "Two cameras keep watch. Camera 1 sits inside the house and looks out over the patio, camera 2 sees the house from the side.",
+        "d_how2_t": "Recognition", "d_how2": "An AI model on a Raspberry Pi 5 inside the house checks the picture about once a second. Camera 2 is checked with the same model on the website's server. No outside AI service.",
+        "d_how3_t": "The decision", "d_how3": "A squirrel in two out of three checks: ACCESS GRANTED. A bird or another animal: ACCESS DENIED. People are ignored and blurred.",
+        "d_how3_check": "A squirrel in two out of three checks: ACCESS GRANTED. A second AI model double-checks the picture, so Lennart is recognised even when the first one hesitates. A bird or another animal: ACCESS DENIED. People are ignored and blurred.",
+        "d_how4_t": "Delivery", "d_how4": "The hatch opens, the pick disc releases a hazelnut and the screen on the house shows the decision. A cooldown and a daily limit keep the rations sensible. Everything ends up in the log, with video from both cameras.",
         "d_hw": "Hardware",
-        "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ screen (ST7789, 320 × 240)|PCA9685 servo board|MG90S servo for the hatch|360° servo for the pick disc|3D-printed house in Falu red",
+        "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ screen (ST7789, 320 × 240)|PCA9685 servo board|MG90S servo for the hatch|360° servo for the pick disc|3D-printed house in Falu red, PETG",
         "d_sw": "Software",
-        "d_sw_text": "Python on both the station and the server. Recognition uses YOLOv8n trained on Open Images V7 (Ultralytics, AGPL-3.0), run with ONNX Runtime. The video is streamed as HLS. Every library, model and licence is listed in KALLOR.md.",
+        "d_sw_text": "Python on both the station and the server. Recognition is YOLOv8n trained on Open Images V7 (Ultralytics, AGPL-3.0), and the double-check is MobileNetV2 trained on ImageNet (ONNX Model Zoo, Apache-2.0). Both run with ONNX Runtime. The video is streamed as HLS. Every library, model and licence is listed in the project.",
         "d_ai": "Built with AI",
-        "d_ai_text": "The station and this website have been built together with AI (Claude by Anthropic) since 16 October 2026, for the SweClockers/ASUS contest “Gick inte. Nu går det.” The full history is in the repository: every commit, every decision and the token usage.",
-        "d_repo": "Repository", "d_tokens": "Token log", "d_sources": "Sources and licences",
-        "d_trailer": "The trailer", "d_trailer_text": "Watch the film where it all started.", "d_trailer_link": "Watch the trailer",
-        "d_trailer_soon": "COMING SOON", "d_trailer_soon_text": "The film about Lennart and his feeding station isn't quite finished yet.",
+        "d_ai_text": "Everything here, from the 3D model and the wiring to the code and the website, I built together with AI (Claude by Anthropic) during the SweClockers/ASUS contest “Gick inte. Nu går det.”, starting on 27 October 2026. Every change and every decision is saved, and the token usage is accounted for.",
+        "d_trailer": "The trailer", "d_trailer_lead": "The whole story of Lennart and his feeding station, on film.", "d_trailer_text": "Watch the film.", "d_trailer_link": "Watch the trailer",
+        "d_trailer_play": "PLAY TRAILER", "d_trailer_yt": "Plays from YouTube.", "d_trailer_soon": "COMING SOON", "d_trailer_soon_text": "It isn't quite finished yet.",
         "d_status_h": "Technical status",
         "s_seen": "Last heard from", "s_camera": "Camera", "s_display": "Screen", "s_fps": "Frames per second",
         "s_temp": "Temperature", "s_net": "Connection", "s_uptime": "Running for", "s_throttle": "Throttling",
         "s_version": "Station version", "s_message": "Message",
         "d_privacy": "Privacy",
-        "d_privacy_text": "People are blurred in the live video. A picture showing a person is never published in the log: the event is kept, but the picture is withheld. The viewer counts use no cookie and store no IP address. Want a picture removed? Open an issue on GitHub.",
+        "d_privacy_text": "People are blurred in the live video, and a picture showing a person is never published in the log: the event is kept, but the picture is withheld. No cookies and no stored IP addresses. Unique visitors are counted with a one-time code that is discarded every night, and clicks on Vote for Lennart are counted without storing anything about you. The trailer is loaded from YouTube only when you press play. Pictures are removed on request.",
         "js_waking": "WAKING THE CAMERA …",
         "js_ai_none": "AI · NOTHING IN VIEW", "js_ai_one": "AI · 1 ANIMAL", "js_ai_many": "AI · {n} ANIMALS",
         "js_nosignal": "NO SIGNAL",
+        "replay_label": "Replay of earlier visits", "replay_badge": "REPLAY", "replay_text": "The station is resting. Here are some of Lennart's visits.", "js_replay_see": "See the visit", "js_replay": "REPLAY", "js_pause_title": "A PAUSE IN TRANSMISSION",
+        "js_pause_text": "The camera is resting its eyes for a while. Lennart is doing fine without an audience.",
+        "js_pause_foot": "The picture will come back by itself.",
         "js_offline": "The station can't be reached right now. The picture starts by itself when it's back.",
         "js_off": "The live picture is switched off right now.",
         "js_paused": "Paused while the tab is hidden.",
         "js_error": "The live picture couldn't be shown right now. It will try again shortly.",
-        "js_note_hls": "Video{level}, a few seconds behind reality.",
         "js_note_mjpeg": "Single frames. Full speed when something moves.",
-        "js_viewers_one": "1 watching", "js_viewers": "{n} watching",
-        "js_waiting1": "AWAITING", "js_waiting2": "VISITORS…",
+        "js_viewers_one": "1 visitor", "js_viewers": "{n} visitors",
+        "js_waiting1": "AWAITING", "js_waiting2": "VISITORS…", "js_off1": "STATION", "js_off2": "RESTING…", "js_off_sub": "The screen is switched off for a while. Back soon.",
         "js_latest": "Latest", "js_none_yet": "No visits recorded yet.",
-        "js_ev_nut": "Lennart identified. 1 hazelnut dispensed.",
+        "js_sum_visit_one": "1 visit", "js_sum_visits": "{n} visits", "js_sum_nut_one": "1 nut", "js_sum_nuts": "{n} nuts", "js_sum_denied": "{n} denied",
+        "js_img_blocked": "IMAGE WITHHELD", "js_img_none": "NO IMAGE",
+        "case_older": "Older", "case_newer": "Newer", "case_nav": "Browse the log",
+        "js_rel_now": "just now", "js_rel_min": "{n} min ago", "js_rel_clock": "at {t}", "js_rel_yesterday": "yesterday at {t}", "js_rel_date": "{d} at {t}",
+        "js_arrival": "LENNART IS HERE!", "js_arrival_text": "He was just let in. Watch the live feed.", "js_arrival_report": "See the report",
+        "js_arrival_title": "● Lennart is here!",
+        "js_ev_nut": "Lennart identified. 1 hazelnut dispensed.", "js_ev_seen": "Lennart identified.",
         "js_ev_nonut": "Lennart identified. No nut this time.",
         "js_ev_denied": "{who} denied. Case no. {no}.",
         "js_granted": "ADMITTED", "js_denied": "DENIED", "js_case": "CASE", "js_visit": "VISIT",
@@ -301,7 +331,7 @@ STRINGS = {
         "js_empty": "No events yet. The station is on guard.",
         "js_loading": "Loading …",
         "js_today": "Today", "js_yesterday": "Yesterday",
-        "js_st_note": "Counted since {since}. A view is a visit where the live picture started. No cookie and no IP address is stored.",
+        "js_st_note": "Counted since {since}.",
         "js_threat_lag": "LOW", "js_threat_mattlig": "MODERATE", "js_threat_forhojd": "ELEVATED", "js_threat_hog": "HIGH", "js_threat_kritisk": "CRITICAL",
         "js_squirrel": "SQUIRREL", "js_unknown": "UNKNOWN", "js_person": "PERSON",
         "js_threat_word": "Threat level", "js_poster": "WANTED", "js_attempts": "Attempts", "js_last_seen": "Last seen", "js_first_seen": "First seen",
@@ -357,7 +387,7 @@ def render(page: str, lang: str, *, title: str, description: str, alt_path: str,
             '<meta property="og:type" content="website">',
             f'<meta property="og:locale" content="{"sv_SE" if lang == "sv" else "en_GB"}">',
             # Delningsbilden: rapportens eget kort, annars sajtens bild på rätt språk (tools/og/).
-            f'<meta property="og:image" content="{html.escape(base + (og_image or f"/static/og/lennart-{lang}.jpg"))}">',
+            f'<meta property="og:image" content="{html.escape(base + (og_image or f"/static/og/lennart-{lang}.jpg?v=20261130"))}">',
             '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
             f'<meta property="og:image:alt" content="{html.escape(STRINGS[lang]["og_alt"])}">',
             '<meta name="twitter:card" content="summary_large_image">']
@@ -394,24 +424,54 @@ PLAY_ICON = ('<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke
              'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M10 8.2v7.6l6-3.8z"/></svg>')
 
 
+VIDEO_FILE = re.compile(r"\.(mp4|webm|m4v|mov)(\?.*)?$", re.I)
+YOUTUBE = re.compile(r"^https://(?:www\.)?(?:youtu\.be/|youtube\.com/watch\?v=)([A-Za-z0-9_-]{11})")
+
+
 def trailer_section(lang: str) -> str:
-    """Trailern på Om Lennart. Utan länk (TRAILER_URL) visas en platshållare: KOMMER SNART."""
+    """Trailern på Om Lennart, bredvid huset i 3D.
+
+    Utan länk (TRAILER_URL) visas en platshållare: KOMMER SNART. Är länken en videofil (.mp4, .webm)
+    visas den i en videospelare med fullskärmsknapp. Annars blir rutan en länk till filmen.
+    """
     s = STRINGS[lang]
-    head = (f'<section class="panel wide" id="trailer" aria-labelledby="dTrailer"><h2 id="dTrailer">{html.escape(s["d_trailer"])}</h2>')
+    head = (f'<section class="panel duo" id="trailer" aria-labelledby="dTrailer"><h2 id="dTrailer">{html.escape(s["d_trailer"])}</h2>'
+            f'<p>{html.escape(s["d_trailer_lead"])}</p>')
     if not TRAILER_URL:
         return (head + f'<div class="trailer soon"><div class="scan" aria-hidden="true"></div>{PLAY_ICON}'
                 f'<b>TRAILER</b><span class="soon-tag">{html.escape(s["d_trailer_soon"])}</span>'
                 f'<p>{html.escape(s["d_trailer_soon_text"])}</p></div></section>')
+    yt = YOUTUBE.match(TRAILER_URL)
+    if yt:
+        # YouTube laddas först när besökaren trycker på play (lss.js), så att inget hämtas från Google innan dess.
+        # Stillbilden ligger hos oss: server/static/trailer-poster.jpg.
+        return (head + f'<div class="trailer yt" data-yt="{yt.group(1)}" data-title="{html.escape(s["d_trailer"])}">'
+                f'<img src="/static/trailer-poster.jpg" alt="" width="1280" height="720" loading="lazy">'
+                f'<button type="button" class="ytplay">{PLAY_ICON}<span>{html.escape(s["d_trailer_play"])}</span></button>'
+                f'<span class="ytnote">{html.escape(s["d_trailer_yt"])}</span></div></section>')
+    if VIDEO_FILE.search(TRAILER_URL):
+        return (head + f'<video class="trailer-video" src="{html.escape(TRAILER_URL)}" controls playsinline preload="metadata" '
+                f'aria-label="{html.escape(s["d_trailer"])}"></video></section>')
     return (head + f'<a class="trailer" href="{html.escape(TRAILER_URL)}"><div class="scan" aria-hidden="true"></div>{PLAY_ICON}'
             f'<b>TRAILER</b><span class="soon-tag">{html.escape(s["d_trailer_link"])}</span>'
             f'<p>{html.escape(s["d_trailer_text"])}</p></a></section>')
 
 
-def _pct(score: float, lang: str) -> str:
-    return f"{round(score * 100)} %" if lang == "sv" else f"{round(score * 100)}%"
+def case_nav(lang: str, older: str | None, newer: str | None) -> str:
+    """Pilarna på rapportsidan: till händelsen före och efter i loggen."""
+    s = STRINGS[lang]
+    left = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>'
+    right = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'
+    def link(eid, rel, inner):
+        if not eid:
+            return f'<span aria-disabled="true">{inner}</span>'
+        return f'<a href="{html.escape(CASE_PREFIX[lang] + eid)}" rel="{rel}" data-nav="{rel}">{inner}</a>'
+    return (f'<nav class="casenav" aria-label="{html.escape(s["case_nav"])}">'
+            + link(older, "prev", f'{left}{html.escape(s["case_older"])}')
+            + link(newer, "next", f'{html.escape(s["case_newer"])}{right}') + '</nav>')
 
 
-def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
+def case_values(e: dict, lang: str, older: str | None = None, newer: str | None = None) -> tuple[str, str, dict]:
     """Titel, beskrivning och värden till rapportsidan för en händelse (events.EventStore.get)."""
     import events                                  # här, så att webbplats.py går att läsa in ensam
     s = STRINGS[lang]
@@ -426,16 +486,20 @@ def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
     history = history[:1].upper() + history[1:]
     action = s["action_denied"] if denied else s["action_nut"] if e["nut"] else s["action_nonut"]
     threat = events.THREAT[lang][e["threat"]] if denied else s["threat_none"]
+    if e.get("via") == "cam2":
+        action = f"{action} ({s['via_cam2']})"
     if e["img"]:
         x1, y1, x2, y2 = (v * 100 for v in e["box"])
-        label = (f"LENNART · {s['js_squirrel']} {_pct(e['score'], lang)}" if not denied
-                 else f"{s['js_unknown']} · {name.upper()} {_pct(e['score'], lang)}")
+        # Utan procent: modellens säkerhet är sällan hög och säger besökarna lite (Marcus 2026-11-29).
+        label = f"LENNART · {s['js_squirrel']}" if not denied else f"{s['js_unknown']} · {name.upper()}"
         alt = s["photo_alt"].format(who=who, time=events.clock(e["t"], lang))
         photo = (f'<img src="{html.escape(e["img"])}" alt="{html.escape(alt)}" width="960" height="540">'
                  f'<div class="detbox{" denied" if denied else ""}{" low" if y1 < 9 else ""}" '
                  f'style="left:{x1:.2f}%;top:{y1:.2f}%;width:{x2 - x1:.2f}%;height:{y2 - y1:.2f}%" aria-hidden="true">'
                  f'<span>{html.escape(label)}</span></div>'
                  f'<span class="stampmark {e["kind"]}" aria-hidden="true">{stamp}</span>')
+        if (x2 - x1) < 1 and (y2 - y1) < 1:      # bara kamera 2 såg honom: ingen ruta på kamera 1:s bild
+            photo = photo.split('<div class="detbox')[0] + photo[photo.index('<span class="stampmark'):]
     elif e["blocked"]:
         photo = (f'<div class="blocked"><b>{html.escape(s["img_blocked"])}</b>'
                  f'<span>{html.escape(s["img_blocked_note"])}</span></div>')
@@ -444,12 +508,14 @@ def case_values(e: dict, lang: str) -> tuple[str, str, dict]:
     save = (f'<a class="btn" href="{html.escape(e["card"])}" download="lennart-{e["kind"]}-{no}.jpg">'
             f'{html.escape(s["save_image"])}</a>') if e["card"] else ""
     report = e["report"][lang]
-    title = f"{stamp} · {heading} · {who} · Lennart.cam"
-    values = {"id": e["id"], "log": ROUTES["log"][lang], "report_kind": s["report_denied" if denied else "report_granted"],
+    named = e.get("title") or ""          # namnet Marcus gett besöket (2026-12-01)
+    title = f"{named + ' · ' if named else ''}{stamp} · {heading} · {who} · Lennart.cam"
+    casetitle = f'<p class="casetitle">”{html.escape(named)}”</p>' if named else ""
+    values = {"id": e["id"], "log": ROUTES["log"][lang], "casenav": case_nav(lang, older, newer), "report_kind": s["report_denied" if denied else "report_granted"],
               "heading": heading, "photo": photo, "date": events.date_text(e["t"], lang),
               "time": events.clock(e["t"], lang), "who": who,
-              "confidence": f"{_pct(e['score'], lang)} {e['species'][lang].lower()}", "action": action,
+              "action": action,
               "threat": threat, "threat_class": "hot" if denied and e["threat"] in ("forhojd", "hog") else "",
               "history": history, "report": report, "save": save,
-              "share_title": f"{stamp} · {who}", "share_text": report}
+              "share_title": f"{named} · {stamp}" if named else f"{stamp} · {who}", "share_text": report, "casetitle": casetitle}
     return title, report, values

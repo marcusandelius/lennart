@@ -60,6 +60,7 @@ DEFAULTS = {
     "cam2_motion_sensitivity": 15, # promille av bilden som måste ändras (lägre = känsligare)
     "cam2_rotation": 0,            # vrid bilden medsols
     "cam2_blur": True,             # sudda människor i kamera 2 (modellen körs på servern, server/cam2.py)
+    "cam2_recog": True,            # leta efter Lennart även i kamera 2 och låt det räknas som en titt (2026-11-29)
     "cam2_public": False,          # visa kamera 2 som bild i bilden på startsidan (av tills admin slår på det)
     "blur_people": True,       # sudda människor i videoströmmen och de enskilda bilderna (pi/sightings.py)
     "camera_rotation": 0,   # vrid kamerabilden, t.ex. om kameran sitter på sidan
@@ -77,6 +78,8 @@ DEFAULTS = {
     # Öppna och Stäng inte luckan.
     "lucka_closed_angle": 0,
     "lucka_open_angle": 0,
+    "lucka_hold": True,        # håll luckan stängd: servot behåller signalen i stängt läge (2026-12-01)
+    "lucka_speed": 100,        # luckans fart vid Öppna och Stäng, grader per sekund (65 före 2026-12-01)
     "pick_angle": 0,        # plockläget: hålet längst ner i nöthögen
     "dispense_move_ms": 1500,  # så lång tid vridet tar, från plockläget till utfallet och lika lång tid tillbaka
     # Plockskivan kan drivas av ett 360°-servo. Det har ingen vinkel: pulsen styr fart och riktning,
@@ -95,16 +98,17 @@ DEFAULTS = {
     "doser_pause_ms": 0,       # stopp vid utfallet. 0 = ett jämnt varv utan stopp
     # Igenkänningen (skärmläget "auto"): ekorre ger ACCESS GRANTED, luckan och en nöt.
     # Fågel och andra djur ger ACCESS DENIED. Människor ignoreras. Se pi/guard.py.
-    "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, två gånger i rad
-    "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, två gånger i rad
+    "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, i två av tre tittar
+    "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, i två av tre tittar
     "guard_open_s": 20,        # så länge luckan står öppen efter en nöt (20 s sedan 2026-11-29, förut 15)
-    "settings_rev": 2,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
+    "settings_rev": 3,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
     "guard_denied_s": 15,      # så länge ACCESS DENIED visas
     "guard_cooldown_s": 60,    # spärrtid mellan två nötter [provas fram]
     "guard_max_per_day": 20,   # högst så många nötter per dygn [provas fram]
     # Hur ekorren känns igen (pi/guard.py, pi/detect.py). "topp": bara modellens högsta klass i varje ruta
     # räknas, som från början. "ekorrpoang": ekorrens egen poäng räknas även när en annan klass (ofta katt) vinner.
-    "recog_method": "topp",
+    # "ekorrkoll": som ekorrpoäng, plus en andra bedömning med MobileNetV2. Standard sedan 2026-11-29 (Marcus).
+    "recog_method": "ekorrkoll",
     "recog_model": "yolov8n-oiv7",  # liten och snabb, eller yolov8s-oiv7: större, bättre och ungefär dubbelt så långsam
     "recog_squirrel_min_pct": 25,   # ekorrpoäng som krävs med metoden ekorrpoang [provas fram med detect.py --eval]
     "doser_reverse": False,    # vänd riktningen om skivan snurrar åt fel håll
@@ -118,6 +122,8 @@ DEFAULTS = {
     "max_clip_s": 60,            # längsta klipp
     "min_brightness": 15,        # spela inte in när bilden är mörkare än så här (procent)
     "clips_max_gb": 20,          # så mycket klipp får ta plats på servern
+    # Ett meddelande överst på startsidan, till exempel "Nötterna är slut". Tom text = inget meddelande.
+    "site_notice": "",
 }
 
 LIMITS = {
@@ -125,7 +131,7 @@ LIMITS = {
     "servo_doser_channel": (0, 15), "servo_lucka_channel": (0, 15),
     "servo_min_us": (400, 1500), "servo_max_us": (1500, 2600),
     "dispense_angle": (30, 180), "pick_angle": (0, 90), "dispense_move_ms": (300, 5000),
-    "lucka_closed_angle": (0, 180), "lucka_open_angle": (0, 180),
+    "lucka_closed_angle": (0, 180), "lucka_open_angle": (0, 180), "lucka_speed": (30, 300),
     "doser_neutral_us": (1000, 2000), "doser_speed_us": (30, 500),
     "doser_up_ms": (50, 20000), "doser_rev_ms": (300, 20000),
     "doser_up_back_ms": (50, 20000), "doser_rev_back_ms": (300, 20000), "doser_pause_ms": (0, 2000),
@@ -139,18 +145,19 @@ LIMITS = {
 
 RECOG_MODELS = ("yolov8n-oiv7", "yolov8s-oiv7")   # ONNX-filer i pi/models, se docs/igenkanning.md
 STREAM_QUALITIES = ("auto", "720p", "540p", "360p", "360p-5")
-BOOL_KEYS = ("cam2_blur", "cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
+BOOL_KEYS = ("lucka_hold", "cam2_blur", "cam2_recog", "cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
 DOSER_SERVOS = ("360", "vinkel")
+TEXT_KEYS = {"site_notice": 160}  # fritext och hur många tecken den får vara
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
            "display_mode": DISPLAY_MODES, "lcd_spi_mhz": LCD_SPI_MHZ, "doser_servo": DOSER_SERVOS,
            "lcd_gamma": ("mjuk", "normal", "stark"), "stream_quality": STREAM_QUALITIES,
-           "recog_method": ("topp", "ekorrpoang"), "recog_model": RECOG_MODELS, "cam2_rotation": CAMERA_ROTATIONS}
+           "recog_method": ("topp", "ekorrpoang", "ekorrkoll"), "recog_model": RECOG_MODELS, "cam2_rotation": CAMERA_ROTATIONS}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
 DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
                "guard_cooldown_s", "guard_max_per_day", "camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
                "servo_min_us", "servo_max_us", "dispense_angle", "pick_angle", "dispense_move_ms",
-               "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle",
+               "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle", "lucka_hold", "lucka_speed",
                "recording_enabled", "rec_resolution", "rec_fps", "motion_sensitivity",
                "pre_roll_s", "post_roll_s", "max_clip_s", "min_brightness")
 
@@ -168,7 +175,14 @@ NO_FRAME_GIVE_UP_S = 20     # ingen bild från Pi:n på så här länge = avslut
 
 def check_value(key: str, value) -> None:
     """Kontrollera ett enskilt värde. Fel ger ValueError."""
-    if key in BOOL_KEYS:
+    if key in TEXT_KEYS:
+        if not isinstance(value, str):
+            raise ValueError(f"{key} ska vara en text")
+        if len(value) > TEXT_KEYS[key]:
+            raise ValueError(f"{key} får vara högst {TEXT_KEYS[key]} tecken")
+        if any(ord(c) < 32 or 0x7F <= ord(c) < 0xA0 for c in value):
+            raise ValueError(f"{key} får inte innehålla radbrytningar eller styrtecken")
+    elif key in BOOL_KEYS:
         if not isinstance(value, bool):
             raise ValueError(f"{key} ska vara sant eller falskt")
     elif key in CHOICES:
@@ -233,6 +247,10 @@ def tolerant(saved: dict) -> tuple[dict, list[str]]:
         # 2026-11-29: luckan öppen 20 s efter en nöt (Marcus). Bara om ett tidigare standardvärde gällde
         # (15 s, eller 30 s som gällde en kort stund samma dag), så att en egen inställning aldrig skrivs över.
         result["guard_open_s"] = 20
+    if rev < 3 and result["recog_method"] == "topp":
+        # 2026-11-29: Ekorrkoll är standard (Marcus). Toppklass var standardvärdet förut, så den byts en gång.
+        # Väljs Toppklass igen i adminvyn efter det står den kvar.
+        result["recog_method"] = "ekorrkoll"
     result["settings_rev"] = DEFAULTS["settings_rev"]
     return result, reset
 

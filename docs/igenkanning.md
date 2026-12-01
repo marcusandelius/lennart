@@ -62,13 +62,13 @@ ONNX Runtime installeras automatiskt vid deploy, i den virtuella miljön `~/lenn
 
 Byggt i `pi/guard.py`. Slås på genom att välja skärmläget **Igenkänning** i adminvyn (fliken Skärmen). Skärmen visar då VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden.
 
-| Kameran ser | Två gånger i rad, över tröskeln | Vad händer |
+| Kameran ser | I två av de tre senaste tittarna, över tröskeln | Vad händer |
 |---|---|---|
 | Ekorre | 50 % som standard | ACCESS GRANTED, luckan öppnas, en nöt matas ut, luckan stängs efter 20 s (inställbart, 15 s före 2026-11-29), sedan VÄNTAR PÅ BESÖKARE… |
 | Fågel eller annat djur | 45 % som standard | ACCESS DENIED i 15 s (inställbart), sedan VÄNTAR PÅ BESÖKARE… |
 | Människa | 45 % | Ingenting, och aldrig ACCESS DENIED. Syns en ekorre samtidigt räknas det som en ekorre (Marcus beslut 2026-11-28). |
 
-- **Två gånger i rad** gör att en enstaka felbedömning inte räcker.
+- **Två av tre** (sedan 2026-11-29, förut två gånger i rad) gör att en enstaka felbedömning inte räcker. Samtidigt stoppar en enstaka missad titt mitt i ett besök inte längre beslutet. Marcus testade med ett ekorrklipp på mobilen framför kameran: två gröna tittar inom tio sekunder gav ingenting, eftersom de inte kom i rad.
 - **Spärrtid** (60 s som standard) och **högst 20 nötter per dygn** skyddar mot för mycket mat. Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut. Standardvärdena är gissningar [provas fram].
 - **Kommandona** för luckan och utmatningen byggs av servern (`guard_commands` i `server/live.py`) med samma kod som knapparna i adminvyn, och skickas till stationen tillsammans med inställningarna. Luckan rörs bara om dess lägen är sparade i fliken Luckan.
 - **Status** syns i adminvyn under Igenkänning: hur lång tid modellen tar per bild, nötter i dag och det senaste beslutet.
@@ -99,7 +99,7 @@ Byggt 2026-11-28, efter att modellen ofta trott att Lennart är en katt.
 
 - **Ekorrens poäng i varje ruta.** Modellen ger en sannolikhet för alla 601 klasser i varje ruta. `detect.py` sparar nu även ekorrens (`squirrel`), också när till exempel Cat vann. Översikten i adminvyn visar det som "Katt 82 % · ekorre 34 %".
 - **Metod** (adminvyn, Skärmen → Igenkänning): *Toppklass* är som från början. Med *Ekorrpoäng* räknas en ruta som ekorre när ekorrens poäng är minst `recog_squirrel_min_pct`, och då ger den aldrig ACCESS DENIED. Standard är Toppklass tills utvärderingen visar något bättre.
-- **Utvärdering:** `detect.py --eval` kör metoderna på stationens klipp som är märkta i klipparkivet (märkningarna hämtas från servern med enhetsnyckeln). Den visar per metod hur många klipp som blev rätt, hur många ekorrar som hittades och hur många fel nötter det hade blivit. Beslutsregeln är densamma som vaktens (`judge` i `detect.py`): två bilder i rad.
+- **Utvärdering:** `detect.py --eval` kör metoderna på stationens klipp som är märkta i klipparkivet (märkningarna hämtas från servern med enhetsnyckeln). Den visar per metod hur många klipp som blev rätt, hur många ekorrar som hittades och hur många fel nötter det hade blivit. Beslutsregeln är densamma som vaktens (`judge` och `clip_verdict` i `detect.py`): två av tre bilder i följd.
 
 ```bash
 set -a; . ~/.config/lennart/.env; set +a; ~/lennart-app/.venv/bin/python ~/lennart-app/detect.py --eval
@@ -109,7 +109,7 @@ Nästa steg enligt råd från Fable (2026-11-28): SpeciesNet på servern i skugg
 
 ## Testa igenkänningen på ett klipp (på servern)
 
-Byggt 2026-11-28. I klippbiblioteket (lennart.cam/admin/klipp) har klippets spelare rutan **Testa igenkänningen**: välj modell och tryck **Kör igenkänning**. Servern plockar ut två bilder per sekund ur klippet med ffmpeg och kör modellen med fyra trådar. Rutorna ritas ovanpå videon medan den spelar, även medan resten räknas, och listan under videon visar vad modellen ser i bilden som visas. Under listan står vad vakten hade beslutat med metoderna Toppklass och Ekorrpoäng 25 % (två bilder i rad, en per sekund som på stationen).
+Byggt 2026-11-28. I klippbiblioteket (lennart.cam/admin/klipp) har klippets spelare rutan **Testa igenkänningen**: välj modell och tryck **Kör igenkänning**. Servern plockar ut två bilder per sekund ur klippet med ffmpeg och kör modellen med fyra trådar. Rutorna ritas ovanpå videon medan den spelar, även medan resten räknas, och listan under videon visar vad modellen ser i bilden som visas. Under listan står vad vakten hade beslutat med metoderna Toppklass och Ekorrpoäng 25 % (två av tre bilder i följd, en per sekund som på stationen).
 
 - Koden är samma som på stationen: `server/detect.py` är en kopia av `pi/detect.py` och ska hållas lika.
 - Modellfilerna hämtas från det publika repot första gången de behövs och kontrolleras med SHA-256 (`server/clipdetect.py`). De sparas i `/data/models`.
@@ -120,3 +120,42 @@ Byggt 2026-11-28. I klippbiblioteket (lennart.cam/admin/klipp) har klippets spel
 ## Loggen på lennart.cam
 
 Byggd 2026-11-28. När vakten bestämmer sig skickar `pi/events.py` händelsen till servern: insläppt eller nekad, djur, säkerhet, ruta, om det blev en nöt, bilden och ett delningskort. Syns en människa skickas händelsen utan bild. Samma djur som nekas om och om igen blir en händelse högst varannan minut, men varje utmatad nöt blir alltid en egen händelse. Med metoden "ekorrpoang" räknas en ruta där ekorrens poäng räckte som ekorre i loggen, även om modellens högsta klass var något annat. Se [webbplatsen.md](webbplatsen.md).
+
+## Ekorrkoll: en andra bedömning (sedan 2026-11-29)
+
+Metoden **Ekorrkoll** väljs i adminvyn (Igenkänning → Metod). Den byggdes för att YOLO ofta tar en ekorre för en katt eller missar den helt, till exempel en ekorrbild i mobilen som blev "katt 61 %".
+
+- En liten bildklassificerare (MobileNetV2 från ONNX Model Zoo, ImageNet, Apache-2.0, `pi/models/mobilenetv2-12.onnx`) bedömer varje djurruta från YOLO, hela bilden och bildens mitt (75 %). Ekorrpoängen är sannolikheten för ImageNets klasser *fox squirrel* (335) och *wood rabbit* (330), som klassificeraren ofta blandar ihop med ekorrar.
+- **Katt, hund och allmänna djurrutor räknas som ekorre.** Det har aldrig kommit några katter eller hundar till stationen (Marcus 2026-11-29), så tror modellen att det är en katt är det nog Lennart.
+- En ruta räknas som ekorre om den högsta av YOLO:s ekorrpoäng, klassificerarens poäng och katt/hund-poängen når **Ekorrpoäng minst** (25 % från början). Hela bilden eller mitten räknas bara om klassificeraren är minst 50 % säker, så att en tom bild aldrig släpps in.
+- Rutor som räknas som ekorre visas som LENNART · EKORRE på lennart.cam och i loggen. Fåglar nekas som förut.
+- Varje bedömning tog 5–8 ms här i molnet. På Pi:n är den inte mätt [verifiera], men den läggs till varje titt (två till fyra bedömningar).
+- Klipptestet på servern jämför nu tre metoder: Toppklass, Ekorrpoäng 25 % och Ekorrkoll 25 %.
+
+Prov 2026-11-29 med yolov8n-oiv7 på demobilderna (AI-genererade), Marcus ekorrbild i mobilen och bilder utan djur:
+
+| Bild | Toppklass | Ekorrpoäng 25 % | Ekorrkoll 25 % |
+|---|---|---|---|
+| Fem ekorrar | 1 av 5 insläppta | 2 av 5 | 5 av 5 (0,53–0,94) |
+| Ekorrbild i mobilen (YOLO: katt 61 %) | nekad | nekad | insläppt |
+| Katt | nekad | nekad | insläppt (enligt regeln ovan) |
+| Fyra fåglar och en igelkott | nekade eller inget | samma | samma |
+| Fyra bilder utan djur, grått och brus | inget | inget | inget |
+
+Demobilderna är AI-genererade, inte riktiga besök. Gränserna behöver provas på riktiga klipp med Lennart [verifiera].
+
+
+## Ekorrkoll som standard (2026-11-29)
+
+Metoden **Ekorrkoll** är standard sedan 2026-11-29 (Marcus). Server och station som startar utan sparad metod använder den. En sparad inställning med Toppklass, det förra standardvärdet, byts en gång till Ekorrkoll (`settings_rev` 3 i `server/live.py`). Väljer man Toppklass i adminvyn efter det står den kvar.
+
+## Kamera 2 hjälper till (2026-11-29)
+
+Är kamera 2 igång letar servern efter Lennart även i den bilden (Marcus beslut 2026-11-29, rekommendationerna i chatten).
+
+- **Var:** på servern (`server/cam2.py`), med samma modell som suddningen av människor (YOLOv8n) och samma metod och trösklar som stationen (`detect.judge`, med Ekorrkoll om den är vald). Pi:n får ingen extra belastning.
+- **Hur det når vakten:** varje titt där Lennart syns blir kommandot `cam2_look` till stationen, samma väg som knapparna i adminvyn. Vakten (`pi/guard.py`) räknar en sådan titt som en ekorretitt i "två av tre", men bara en gång och bara i 6 sekunder (`CAM2_HOLD_S`), eftersom bilden från kamera 2 kommer fram några sekunder sent. En enda titt från kamera 2 kan alltså aldrig ensam släppa in honom.
+- **Bara till Lennarts fördel:** kamera 2 kan aldrig ge ACCESS DENIED. Fåglar och andra djur bedöms bara av kamera 1.
+- **I loggen:** såg kamera 1 honom de senaste sekunderna används den bilden med rutan. Annars används kamera 1:s bild utan ruta. Båda fallen märks "(sedd av CAM 02)" på rapporten, och klippet från kamera 2 finns med.
+- **Av och på:** adminvyn, kamera 2, **Leta efter Lennart** (`cam2_recog`, på som standard).
+- Hur ofta kamera 2 hjälper till syns i vaktens status i adminvyn ("tittar från kamera 2") och i kamera 2:s status ("Lennart sedd i … bilder senaste minuten").

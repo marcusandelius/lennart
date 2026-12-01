@@ -187,6 +187,8 @@
   button.denied { background:var(--denied); color:#fff; }
 
   /* Wifi */
+  .noticeform { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+  .noticeform input[type=text] { flex:1 1 18rem; max-width:none; }
   input[type=text], input[type=password] { font:inherit; padding:.45rem .65rem; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); width:100%; max-width:20rem; }
   .netlist { list-style:none; margin:0; padding:0; display:grid; gap:.4rem; }
   .netlist li { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; padding:.6rem .8rem; border-radius:10px; background:var(--paper); border:1px solid var(--line); }
@@ -257,6 +259,10 @@
   .todaystats div { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:.55rem .7rem; }
   .todaystats b { display:block; font-family:var(--mono); font-size:1.6rem; line-height:1.1; color:var(--bright); }
   .todaystats span { color:var(--dim); font-size:.82rem; }
+  .sc-h { margin:.6rem 0 .2rem; font-size:.85rem; color:var(--dim); font-weight:600; }
+  .sc-fix { margin:.6rem 0 .2rem; } .sc-fix summary { cursor:pointer; color:var(--dim); font-size:.85rem; }
+  .sc-row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:.5rem; }
+  .sc-row input { width:7rem; }
   .evlist { list-style:none; margin:0; padding:0; display:grid; gap:.3rem; }
   .evlist li a { display:flex; gap:.7rem; align-items:baseline; padding:.45rem .6rem; border-radius:8px; border:1px solid var(--line); background:var(--paper); color:var(--text); text-decoration:none; }
   .evlist li a:hover { border-color:var(--green); }
@@ -318,7 +324,11 @@
           <div class="actions">
             <button type="button" class="granted" id="ov-give">Ge nöt</button>
             <p class="hint" style="margin:-.2rem 0 .3rem">ACCESS GRANTED, luckan öppnas, en nöt matas ut och luckan stängs efter tiden Luckan öppen (fliken Igenkänning).</p>
-            <button type="button" class="secondary" id="ov-close">Stäng luckan</button>
+            <div class="flashrow">
+              <button type="button" class="secondary" id="ov-open">Öppna luckan</button>
+              <button type="button" class="secondary" id="ov-close">Stäng luckan</button>
+            </div>
+            <p class="hint" style="margin:-.2rem 0 .3rem">Bara luckan, långsamt till sparat läge. Ingen nöt och ingen bild på skärmen.</p>
             <div class="flashrow">
               <button type="button" class="flash-granted" data-cmd='{"action":"display_flash","screen":"granted","seconds":8}' data-label="ACCESS GRANTED">ACCESS GRANTED</button>
               <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
@@ -341,6 +351,16 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="card" id="noticecard">
+        <h2>Meddelande på startsidan</h2>
+        <p class="lead">Visas överst på lennart.cam, på både svenska och engelska sidan, tills du tar bort det. Till exempel "Nötterna är slut, åker och köper fler."</p>
+        <div class="noticeform">
+          <input type="text" id="site_notice" maxlength="160" placeholder="Skriv ett meddelande …" aria-label="Meddelande på startsidan" autocomplete="off">
+          <button type="button" id="notice-save">Visa på startsidan</button>
+          <button type="button" class="secondary" id="notice-clear">Ta bort</button>
+        </div>
+        <p class="hint"><span id="notice-status"></span> <span id="notice-count" style="float:right"></span></p>
       </div>
       <div class="card">
         <h2>Läge</h2>
@@ -383,13 +403,36 @@
         <ul class="evlist" id="td-list"><li class="hint">Hämtar loggen …</li></ul>
         <p class="hint"><a href="/logg">Hela loggen på webbplatsen</a></p>
       </div>
+      <div class="card" id="statscard">
+        <h2>Statistik</h2>
+        <div class="todaystats">
+          <div><b id="sc-online">–</b><span>besökare nu</span></div>
+          <div><b id="sc-visitors">–</b><span>unika besökare</span></div>
+          <div><b id="sc-peak">–</b><span>flest samtidigt</span></div>
+        </div>
+        <h3 class="sc-h">Klick på Rösta på Lennart</h3>
+        <div class="todaystats">
+          <div><b id="sc-votes">–</b><span>klick totalt</span></div>
+          <div><b id="sc-voteuniq">–</b><span>unika per dygn</span></div>
+          <div><b id="sc-votetoday">–</b><span>klick i dag</span></div>
+        </div>
+        <p class="hint" id="sc-votedays"></p>
+        <details class="sc-fix">
+          <summary>Rätta siffrorna</summary>
+          <div class="sc-row"><label for="sc-peakin">Flest samtidigt</label><input type="number" id="sc-peakin" min="0" max="100000" inputmode="numeric">
+            <button type="button" class="secondary" id="sc-peakbtn">Spara</button></div>
+          <div class="sc-row"><button type="button" class="secondary" id="sc-votereset">Nollställ klicken på Rösta</button></div>
+          <p class="hint">Till exempel om omladdningar räknats dubbelt, eller om du själv har testklickat.</p>
+        </details>
+        <p class="hint">Ett klick räknas när någon trycker på knappen på startsidan, inte när rösten faktiskt läggs hos SweClockers. Unika per dygn: samma person räknas en gång per dygn, med samma engångskod som unika besökare. Inget om besökarna sparas.</p>
+      </div>
     </section>
 
     <!-- ===================== Igenkänning ===================== -->
     <section role="tabpanel" id="p-igenkanning" aria-labelledby="tab-igenkanning" hidden>
       <div class="card" id="guardcard">
         <h2>Igenkänning</h2>
-        <p class="lead">Gäller när läget är <b>Igenkänning</b> (Kontrollrum). Då visar skärmen VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden. Ett djur måste kännas igen två gånger i rad, så att en enstaka felbedömning inte räcker.</p>
+        <p class="lead">Gäller när läget är <b>Igenkänning</b> (Kontrollrum). Då visar skärmen VÄNTAR PÅ BESÖKARE…, och modellen tittar på kamerabilden ungefär en gång i sekunden. Ett djur måste kännas igen i två av de tre senaste tittarna, så att en enstaka felbedömning inte räcker.</p>
         <div class="status" id="guardstatus"><span class="dot"></span><p>–</p></div>
         <ul class="guard-rules">
           <li><b class="text-granted">Ekorre:</b> ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan stängs efter tiden nedan. Sedan VÄNTAR PÅ BESÖKARE… igen.</li>
@@ -414,8 +457,9 @@
             <div><select id="recog_method" data-key="recog_method" style="max-width:17rem">
               <option value="topp">Toppklass</option>
               <option value="ekorrpoang">Ekorrpoäng</option>
+              <option value="ekorrkoll">Ekorrkoll (andra bedömning, standard)</option>
             </select>
-            <p class="hint"><b>Toppklass:</b> en ruta räknas som ekorre bara när modellens säkraste gissning är ekorre. <b>Ekorrpoäng:</b> ekorrens egen poäng räknas även när modellen gissar på något annat, till exempel katt. En sådan ruta ger då aldrig ACCESS DENIED. Jämför metoderna på märkta klipp med <code>detect.py --eval</code> på stationen.</p></div>
+            <p class="hint"><b>Toppklass:</b> en ruta räknas som ekorre bara när modellens säkraste gissning är ekorre. <b>Ekorrpoäng:</b> ekorrens egen poäng räknas även när modellen gissar på något annat, till exempel katt. En sådan ruta ger då aldrig ACCESS DENIED. <b>Ekorrkoll:</b> som Ekorrpoäng, men en liten bildklassificerare bedömer också djurens rutor, hela bilden och mitten, och katt och hund räknas som ekorre (det har aldrig kommit några till stationen). Snällast mot Lennart. Jämför metoderna på märkta klipp med <code>detect.py --eval</code> på stationen.</p></div>
           </div>
           <div class="field">
             <label for="recog_squirrel_min_pct">Ekorrpoäng minst</label>
@@ -505,6 +549,7 @@
         </div>
         <label class="switch"><div><b>Visa kamera 2 publikt</b><span>Kamera 2 visas som en liten bild i bilden på startsidan när den sänder. Besökarna kan klicka för att byta vinkel.</span></div><input type="checkbox" data-key="cam2_public"></label>
         <label class="switch"><div><b>Sudda människor</b><span>Servern kör samma modell som stationen på kamera 2:s bild, ungefär en gång i sekunden, och pixlar bort människor innan videon kodas. Gäller livebilden och klippen. Modellen kan missa ibland. Strömmen börjar om när du ändrar.</span></div><input type="checkbox" data-key="cam2_blur"></label>
+        <label class="switch"><div><b>Leta efter Lennart</b><span>Samma modell och metod som stationen tittar efter Lennart i kamera 2:s bild. Ser den honom räknas det som en titt för vakten, så att två av tre tittar kan komma från vilken kamera som helst. Kamera 2 kan bara släppa in Lennart, aldrig ge ACCESS DENIED. Strömmen börjar om när du ändrar.</span></div><input type="checkbox" data-key="cam2_recog"></label>
         <label class="switch"><div><b>Spela in med stationen</b><span>När stationen spelar in ett klipp sparas samma tid från kamera 2, och klippen paras ihop i klippbiblioteket.</span></div><input type="checkbox" data-key="cam2_with_station"></label>
         <label class="switch"><div><b>Spela in vid egen rörelse</b><span>Kamera 2 letar själv efter rörelse i webbläsaren och spelar in, även när stationen inte ser något.</span></div><input type="checkbox" data-key="cam2_motion"></label>
         <div class="field">
@@ -888,7 +933,11 @@
           <button type="button" class="big secondary" data-lucka-go="closed">Stäng</button>
           <span class="hint" id="lucka-saved" style="margin:0"></span>
         </div>
-        <p class="hint">Luckan rör sig långsamt, så att ingen kläms.</p>
+        <div class="field">
+          <label for="lucka_speed">Hastighet</label>
+          <div><span class="inline"><input type="number" id="lucka_speed" data-key="lucka_speed" data-label="Luckans hastighet" step="10"><span class="unit">°/s</span></span><p class="hint">Hur fort luckan öppnas och stängs, 30–300 grader per sekund. Lägre = lugnare, så att ingen kläms. Var 65 °/s före 1 december.</p></div>
+        </div>
+        <label class="switch"><div><b>Håll luckan stängd</b><span>I stängt läge behåller servot signalen och håller emot, så att Lennart inte kan bända upp luckan. Har luckan släppts stängs den igen inom en halv minut. Spara det stängda läget precis där luckan når ramen, inte längre in: annars trycker servot mot ramen hela tiden och blir varmt.</span></div><input type="checkbox" data-key="lucka_hold"></label>
       </div>
       <div class="card">
         <h2>Ställ in luckans lägen</h2>
@@ -1154,6 +1203,8 @@
       : "Ställer sig på en exakt vinkel. Skivan hamnar på samma ställe varje gång.";
     if ($("calibAtime")) { calibTexts(); showSegments(); vTexts(); }
     $("stopOnly").hidden = S.doser_pause_ms === 0;
+    if (document.activeElement !== $("site_notice")) $("site_notice").value = S.site_notice || "";
+    noticeStatus();
     luckaSaved(); tbChannelHint(); tbUsText();
     $("dispensehint360").textContent = S.doser_pause_ms === 0
       ? `Ett jämnt varv utan stopp: ${S.doser_rev_ms} ms framåt eller ${S.doser_rev_back_ms} ms bakåt. Utgår från att hålet står i plockläget.`
@@ -1161,6 +1212,23 @@
         + `Bakåt: ${S.doser_up_back_ms} ms till utfallet, stopp, och ${S.doser_rev_back_ms - S.doser_up_back_ms} ms vidare. Utgår från att hålet står i plockläget.`;
     $("dispensehintVinkel").textContent = `Till ${S.pick_angle}°, ett litet vick, lugnt upp till ${S.dispense_angle}° på ${(S.dispense_move_ms / 1000).toLocaleString("sv-SE")} s och lika lugnt tillbaka.`;
   }
+  // ---------- meddelande på startsidan ----------
+  function noticeStatus() {
+    const v = (S.site_notice || "").trim(), el = $("site_notice");
+    $("notice-status").textContent = v ? `Visas nu: "${v}"` : "Inget meddelande visas.";
+    $("notice-clear").disabled = !v;
+    $("notice-save").disabled = el.value.trim() === v;
+    $("notice-count").textContent = `${el.value.length} / 160`;
+  }
+  async function saveNotice(text) {
+    const r = await save({ site_notice: text.trim() });
+    if (r) toast(text.trim() ? "Meddelandet visas på startsidan." : "Meddelandet är borttaget.", "ok");
+  }
+  $("site_notice").addEventListener("input", noticeStatus);
+  $("site_notice").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveNotice(e.target.value); } });
+  $("notice-save").addEventListener("click", () => saveNotice($("site_notice").value));
+  $("notice-clear").addEventListener("click", () => { $("site_notice").value = ""; saveNotice(""); });
+
   function watch(el) {
     el.addEventListener("change", () => {
       if (el.type === "radio" && !el.checked) return;
@@ -1639,12 +1707,15 @@
 
   // ---------- styr stationen (översikten) ----------
   $("ov-give").addEventListener("click", () => command({ action: "give_nut" }, "Ge nöt"));
-  $("ov-close").addEventListener("click", () => {
-    if (!S || S.lucka_open_angle === S.lucka_closed_angle) { toast("Spara luckans stängda och öppna läge först (fliken Luckan).", "no"); return; }
-    command({ action: "move", servo: "lucka", angle: S.lucka_closed_angle, slow: true }, "Stäng luckan");
-  });
+  for (const [id, key, label] of [["ov-open", "lucka_open_angle", "Öppna luckan"], ["ov-close", "lucka_closed_angle", "Stäng luckan"]]) {
+    $(id).addEventListener("click", () => {
+      if (!S || S.lucka_open_angle === S.lucka_closed_angle) { toast("Spara luckans stängda och öppna läge först (fliken Luckan).", "no"); return; }
+      command({ action: "move", servo: "lucka", angle: S[key], slow: true }, label);
+    });
+  }
   // Kamerabilden i översikten startar när fliken visas, om admin inte har stängt den.
   // Den stängs när fliken byts eller sidan inte syns, så att stationen inte skickar bilder i onödan.
+  let ovSig = "", ovSame = 0, ovRestartAt = 0;   // för återstarten nedan
   function ovCamWanted() { try { return localStorage.getItem("lennart-ovcam") !== "av"; } catch (e) { return true; } }
   function ovCamStart() {
     const img = $("ovcam");
@@ -1653,6 +1724,7 @@
     // Därför startar kameran först när resten av sidan har laddats.
     if (document.readyState !== "complete") { window.addEventListener("load", ovCamStart, { once: true }); return; }
     img.src = "/live.mjpg?admin=1&t=" + Date.now(); img.hidden = false;
+    ovRestartAt = Date.now();   // ge strömmen tid innan återstarten börjar titta
     $("ovcamoff").hidden = true; $("ovcambtn").textContent = "Stäng kameran";
   }
   function ovCamStop() {
@@ -1660,6 +1732,36 @@
     img.removeAttribute("src"); img.hidden = true;
     $("ovcamoff").hidden = false; $("ovcambtn").textContent = "Visa kameran";
   }
+  // Återstart: strömmen kan dö (deploy, nätavbrott, servern ger upp efter en stund utan bilder) utan
+  // att bilden märker det, och då blir den svart eller står still. Varannan sekund jämförs bilden med
+  // förra gången (en nedskalad kopia). Är den tom eller svart, eller står den still i över 12 s fast
+  // servern har färska bilder från stationen, startas strömmen om (högst var 15:e sekund). (2026-11-30)
+  const ovProbe = document.createElement("canvas"); ovProbe.width = 32; ovProbe.height = 18;
+  function ovCamRestart(why) {
+    const img = $("ovcam");
+    if (img.hidden || Date.now() - ovRestartAt < 15000) return;
+    ovRestartAt = Date.now(); ovSame = 0; ovSig = "";
+    console.info(`Kameran startas om: ${why}`);
+    img.src = "/live.mjpg?admin=1&t=" + Date.now();
+  }
+  $("ovcam").addEventListener("error", () => setTimeout(() => ovCamRestart("strömmen bröts"), 3000));
+  setInterval(() => {
+    const img = $("ovcam");
+    if (img.hidden || currentTab !== "kontrollrum" || document.hidden) { ovSame = 0; ovSig = ""; return; }
+    if (Date.now() - ovRestartAt < 8000) return;            // ge en ny ström tid att komma igång
+    if (!img.naturalWidth) { ovCamRestart("ingen bild"); return; }
+    let sig = "", bright = 0;
+    try {
+      const ctx = ovProbe.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, 32, 18);
+      const d = ctx.getImageData(0, 0, 32, 18).data;
+      for (let i = 0; i < d.length; i += 4) { sig += String.fromCharCode(d[i], d[i + 1], d[i + 2]); bright = Math.max(bright, d[i], d[i + 1], d[i + 2]); }
+    } catch (e) { return; }
+    if (bright < 8) { ovCamRestart("svart bild"); return; }
+    ovSame = sig === ovSig ? ovSame + 2 : 0; ovSig = sig;
+    const serverFresh = ovAge != null && ovAge + (Date.now() - ovAgeAt) / 1000 < 4;
+    if (serverFresh && ovSame >= 12) ovCamRestart("bilden står still fast stationen skickar");
+  }, 2000);
   $("ovcambtn").addEventListener("click", () => {
     const on = $("ovcam").hidden;
     try { localStorage.setItem("lennart-ovcam", on ? "på" : "av"); } catch (e) {}
@@ -2055,6 +2157,29 @@
   const options = (id, values, label) => { $(id).innerHTML = values.map(v => `<option value="${v}">${label(v)}</option>`).join(""); };
   const problem = (rep, prefix) => (rep.message || "").split(" · ").find(p => p.startsWith(prefix)) || "";
 
+  // ---------- statistik: besökare och klick på Rösta (server/stats.py) ----------
+  function statsCard(v) {
+    const n = x => (x ?? 0).toLocaleString("sv-SE");
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());
+    const days = v.vote_days || {};
+    $("sc-online").textContent = n(v.online); $("sc-visitors").textContent = n(v.visitors); $("sc-peak").textContent = n(v.peak);
+    $("sc-votes").textContent = n(v.vote_clicks); $("sc-voteuniq").textContent = n(v.vote_unique); $("sc-votetoday").textContent = n(days[today]);
+    const last = Object.keys(days).sort().slice(-7).reverse();
+    $("sc-votedays").textContent = last.length ? "Senaste dygnen: " + last.map(d => `${+d.slice(8)}/${+d.slice(5, 7)}: ${days[d]}`).join(" · ") : "Inga klick än.";
+  }
+  $("sc-peakbtn").addEventListener("click", async () => {
+    const peak = parseInt($("sc-peakin").value, 10);
+    if (Number.isNaN(peak)) { toast("Skriv ett heltal.", "no"); return; }
+    const { ok, s } = await post("/api/admin/stats", { peak });
+    if (!ok) { toast(s.fel || "Kunde inte spara.", "no"); return; }
+    statsCard(s.stats); toast(`Flest samtidigt är nu ${peak}.`, "ok");
+  });
+  $("sc-votereset").addEventListener("click", async () => {
+    if (!confirm("Nollställa alla klick på Rösta på Lennart?")) return;
+    const { ok, s } = await post("/api/admin/stats", { reset_votes: true });
+    if (!ok) { toast(s.fel || "Kunde inte nollställa.", "no"); return; }
+    statsCard(s.stats); toast("Klicken är nollställda.", "ok");
+  });
   async function load() {
     const r = await fetch("/api/admin/state", { cache: "no-store" });
     if (r.status === 401) { location.href = "/admin/login"; return; }
@@ -2071,6 +2196,7 @@
       fill();
     }
     $("notpersisted").hidden = s.persisted;
+    statsCard(s.stats || {});
     const st = s.status, rep = st.report || {}, on = st.online;
     const known = v => on ? v : undefined;
     const offline = st.report ? "Stationen hörs inte av." : "Ingen kontakt med stationen än.";

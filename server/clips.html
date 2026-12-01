@@ -36,6 +36,14 @@
   dialog video { width:100%; display:block; background:#000; max-height:72vh; }
   .vwrap { position:relative; }
   .vwrap canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  /* Den andra kameran i ett hörn, i takt med den stora. Klick byter plats (som i livevyn). */
+  .cpip { position:absolute; right:10px; top:10px; width:30%; max-width:280px; aspect-ratio:16/9; z-index:2; cursor:pointer;
+    border:2px solid #E9F7EE; border-radius:6px; overflow:hidden; background:#000; box-shadow:0 6px 18px rgba(0,0,0,.5); }
+  .cpip[hidden] { display:none; }
+  .cpip video { width:100%; height:100%; object-fit:cover; display:block; }
+  .cpip span { position:absolute; left:6px; top:6px; font:700 11px/1 "Lennart Mono", monospace; letter-spacing:.08em; color:#E9F7EE; background:rgba(0,0,0,.6); padding:3px 5px; }
+  .vlabel { position:absolute; left:10px; top:10px; z-index:2; font:700 12px/1 "Lennart Mono", monospace; letter-spacing:.08em; color:#E9F7EE; background:rgba(0,0,0,.6); padding:4px 7px; pointer-events:none; }
+  .vlabel:empty { display:none; }
   .detect { display:grid; gap:.45rem; padding:.7rem .8rem; border-radius:12px; background:var(--paper); border:1px solid var(--line); }
   .detect select { font:inherit; padding:.4rem .5rem; border-radius:9px; border:1px solid var(--line); background:var(--surface); color:var(--ink); }
   .seenrow { display:flex; flex-wrap:wrap; gap:.3rem; min-height:1.6rem; }
@@ -136,7 +144,9 @@
 </div>
 
 <dialog id="player" aria-label="Klipp">
-  <div class="vwrap"><video id="video" controls playsinline preload="metadata"></video><canvas id="dcanvas" aria-hidden="true"></canvas></div>
+  <div class="vwrap"><video id="video" controls playsinline preload="metadata"></video><canvas id="dcanvas" aria-hidden="true"></canvas>
+    <span class="vlabel" id="vlabel"></span>
+    <div class="cpip" id="cpip" hidden title="Byt vinkel"><video id="pipv" muted playsinline preload="auto"></video><span id="piplabel"></span></div></div>
   <div class="bar">
     <div class="row"><strong id="ptime"></strong><span class="meta" id="pmeta"></span></div>
     <div class="labels" id="plabels"></div>
@@ -372,33 +382,73 @@
   }
   requestAnimationFrame(drawDetections);
 
-  // Kamera 2: klipp från den andra kameran märks, och hopparade klipp kan bytas mellan.
+  // Kamera 2: klipp från den andra kameran märks. Hopparade klipp (till exempel testklipp, som spelas in
+  // med båda kamerorna) spelas tillsammans: det andra klippet syns i hörnet, i takt efter klockslag,
+  // och ett klick byter plats. Märkning och igenkänningstest gäller klippet som är stort.
+  const camName = c => c.camera === "kamera2" ? "CAM 02" : "CAM 01";
   const camTag = c => c.camera === "kamera2" ? `KAMERA 2${c.trigger ? ` (${c.trigger})` : ""} · ` : (c.pair ? "STATIONEN + KAMERA 2 · " : "");
-  $("ppair").addEventListener("click", () => {
-    const c = clips.find(x => x.id === current);
-    if (c && c.pair && clips.some(x => x.id === c.pair)) open(c.pair);
-  });
+  // Exakt starttid om den finns (started_ts), annars hela sekunder. Kamera 2:s klipp har redan rättad tid.
+  const startOf = c => typeof c.started_ts === "number" ? c.started_ts : Date.parse(c.started) / 1000;
+  const pairOf = c => c && c.pair && clips.find(x => x.id === c.pair);
+  function switchAngle() {
+    const c = clips.find(x => x.id === current), other = pairOf(c);
+    if (!other) return;
+    const v = $("video");
+    open(other.id, startOf(c) + v.currentTime, !v.paused);
+  }
+  $("ppair").addEventListener("click", switchAngle);
+  $("cpip").addEventListener("click", switchAngle);
+  // Den lilla bilden följer den stora: samma ögonblick enligt klippens starttider. Den flyttas bara när
+  // den är redo och inte redan flyttar sig, högst varannan sekund, så att en flytt hinner ladda klart.
+  let pipSeekAt = 0;
+  function pipSync() {
+    const c = clips.find(x => x.id === current), other = pairOf(c), v = $("video"), pv = $("pipv");
+    if (!other || $("cpip").hidden) return;
+    if (pv.readyState < 1) { if (!v.paused && pv.paused) pv.play().catch(() => {}); return; }   // starta laddningen
+    const want = startOf(c) + v.currentTime - startOf(other);
+    if (want < 0 || (pv.duration && want > pv.duration)) { pv.pause(); return; }
+    if (!pv.seeking && Math.abs(pv.currentTime - want) > 0.5 && Date.now() - pipSeekAt > 2000) { pv.currentTime = want; pipSeekAt = Date.now(); }
+    if (v.paused !== pv.paused) v.paused ? pv.pause() : pv.play().catch(() => {});
+  }
+  for (const ev of ["timeupdate", "play", "pause", "seeked"]) $("video").addEventListener(ev, pipSync);
 
-  function open(id) {
+  function open(id, wall = null, autoplay = true) {
     const c = clips.find(x => x.id === id);
     if (!c) return;
     current = id;
-    $("video").src = `/api/admin/clips/${id}.mp4`;
+    const v = $("video");
+    v.src = `/api/admin/clips/${id}.mp4`;
+    if (wall != null) v.addEventListener("loadedmetadata", () => { v.currentTime = Math.max(0, wall - startOf(c)); }, { once: true });
     $("ptime").textContent = when(c.started);
-    $("pmeta").textContent = `${camTag(c)}${c.duration_s != null ? Math.round(c.duration_s) + " s, " : ""}${c.fps || "?"} bilder/s, ${c.width || "?"} × ${c.height || "?"}`;
-    const other = c.pair && clips.find(x => x.id === c.pair);
+    const missing = c.trigger === "testklipp" && !c.pair ? " · det andra testklippet har inte kommit än" : "";
+    $("pmeta").textContent = `${camTag(c)}${c.duration_s != null ? Math.round(c.duration_s) + " s, " : ""}${c.fps || "?"} bilder/s, ${c.width || "?"} × ${c.height || "?"}${missing}`;
+    const other = pairOf(c);
     $("ppair").hidden = !other;
-    $("ppair").textContent = c.camera === "kamera2" ? "Visa stationens vinkel" : "Visa kamera 2";
+    $("ppair").textContent = c.camera === "kamera2" ? "Visa stationens vinkel stort" : "Visa kamera 2 stort";
+    $("vlabel").textContent = other ? camName(c) : "";
+    const pip = $("cpip"), pv = $("pipv");
+    if (other) {
+      pv.src = `/api/admin/clips/${other.id}.mp4`; pv.load();
+      $("piplabel").textContent = camName(other);
+      pip.hidden = false;
+      pv.addEventListener("loadedmetadata", () => { pipSeekAt = 0; pipSync(); }, { once: true });
+    } else {
+      pip.hidden = true; pv.pause(); pv.removeAttribute("src"); pv.load();
+    }
     $("plabels").innerHTML = labelButtons(c);
     if (!$("player").open) $("player").showModal();
-    $("video").play().catch(() => {});
+    if (autoplay) v.play().catch(() => {});
     detReset(id);
   }
   function step(dir) {
     const list = visible(), i = list.findIndex(c => c.id === current);
     if (i >= 0 && list[i + dir]) open(list[i + dir].id);
   }
-  function close() { detReset(null); $("video").pause(); $("video").removeAttribute("src"); $("video").load(); current = null; if ($("player").open) $("player").close(); }
+  function close() {
+    detReset(null); $("video").pause(); $("video").removeAttribute("src"); $("video").load();
+    $("pipv").pause(); $("pipv").removeAttribute("src"); $("pipv").load(); $("cpip").hidden = true;
+    current = null; if ($("player").open) $("player").close();
+  }
 
   document.addEventListener("click", e => {
     const box = e.target.closest("[data-pick]");

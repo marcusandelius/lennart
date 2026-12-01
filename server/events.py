@@ -106,27 +106,27 @@ def daily_threat(denied: int) -> str:
 REPORTS = {
     "sv": {
         "denied": [
-            "Kl. {time} landade {a} på plattformen och inspekterade luckan med tydlig avsikt. Kameran identifierade {a} med {pct} % säkerhet. Stationen förhandlar inte. Tillträde nekades.",
-            "Kl. {time} närmade sig {a} matskålen. Igenkänningen var {pct} % säker: inte Lennart. Luckan förblev stängd och individen avvek utan hasselnöt.",
-            "Kl. {time} försökte {a} ta sig förbi säkerhetskontrollen. Försöket registrerades, bedömdes och avslogs inom några sekunder. Säkerhet i bedömningen: {pct} %.",
+            "Kl. {time} landade {a} på plattformen och inspekterade luckan med tydlig avsikt. Kameran identifierade {a}. Stationen förhandlar inte. Tillträde nekades.",
+            "Kl. {time} närmade sig {a} matskålen. Igenkänningen var tydlig: inte Lennart. Luckan förblev stängd och individen avvek utan hasselnöt.",
+            "Kl. {time} försökte {a} ta sig förbi säkerhetskontrollen. Försöket registrerades, bedömdes och avslogs inom några sekunder.",
             "Kl. {time} uppträdde {a} vid stationen utan giltig behörighet. Ärendet hanterades enligt protokollet: ACCESS DENIED. Inga nötter lämnade förrådet.",
         ],
-        "granted": "Kl. {time} identifierades Lennart med {pct} % säkerhet. Luckan öppnades och en hasselnöt delades ut. Allt enligt protokollet.",
-        "cooldown": "Kl. {time} identifierades Lennart med {pct} % säkerhet, bara en kort stund efter förra nöten. Han släpptes in, men spärrtiden gäller även honom. Ingen ny nöt.",
-        "daylimit": "Kl. {time} identifierades Lennart med {pct} % säkerhet. Dagens nötter är slut. ACCESS GRANTED, men ingen nöt. Ett hårt men rättvist beslut.",
-        "no_dispense": "Kl. {time} identifierades Lennart med {pct} % säkerhet. Utmatningen var inte inställd, så ingen nöt kom ut. Teknikavdelningen är underrättad.",
+        "granted": "Kl. {time} identifierades Lennart. Luckan öppnades och en hasselnöt delades ut. Allt enligt protokollet.",
+        "cooldown": "Kl. {time} identifierades Lennart, bara en kort stund efter förra nöten. Han släpptes in, men spärrtiden gäller även honom. Ingen ny nöt.",
+        "daylimit": "Kl. {time} identifierades Lennart. Dagens nötter är slut. ACCESS GRANTED, men ingen nöt. Ett hårt men rättvist beslut.",
+        "no_dispense": "Kl. {time} identifierades Lennart. Utmatningen var inte inställd, så ingen nöt kom ut. Teknikavdelningen är underrättad.",
     },
     "en": {
         "denied": [
-            "At {time}, {a} landed on the platform and inspected the hatch with clear intent. The camera identified {a} with {pct}% confidence. The station does not negotiate. Access denied.",
-            "At {time}, {a} approached the food bowl. Recognition was {pct}% certain: not Lennart. The hatch stayed shut and the individual left without a hazelnut.",
-            "At {time}, {a} attempted to get past security. The attempt was registered, assessed and rejected within seconds. Confidence: {pct}%.",
+            "At {time}, {a} landed on the platform and inspected the hatch with clear intent. The camera identified {a}. The station does not negotiate. Access denied.",
+            "At {time}, {a} approached the food bowl. Recognition was clear: not Lennart. The hatch stayed shut and the individual left without a hazelnut.",
+            "At {time}, {a} attempted to get past security. The attempt was registered, assessed and rejected within seconds.",
             "At {time}, {a} appeared at the station without valid clearance. The case was handled by the book: ACCESS DENIED. No nuts left the vault.",
         ],
-        "granted": "At {time}, Lennart was identified with {pct}% confidence. The hatch opened and one hazelnut was dispensed. All according to protocol.",
-        "cooldown": "At {time}, Lennart was identified with {pct}% confidence, shortly after his last nut. He was let in, but the cooldown applies to him too. No new nut.",
-        "daylimit": "At {time}, Lennart was identified with {pct}% confidence. Today's nuts are gone. ACCESS GRANTED, but no nut. Harsh but fair.",
-        "no_dispense": "At {time}, Lennart was identified with {pct}% confidence. The dispenser was not set up, so no nut came out. Engineering has been notified.",
+        "granted": "At {time}, Lennart was identified. The hatch opened and one hazelnut was dispensed. All according to protocol.",
+        "cooldown": "At {time}, Lennart was identified, shortly after his last nut. He was let in, but the cooldown applies to him too. No new nut.",
+        "daylimit": "At {time}, Lennart was identified. Today's nuts are gone. ACCESS GRANTED, but no nut. Harsh but fair.",
+        "no_dispense": "At {time}, Lennart was identified. The dispenser was not set up, so no nut came out. Engineering has been notified.",
     },
 }
 
@@ -141,6 +141,9 @@ def report(e: dict, lang: str) -> str:
 
 
 # ---------- lagringen ----------
+
+TITLE_MAX = 80                 # så långt ett namn på ett besök får vara
+
 
 class EventStore:
     def __init__(self, data_dir: str) -> None:
@@ -158,6 +161,17 @@ class EventStore:
         except (OSError, ValueError) as e:
             print(f"Loggen kunde inte läsas, börjar tom: {e}", flush=True)
         self.by_id = {e["id"]: e for e in self.events}
+        # Kamera 2:s klipp före 2026-11-30 fick starttiden klockslaget minus 2 s. Bilden togs ca 4,8 s före
+        # klockslaget (CAM2_LAG_S i cam2.py), så de flyttas 2,8 s bakåt en gång och märks med "lag".
+        fixed = 0
+        for e in self.events:
+            v = (e.get("videos") or {}).get("cam2")
+            if isinstance(v, dict) and not v.get("lag") and isinstance(v.get("start"), (int, float)):
+                v["start"], v["lag"] = round(v["start"] - 2.8, 3), True
+                fixed += 1
+        if fixed:
+            self._save()
+            print(f"Loggen: kamera 2:s starttid rättad i {fixed} händelser", flush=True)
         gone = [e["id"] for e in self.events if e["id"] in REMOVED]
         if gone:
             for eid in gone:
@@ -221,6 +235,7 @@ class EventStore:
                      "class": name, "group": group, "score": round(float(score), 3),
                      "box": [round(float(v), 4) for v in box], "nut": bool(raw.get("nut")) and kind == "granted",
                      "reason": reason if kind == "granted" else "", "person": bool(raw.get("person")),
+                     "via": "cam2" if raw.get("via") == "cam2" else "cam1",
                      "img": bool(photo), "card": bool(card)}
             self.events.append(event)
             self.events.sort(key=lambda e: e["t"])
@@ -233,7 +248,7 @@ class EventStore:
         return True, ""
 
     def _remove_files(self, eid: str) -> None:
-        for name in (f"{eid}.jpg", f"{eid}-card.jpg"):
+        for name in (f"{eid}.jpg", f"{eid}-card.jpg", f"{eid}-cam2.jpg", f"{eid}-cam1.mp4", f"{eid}-cam2.mp4", f"{eid}-cam2s.mp4"):
             try:
                 (self.dir / name).unlink()
             except FileNotFoundError:
@@ -249,13 +264,123 @@ class EventStore:
             self._save()
         return True
 
-    def image(self, eid: str, card: bool) -> bytes | None:
+    # ---------- videoklippen (eventvideo.py) ----------
+
+    def set_videos(self, eid: str, videos: dict) -> None:
+        """Klippen till en händelse: {"cam1": {"start", "dur"}, "cam2": {...}}."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:                    # borttagen medan klippet gjordes
+                for cam in (*videos, "cam2s"):
+                    (self.dir / f"{eid}-{cam}.mp4").unlink(missing_ok=True)
+                return
+            e["videos"] = videos
+            self._save()
+
+    def prune_videos(self, keep: int) -> None:
+        """Behåll klippen för de keep senaste händelserna som har klipp. Äldre behåller bilden."""
+        with self.lock:
+            with_video = [e for e in self.events if e.get("videos")]
+            old = with_video[:-keep] if len(with_video) > keep else []
+            for e in old:
+                for cam in (*e.pop("videos"), "cam2s"):
+                    (self.dir / f"{e['id']}-{cam}.mp4").unlink(missing_ok=True)
+            if old:
+                self._save()
+
+    def set_wrong(self, eid: str, wrong: bool, note: str = "") -> bool:
+        """Admin markerar att stationen beslutade fel (falsk ekorre, missad Lennart med mera).
+        Markeringen syns bara för admin och används som testmaterial för igenkänningen."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return False
+            if wrong:
+                e["wrong"] = {"t": round(time.time(), 3), "note": note[:200]}
+            else:
+                e.pop("wrong", None)
+            self._save()
+            return True
+
+    def wrong_list(self) -> list[dict]:
+        """Händelser som admin har markerat som fel beslut, nyast först."""
+        with self.lock:
+            return [{**self.public(e), "wrong": e["wrong"]} for e in reversed(self.events) if e.get("wrong")]
+
+    def set_featured(self, eid: str, featured: bool) -> bool:
+        """Admin väljer händelser till fliken Highlights i loggen (sedan 2026-11-30)."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return False
+            if featured:
+                e.setdefault("featured", round(time.time(), 3))
+            else:
+                e.pop("featured", None)
+            self._save()
+            return True
+
+    def featured_list(self) -> list[dict]:
+        """Händelserna i Highlights, i den ordning de valdes (först vald överst)."""
+        with self.lock:
+            picked = sorted((e for e in self.events if e.get("featured")), key=lambda e: e["featured"])
+            return [self.public(e) for e in picked]
+
+    def set_title(self, eid: str, title: str) -> bool:
+        """Admin namnger besöket (2026-12-01), till exempel "Lennart tar sats". Tom text tar bort namnet."""
+        title = re.sub(r"[\x00-\x1f\x7f]", "", title).strip()[:TITLE_MAX]
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return False
+            if title:
+                e["title"] = title
+            else:
+                e.pop("title", None)
+            self._save()
+            return True
+
+    def set_small(self, eid: str) -> bool:
+        """Den lätta kopian av kamera 2 finns (eventvideo.py): den lilla bilden använder den."""
+        with self.lock:
+            v = ((self.by_id.get(eid) or {}).get("videos") or {}).get("cam2")
+            if v is None:
+                (self.dir / f"{eid}-cam2s.mp4").unlink(missing_ok=True)
+                return False
+            v["small"] = True
+            self._save()
+            return True
+
+    def video_path(self, eid: str, cam: str) -> Path | None:
+        e = self.by_id.get(eid) if ID.match(eid) else None
+        videos = (e or {}).get("videos") or {}
+        if cam == "cam2s":       # den lätta kopian av kamera 2
+            if not (videos.get("cam2") or {}).get("small"):
+                return None
+        elif e is None or cam not in videos:
+            return None
+        path = self.dir / f"{eid}-{cam}.mp4"
+        return path if path.exists() else None
+
+    def image(self, eid: str, card: bool, which: str = "") -> bytes | None:
+        """Bilden (eller delningskortet, eller kamera 2:s bild med which="cam2")."""
         if not ID.match(eid) or eid not in self.by_id:
             return None
+        name = f"{eid}-cam2.jpg" if which == "cam2" else f"{eid}-card.jpg" if card else f"{eid}.jpg"
         try:
-            return (self.dir / (f"{eid}-card.jpg" if card else f"{eid}.jpg")).read_bytes()
+            return (self.dir / name).read_bytes()
         except OSError:
             return None
+
+    def set_cam2_image(self, eid: str, jpeg: bytes) -> None:
+        """Kamera 2:s bild i beslutets ögonblick, ur klippet (eventvideo.py). Visas i hörnet på loggens kort."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return
+            (self.dir / f"{eid}-cam2.jpg").write_bytes(jpeg)
+            e["img2"] = True
+            self._save()
 
     # ---------- för sidorna ----------
 
@@ -268,8 +393,26 @@ class EventStore:
                 "score": e["score"], "box": e["box"], "nut": e["nut"], "reason": e["reason"],
                 "img": f"/media/e/{e['id']}.jpg" if e.get("img") else None,
                 "card": f"/media/e/{e['id']}-card.jpg" if e.get("card") else None,
+                "img2": f"/media/e/{e['id']}-cam2.jpg" if e.get("img2") and e.get("img") else None,
                 "blocked": bool(e.get("person")) and not e.get("img"),
+                "via": e.get("via", "cam1"),
+                "title": e.get("title", ""),
+                "featured": bool(e.get("featured")),
+                # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
+                "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"],
+                                 **({"pip": f"/media/e/{e['id']}-{cam}s.mp4"} if v.get("small") else {})}
+                           for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}
+
+    def neighbors(self, eid: str) -> tuple[str | None, str | None]:
+        """Händelsen före och efter i tid (äldre, nyare), för pilarna på rapportsidan."""
+        with self.lock:
+            ids = [e["id"] for e in self.events]      # äldst först
+        try:
+            i = ids.index(eid)
+        except ValueError:
+            return None, None
+        return (ids[i - 1] if i > 0 else None), (ids[i + 1] if i + 1 < len(ids) else None)
 
     def get(self, eid: str) -> dict | None:
         with self.lock:
@@ -315,7 +458,28 @@ class EventStore:
                 "last": last, "recent": recent, "first_lennart": granted[0]["t"] if granted else None,
                 "briefing": {lang: briefing(night, granted, now, lang) for lang in ("sv", "en")},
                 "sun": sun_info(now),
-                "totals": totals}
+                "totals": totals, "habits": self.habits(now)}
+
+    def habits(self, now: float) -> dict:
+        """Lennarts vanor ur loggen: besök per timme (svensk tid) och hur många dagar i rad han kommit."""
+        hours = [0] * 24
+        days: set = set()
+        with self.lock:
+            for e in self.events:
+                if e["kind"] != "granted":
+                    continue
+                lt = local(e["t"])
+                hours[lt.hour] += 1
+                days.add(lt.date())
+        streak = 0
+        day = local(now).date()
+        if day not in days:                 # i dag räknas inte bort förrän dagen är slut
+            day -= timedelta(days=1)
+        while day in days:
+            streak += 1
+            day -= timedelta(days=1)
+        return {"hours": hours, "days": len(days), "streak": streak,
+                "best_hour": hours.index(max(hours)) if any(hours) else None}
 
     def wanted(self) -> list[dict]:
         by_class: dict[str, dict] = {}

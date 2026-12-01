@@ -5,14 +5,21 @@ Adresser:
                          Den publika webbplatsen på svenska (se webbplats.py). Engelska under /en.
   GET  /status  /dossier  Flyttade till /om-lennart (den tekniska statusen ligger under #station).
   GET  /demo             Demo av besöksliggaren med AI-genererade bilder.
-  GET  /api/events       Loggen som JSON (?kind=granted|denied, ?before=tid, ?limit=).
+  GET  /api/events       Loggen som JSON (?kind=granted|denied|featured, ?before=tid, ?limit=).
   GET  /api/today        Dagens läge: senaste händelsen, nötter, nekade, hotnivå, briefing.
   GET  /api/wanted       Nekade djur, grupperade per art.
   GET  /media/e/<id>.jpg Bilden till en händelse (och -card.jpg, delningskortet).
   POST /api/device/event Stationen skickar en händelse med bild (kräver enhetsnyckel).
   POST /api/admin/events/<id>/delete  Ta bort en händelse och dess bilder (kräver inloggning).
+  POST /api/admin/events/<id>/wrong   Markera eller avmarkera fel beslut ({"wrong": bool, "note": text}).
+  POST /api/admin/events/<id>/title  Namnge besöket ({"title": text, högst 80 tecken, tom = ta bort}).
+  POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Highlights ({"featured": bool}).
+  GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
+  POST /api/hello       En sida öppnades: räknas som unik besökare (en gång per dygn, inget sparas).
+  POST /api/vote-click  Någon klickade på Rösta på Lennart (räknas, visas i adminvyn).
+  POST /api/live/leave?s=  Startsidan stängs: räknas inte längre i Besökare nu.
   GET  /api/live/info    Om livebilden är på, antal tittare med mera.
   GET  /admin            Adminvyn (kräver inloggning).
   GET  /admin/login      Inloggningssidan.
@@ -21,6 +28,7 @@ Adresser:
   GET  /api/admin/state  Inställningar och läge för adminvyn (kräver inloggning).
   GET  /api/admin/session  Om webbläsaren är inloggad, så att statussidan vet om testknapparna ska visas.
   POST /api/admin/settings  Ändra inställningar (kräver inloggning).
+  POST /api/admin/stats  Rätta statistiken: rekordet Flest samtidigt och klicken på Rösta (kräver inloggning).
   POST /api/admin/servo  Skicka ett kommando till Pi:n: servona, en kort skärmbild eller omstart av skärmen (kräver inloggning).
   POST /api/heartbeat    Pi:n rapporterar att den lever (kräver enhetsnyckel).
   GET  /api/live/wait    Pi:n väntar på tittare, kommandon eller nya inställningar (kräver enhetsnyckel).
@@ -58,9 +66,10 @@ import webbplats
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
 from events import EventStore
+from eventvideo import EventVideos
 from sightings import SightingStore
 from clipdetect import MODELS as CLIP_MODELS, ClipDetector
-from cam2 import MAX_CHUNK as CAM2_MAX_CHUNK, Cam2
+from cam2 import MAX_CHUNK as CAM2_MAX_CHUNK, CAM2_LAG_S, Cam2
 from stats import ViewerStats
 from stills import StillCache
 from live import (CAMERA_ROTATIONS, DISPLAY_MODES, LCD_SPI_MHZ, LIMITS, NO_FRAME_GIVE_UP_S, REC_RESOLUTIONS,
@@ -149,13 +158,28 @@ hls = HlsRelay()
 still1, still2 = StillCache(), StillCache()   # stillbilder för skärmar med en videoavkodare (server/stills.py)
 sightings = SightingStore()
 clipdetect = ClipDetector(DATA_DIR, clips.path)
-cam2 = Cam2(DATA_DIR, clips, get_detector=lambda: clipdetect._model("yolov8n-oiv7"))
+# Kamera 2: samma modell som klipptestet, för suddningen och för igenkänningen av Lennart. Ser den
+# Lennart skickas det till stationen som ett kommando, som vakten räknar som en titt (pi/guard.py).
+cam2 = Cam2(DATA_DIR, clips, get_detector=lambda: clipdetect._model("yolov8n-oiv7"),
+            get_checker=lambda: clipdetect._checker(),
+            on_squirrel=lambda look: relay.add_command({"action": "cam2_look", **look}))
 cam2.configure(settings.values)
+_fixed = clips.fix_cam2_lag(CAM2_LAG_S)
+if _fixed:
+    print(f"Klippen: kamera 2:s starttid rättad i {_fixed} klipp", flush=True)
 events = EventStore(DATA_DIR)
+event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse
 _today_cache: dict = {"at": 0.0, "data": None}
 MAX_EVENT = 2_200_000         # händelse med bild och delningskort, base64
-MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card)?\.jpg$")
+MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card|-cam2)?\.jpg$")
+MEDIA_VIDEO = re.compile(r"^/media/e/([0-9a-f]{8,32})-(cam1|cam2|cam2s)\.mp4$")
+EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
+EVENT_WRONG = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/wrong$")
+EVENT_FEATURED = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/featured$")
+EVENT_TITLE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/title$")
+# Sökrobotar, förhandsvisningar och automatiska webbläsare räknas inte som besökare.
+BOT_UA = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|python|curl|wget", re.I)
 HOST_OK = re.compile(r"^[a-z0-9.-]+(:[0-9]+)?$")
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
 CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
@@ -196,8 +220,12 @@ def status_payload(public: bool = False) -> dict:
 def live_info() -> dict:
     """Livebildens läge och tittarsiffrorna, för startsidan. Inget om enskilda besökare."""
     info = relay.info()
-    # Tittar nu: de som ser HLS-strömmen plus de som ser reservbilden (MJPEG).
-    return {**info, "viewers": info["viewers"] + hls.viewer_count(), "hls": hls.info(), "stats": stats.snapshot(),
+    # viewers: de som ser HLS-strömmen plus reservbilden (MJPEG). online: Besökare nu, de som har startsidan
+    # öppen (även under reprisen), eller tittarna om de är fler (till exempel en inbäddad ström).
+    watching = info["viewers"] + hls.viewer_count()
+    online = stats.online_now()
+    stats.viewers(max(watching, online))   # Flest samtidigt: besökare på startsidan, eller tittare om fler
+    return {**info, "viewers": watching, "online": max(watching, online), "hls": hls.info(), "stats": stats.snapshot(),
             # Kamera 2 visas som bild i bilden på startsidan när den sänder och admin har slagit på det.
             "cam2": bool(settings.values["cam2_public"] and cam2.connected()),
             "cam2_motion": bool(settings.values["cam2_public"] and cam2.connected() and cam2.motion_since is not None)}
@@ -265,6 +293,8 @@ class Handler(BaseHTTPRequestHandler):
         if page == "about":
             values["hw"] = webbplats.hw_list(lang)
             values["trailer"] = webbplats.trailer_section(lang)
+            # Beskriv regeln som faktiskt används: med Ekorrkoll nämns dubbelkollen (detect.judge).
+            values["how3"] = S["d_how3_check"] if settings.values.get("recog_method") == "ekorrkoll" else S["d_how3"]
         self._page(page, lang, title=title, description=desc, alt_path=alt, canonical=routes[page], body_values=values)
 
     def _case(self, eid: str, lang: str) -> None:
@@ -276,7 +306,8 @@ class Handler(BaseHTTPRequestHandler):
                        alt_path=webbplats.CASE_PREFIX[other] + eid, canonical=webbplats.CASE_PREFIX[lang] + eid,
                        body_values={"log": webbplats.ROUTES["log"][lang]})
             return
-        title, desc, values = webbplats.case_values(e, lang)
+        older, newer = events.neighbors(eid)
+        title, desc, values = webbplats.case_values(e, lang, older, newer)
         self._page("case", lang, title=title, description=desc, alt_path=webbplats.CASE_PREFIX[other] + eid,
                    canonical=webbplats.CASE_PREFIX[lang] + eid, body_values=values, og_image=e["card"] or e["img"] or "")
 
@@ -360,22 +391,49 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"fel": "Ogiltig fråga"})
                 return
             kind = query.get("kind", [""])[0]
-            found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None)
+            if kind == "featured":   # Highlights: handplockade av admin, alla på en gång
+                found = events.featured_list()[:limit]
+            else:
+                found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None)
             self._send(200, json.dumps({"events": found[:limit], "more": len(found) > limit}, ensure_ascii=False).encode(),
                        "application/json; charset=utf-8", "public, max-age=10")
+        elif path == "/api/admin/wrong":
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            self._json(200, {"events": events.wrong_list()})
         elif path == "/api/today":
             now = time.time()
             if _today_cache["data"] is None or now - _today_cache["at"] > 2:
-                _today_cache["data"] = json.dumps(events.today(settings.values.get("guard_max_per_day", 20)),
-                                                  ensure_ascii=False).encode()
+                data = events.today(settings.values.get("guard_max_per_day", 20))
+                data["notice"] = settings.values["site_notice"].strip()
+                _today_cache["data"] = json.dumps(data, ensure_ascii=False).encode()
                 _today_cache["at"] = now
             self._send(200, _today_cache["data"], "application/json; charset=utf-8", "public, max-age=3")
         elif path == "/api/wanted":
             self._send(200, json.dumps({"wanted": events.wanted()}, ensure_ascii=False).encode(),
                        "application/json; charset=utf-8", "public, max-age=30")
+        elif MEDIA_VIDEO.match(path):
+            m = MEDIA_VIDEO.match(path)
+            file = events.video_path(m.group(1), m.group(2))
+            if file is None:
+                self._json(404, {"fel": "Klippet finns inte"})
+            else:
+                # private: Cloudflare sparar inte klippet utan skickar varje Range-fråga vidare hit, så att
+                # Safari alltid får svar i delar (206). Ett nytt klipp som Cloudflare inte hade sparat än
+                # fick annars hela filen (200), och då visade iPhone en överstruken play-knapp (2026-11-30).
+                self._send_ranged(file, "video/mp4", "private, max-age=86400")
+        elif EVENT_ONE.match(path):
+            # En händelse, så att rapportsidan ser när videon är klar.
+            e = events.get(EVENT_ONE.match(path).group(1))
+            if e is None:
+                self._json(404, {"fel": "Finns inte"})
+            else:
+                e.pop("report", None)
+                self._send(200, json.dumps(e, ensure_ascii=False).encode(), "application/json; charset=utf-8", "public, max-age=5")
         elif MEDIA.match(path):
             m = MEDIA.match(path)
-            data = events.image(m.group(1), bool(m.group(2)))
+            data = events.image(m.group(1), m.group(2) == "-card", "cam2" if m.group(2) == "-cam2" else "")
             if data is None:
                 self._json(404, {"fel": "Bilden finns inte"})
             else:
@@ -387,7 +445,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path in STATIC_FILES:
             body, content_type = STATIC_FILES[path]
             # En timme i webbläsarens cache räcker, och ändringar syns snart efter en deploy.
-            self._send(200, body, content_type, "public, max-age=3600")
+            # Frågas det efter en annan version (?v=) än den här servern har får svaret inte cachas.
+            # Under en deploy svarar den gamla och den nya containern en kort stund samtidigt, och då
+            # sparade Cloudflare 2026-11-30 gamla lss.js under den nya versionens adress i flera timmar.
+            wanted = parse_qs(urlparse(self.path).query).get("v", [None])[0]
+            cache = "no-store" if wanted is not None and wanted != SERVER_VERSION else "public, max-age=3600"
+            self._send(200, body, content_type, cache)
         elif path in STATIC_GZ:
             body, content_type = STATIC_GZ[path]
             self._send(200, body, content_type, "public, max-age=86400",
@@ -395,6 +458,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/status":
             self._json(200, status_payload(public=True))
         elif path == "/api/live/info":
+            # Startsidan skickar sitt sid-id (?s=) så länge den syns, för Besökare nu. Andra sidor skickar inget.
+            query = parse_qs(urlparse(self.path).query)
+            if query.get("h", ["0"])[0] != "1":
+                stats.present(query.get("s", [None])[0])
             self._json(200, live_info())
         elif path in ("/api/live/sightings", "/api/admin/sightings"):
             # Vad igenkänningen ser. Startsidan får bara djur, adminvyn allt (se server/sightings.py).
@@ -406,7 +473,8 @@ class Handler(BaseHTTPRequestHandler):
                 since = float(parse_qs(urlparse(self.path).query).get("since", ["0"])[0])
             except ValueError:
                 since = 0.0
-            self._json(200, {"now": round(time.time(), 3), "looks": sightings.recent(since, public)})
+            self._json(200, {"now": round(time.time(), 3),
+                             "looks": sightings.recent(since, public, settings.values.get("motion_sensitivity", 10))})
         elif path == "/api/device/clip-labels":
             # Märkningarna från klipparkivet, för utvärderingen på stationen (pi/detect.py --eval).
             if self._device_ok():
@@ -421,6 +489,7 @@ class Handler(BaseHTTPRequestHandler):
             sid = parse_qs(urlparse(self.path).query).get("s", [None])[0]
             if hls.seen(sid):
                 stats.session(sid)
+                stats.visitor(self._client_ip(), self.headers.get("User-Agent", ""))
             stats.viewers(relay.viewers + hls.viewer_count())
             self._send(200, hls.playlist().encode(), "application/vnd.apple.mpegurl", "no-cache, no-store")
         elif path == "/hls/still.jpg":
@@ -527,6 +596,7 @@ class Handler(BaseHTTPRequestHandler):
                 "clips": clips.summary(),
                 "wifi": wifi_payload(),
                 "test": cam2.test_info(),
+                "stats": {**stats.snapshot(), "online": stats.online_now()},
             })
         elif path == "/admin/klipp":
             if self._admin_ok():
@@ -574,19 +644,14 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._json(404, {"fel": "Finns inte"})
 
-    def _send_clip_file(self, clip_id: str, kind: str) -> None:
-        """Skicka en video eller miniatyrbild. Videon skickas i delar (Range), så att
-        webbläsaren kan spola och så att Safari över huvud taget spelar upp den."""
-        if not clips.valid_id(clip_id):
-            self._json(404, {"fel": "Finns inte"})
-            return
-        file = clips.path(clip_id, "." + kind)
+    def _send_ranged(self, file, content_type: str, cache: str, noindex: bool = False) -> None:
+        """Skicka en fil i delar (Range), så att webbläsaren kan spola i en video och så att
+        Safari över huvud taget spelar upp den."""
         try:
             size = file.stat().st_size
         except OSError:
             self._json(404, {"fel": "Finns inte"})
             return
-        content_type = "video/mp4" if kind == "mp4" else "image/jpeg"
         start, end, status = 0, size - 1, 200
         wanted = re.match(r"^bytes=(\d*)-(\d*)$", self.headers.get("Range", "").strip())
         if wanted and size > 0 and (wanted.group(1) or wanted.group(2)):
@@ -607,9 +672,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Cache-Control", "private, max-age=3600")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Robots-Tag", "noindex")
+        if noindex:
+            self.send_header("X-Robots-Tag", "noindex")
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
@@ -625,6 +691,15 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(chunk)
         except (BrokenPipeError, ConnectionResetError):
             pass  # webbläsaren avbröt, till exempel när man spolar
+
+    def _send_clip_file(self, clip_id: str, kind: str) -> None:
+        """Skicka en video eller miniatyrbild. Videon skickas i delar (Range), så att
+        webbläsaren kan spola och så att Safari över huvud taget spelar upp den."""
+        if not clips.valid_id(clip_id):
+            self._json(404, {"fel": "Finns inte"})
+            return
+        file = clips.path(clip_id, "." + kind)
+        self._send_ranged(file, "video/mp4" if kind == "mp4" else "image/jpeg", "private, max-age=3600", noindex=True)
 
     def _stream_live(self, admin_view: bool = False) -> None:
         """Skicka livebilden som en ström av JPEG-bilder (multipart/x-mixed-replace).
@@ -642,6 +717,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not admin_view:
             stats.session(parse_qs(urlparse(self.path).query).get("s", [None])[0])
+            stats.visitor(self._client_ip(), self.headers.get("User-Agent", ""))
             stats.viewers(relay.viewers)
         try:
             self.send_response(200)
@@ -674,7 +750,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
-        if path == "/api/heartbeat":
+        if path == "/api/hello":
+            # Varje sida på lennart.cam säger hej en gång när den öppnas (navigator.sendBeacon i lss.js), så att
+            # unika besökare räknas även när livebilden inte startar (2026-12-01). Samma engångskod per dygn som
+            # förut. Sökrobotar och förhandsvisningar (de flesta kör inte JavaScript) räknas inte.
+            ua = self.headers.get("User-Agent", "")
+            if not BOT_UA.search(ua):
+                stats.visitor(self._client_ip(), ua)
+            self._send(204, b"", "text/plain; charset=utf-8")
+        elif path == "/api/vote-click":
+            # Klick på Rösta på Lennart (navigator.sendBeacon från startsidan). Visas i adminvyn.
+            stats.vote_click(self._client_ip(), self.headers.get("User-Agent", ""))
+            self._send(204, b"", "text/plain; charset=utf-8")
+        elif path == "/api/live/leave":
+            # Startsidan stängs, laddas om eller göms (navigator.sendBeacon): räkna inte besökaren i Besökare nu längre.
+            stats.leave(parse_qs(urlparse(self.path).query).get("s", [None])[0])
+            self._send(204, b"", "text/plain; charset=utf-8")
+        elif path == "/api/heartbeat":
             if not self._device_ok():
                 return
             raw = self._read_json(MAX_BODY)
@@ -698,7 +790,10 @@ class Handler(BaseHTTPRequestHandler):
             raw = self._read_json(MAX_EVENT)
             if raw is None:
                 return
+            new = isinstance(raw.get("id"), str) and events.get(raw["id"]) is None
             ok, why = events.add(raw)
+            if ok and new:
+                event_videos.schedule(raw["id"], float(raw["t"]))
             if not ok:
                 self._json(400, {"fel": why})
                 return
@@ -715,6 +810,54 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(404, {"fel": "Händelsen finns inte"})
                 return
             _today_cache["data"] = None
+            self._json(200, {"ok": True})
+        elif EVENT_TITLE.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(2048)
+            if data is None:
+                return
+            title = data.get("title", "")
+            if not isinstance(title, str):
+                self._json(400, {"fel": "Namnet ska vara en text"})
+                return
+            if not events.set_title(EVENT_TITLE.match(path).group(1), title):
+                self._json(404, {"fel": "Händelsen finns inte"})
+                return
+            _today_cache["data"] = None
+            self._json(200, {"ok": True})
+        elif EVENT_FEATURED.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(1024)
+            if data is None:
+                return
+            if not events.set_featured(EVENT_FEATURED.match(path).group(1), bool(data.get("featured"))):
+                self._json(404, {"fel": "Händelsen finns inte"})
+                return
+            self._json(200, {"ok": True})
+        elif EVENT_WRONG.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(4096)
+            if data is None:
+                return
+            note = data.get("note", "")
+            if not events.set_wrong(EVENT_WRONG.match(path).group(1), bool(data.get("wrong")), note if isinstance(note, str) else ""):
+                self._json(404, {"fel": "Händelsen finns inte"})
+                return
             self._json(200, {"ok": True})
         elif path == "/api/cam2/chunk":
             if not cam2.check(self.headers.get("Authorization", "")):
@@ -882,6 +1025,24 @@ class Handler(BaseHTTPRequestHandler):
                 return
             admin.end_session(admin.token_from_cookie(self.headers.get("Cookie")))
             self._redirect("/", admin.cookie_header("", max_age=0))
+        elif path == "/api/admin/stats":
+            # Rätta statistiken: {"peak": heltal} och/eller {"reset_votes": true}
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(1024)
+            if data is None:
+                return
+            peak = data.get("peak")
+            if peak is not None and (isinstance(peak, bool) or not isinstance(peak, int) or not 0 <= peak <= 100000):
+                self._json(400, {"fel": "Flest samtidigt ska vara ett heltal mellan 0 och 100 000"})
+                return
+            stats.correct(peak, data.get("reset_votes") is True)
+            print(f"Admin rättade statistiken: {data}", flush=True)
+            self._json(200, {"stats": {**stats.snapshot(), "online": stats.online_now()}})
         elif path == "/api/admin/settings":
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})
@@ -895,6 +1056,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 settings.update(changes)
                 cam2.configure(settings.values)
+                _today_cache["data"] = None  # startsidans meddelande syns vid nästa hämtning
             except ValueError as e:
                 self._json(400, {"fel": str(e)})
                 return

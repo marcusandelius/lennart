@@ -16,7 +16,7 @@ import uuid
 from collections import deque
 from datetime import datetime, timezone
 
-KEEP = 12                 # så många bitar sparas (ca 24 s)
+KEEP = 45                 # så många bitar sparas (ca 90 s), så att händelsernas klipp hinner tas även när bitarna kommer sent (eventvideo.py)
 IN_PLAYLIST = 6           # så många bitar står i spellistan
 MAX_SEGMENT = 4 * 1024 * 1024
 STALE_S = 20              # ingen ny bit på så här länge = strömmen räknas som borta
@@ -94,7 +94,7 @@ class HlsRelay:
         return None
 
     def seen(self, sid: str | None) -> bool:
-        """Spelaren med det här id:t hämtade spellistan. Svarar True första gången (en ny tittning)."""
+        """Spelaren med det här id:t hämtade spellistan. Svarar True första gången (en ny visning)."""
         if not sid:
             return False
         with self.lock:

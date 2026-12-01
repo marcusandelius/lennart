@@ -1,15 +1,18 @@
 <div class="wrap case" data-id="{{v:id}}">
-  <a class="back" href="{{v:log}}">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>{{t:back_log}}</a>
+  <div class="casetop">
+    <a class="back" href="{{v:log}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>{{t:back_log}}</a>
+    {{r:casenav}}
+  </div>
   <article class="paper">
     <div class="phead"><span>{{t:org}} · {{v:report_kind}}</span><span>{{t:confidential}}</span></div>
     <h1>{{v:heading}}</h1>
+    {{r:casetitle}}
     <div class="photo">{{r:photo}}</div>
     <dl class="facts">
       <dt>{{t:f_date}}</dt><dd>{{v:date}}</dd>
       <dt>{{t:f_time}}</dt><dd>{{v:time}}</dd>
       <dt>{{t:f_who}}</dt><dd>{{v:who}}</dd>
-      <dt>{{t:f_conf}}</dt><dd>{{v:confidence}}</dd>
       <dt>{{t:f_action}}</dt><dd>{{v:action}}</dd>
       <dt>{{t:f_threat}}</dt><dd class="{{v:threat_class}}">{{v:threat}}</dd>
       <dt>{{t:f_history}}</dt><dd>{{v:history}}</dd>
@@ -24,4 +27,16 @@
     <button type="button" class="btn danger" id="delete" hidden>{{t:admin_delete}}</button>
   </div>
   <p class="toast" id="sharemsg" aria-live="polite"></p>
+  <p class="casevote" id="casevote" data-end="1797202800000" hidden>{{t:case_vote}} <a class="votelink" href="https://projekt.sweclockers.com/asus/bidrag/8ac3f283-5c15-44d9-be54-9b27d7069e45" target="_blank" rel="noopener">{{t:vote_btn}} →</a></p>
+  <section class="panel adminbox" id="adminbox" hidden aria-labelledby="adminRubrik">
+    <h2 class="label" id="adminRubrik">{{t:admin_head}}</h2>
+    <div class="cliplinks" id="cliplinks"></div>
+    <div class="wrongform titleform"><input type="text" id="titlein" maxlength="80" placeholder="{{t:admin_title_ph}}" aria-label="{{t:admin_title_ph}}"><button type="button" class="btn" id="titlebtn">{{t:admin_title_save}}</button></div>
+    <div class="featrow"><button type="button" class="btn" id="featbtn"></button><span class="hint" id="featstate"></span></div>
+    <p class="wrongstate" id="wrongstate"></p>
+    <div class="wrongform">
+      <input type="text" id="wrongnote" maxlength="200" placeholder="{{t:admin_wrong_note}}" aria-label="{{t:admin_wrong_note}}">
+      <button type="button" class="btn" id="wrongbtn"></button>
+    </div>
+  </section>
 </div>

@@ -25,7 +25,12 @@ OSC_HZ = 25_000_000     # kortets inbyggda oscillator
 PWM_HZ = 50             # servon vill ha 50 pulser per sekund
 PERIOD_US = 1_000_000 / PWM_HZ
 RELEASE_AFTER_S = 1.0   # släpp signalen så här länge efter en rörelse
+# Luckan hålls stängd (2026-12-01): i stängt läge behåller luckservot signalen och håller emot, i stället för
+# att släppas. Ett släppt MG90S håller nästan inte emot alls, och Lennart bände upp luckan. Har luckan släppts
+# (till exempel efter en omstart) stängs den och hålls igen efter så här lång tid utan andra kommandon.
+RECLOSE_IDLE_S = 30
 GLIDE_STEP_S = 0.02     # ny vinkel var 20:e ms under ett lugnt vrid, nära servots 50 Hz
+SLOW_STEP_S = 0.03      # ny vinkel var 30:e ms när luckan öppnas och stängs
 VICK_DEG = 12           # vicket i plockläget
 SWEEP_ANGLES = (10, 170)  # inte ända ut till 0° och 180°, där servot kan ta i mot sitt stopp
 SWEEP_STEP_S = 0.5      # MG90S hinner 160° på cirka 0,25 s
@@ -87,7 +92,9 @@ class ServoController:
     def __init__(self, on_change) -> None:
         self.config = {"servo_doser_channel": 0, "servo_lucka_channel": 1,
                        "servo_min_us": 500, "servo_max_us": 2500, "dispense_angle": 119,
-                       "pick_angle": 0, "dispense_move_ms": 1500}
+                       "pick_angle": 0, "dispense_move_ms": 1500,
+                       "lucka_closed_angle": 0, "lucka_open_angle": 0, "lucka_hold": True,
+                       "lucka_speed": 100}
         self.on_change = on_change         # anropas efter varje kommando, t.ex. för att rapportera direkt
         self.board: PCA9685 | None = None
         self.error = ""
@@ -144,11 +151,13 @@ class ServoController:
 
     def _move(self, name: str, angle: int, slow: bool = False) -> None:
         start = self.position[name]
-        if slow and start is not None:
-            step = 2 if angle > start else -2
-            for a in range(start, angle, step):     # 2° var 30:e ms ≈ 65° per sekund
-                self.board.pulse(self._channel(name), self._us(a))
-                time.sleep(0.03)
+        if slow and start is not None and start != angle:
+            # En ny vinkel var 30:e ms, med farten lucka_speed grader per sekund (65 före 2026-12-01).
+            per_step = max(1.0, float(self.config.get("lucka_speed", 100))) * SLOW_STEP_S
+            steps = math.ceil(abs(angle - start) / per_step)
+            for i in range(1, steps):
+                self.board.pulse(self._channel(name), self._us(start + (angle - start) * i / steps))
+                time.sleep(SLOW_STEP_S)
         self.board.pulse(self._channel(name), self._us(angle))
         self.position[name] = angle
         self.holding[name] = True
@@ -239,9 +248,44 @@ class ServoController:
         self.next_direction = "down" if direction == "up" else "up"
         return direction
 
+    def _hold_closed(self) -> bool:
+        """Ska luckan hållas i stängt läge? Bara när inställningen är på och lägena är sparade."""
+        c = self.config
+        return bool(c.get("lucka_hold")) and c["lucka_closed_angle"] != c["lucka_open_angle"]
+
+    def _reclose_if_released(self) -> None:
+        """Ingen har rört servona på en stund. Står luckan släppt i stängt läge, eller i okänt läge efter en
+        omstart: stäng den och håll den. Har någon öppnat den med flit (till exempel i kontrollrummet) får
+        den stå. Är inställningen avstängd släpps en lucka som hålls."""
+        if self.board is None and not self._connect():
+            return
+        closed = self.config["lucka_closed_angle"]
+        if not self._hold_closed():
+            if self.holding["lucka"] and self.position["lucka"] == closed:
+                self._release("lucka")
+                self.last = "luckan släppt (Håll luckan stängd är av)"
+                print(f"Servo: {self.last}", flush=True)
+                self.on_change()
+            return
+        if self.holding["lucka"] or self.position["lucka"] not in (None, closed):
+            return
+        self._move("lucka", closed, slow=self.position["lucka"] is not None)
+        self.last = f"luckan stängd och hålls ({closed}°)"
+        print(f"Servo: {self.last}", flush=True)
+        self.on_change()
+
     def _run(self) -> None:
         while True:
-            cmd = self._queue.get()
+            try:
+                cmd = self._queue.get(timeout=RECLOSE_IDLE_S)
+            except queue.Empty:
+                try:
+                    self._reclose_if_released()
+                except Exception as e:
+                    self.error = f"{type(e).__name__}: {e}"
+                    self.board = None
+                    print(f"Servo: fel – {self.error}", flush=True)
+                continue
             try:
                 if not self._connect():
                     continue
@@ -250,7 +294,10 @@ class ServoController:
                     self._move(cmd["servo"], cmd["angle"], cmd.get("slow", False))
                     self.last = f"{cmd['servo']} till {cmd['angle']}°"
                     time.sleep(RELEASE_AFTER_S)
-                    self._release(cmd["servo"])
+                    if cmd["servo"] == "lucka" and self._hold_closed() and cmd["angle"] == self.config["lucka_closed_angle"]:
+                        self.last += " och hålls"       # stängd: håll emot, släpp inte
+                    else:
+                        self._release(cmd["servo"])
                 elif action == "release":
                     for name in (("doser", "lucka") if cmd["servo"] == "alla" else (cmd["servo"],)):
                         self._release(name)

@@ -1,3 +1,4 @@
+<div class="wrap noticewrap" id="noticewrap" hidden><div class="notice" role="status"><span class="noticelabel">{{t:notice_label}}</span><p id="noticetext"></p></div></div>
 <div class="wrap live-grid">
   <section class="mainc" aria-label="{{t:monitor_label}}">
     <div class="monitor" id="monitor">
@@ -17,11 +18,21 @@
         <button type="button" class="pipclose" id="pipclose" aria-label="{{t:pip_close}}">×</button>
         <canvas id="pipthumb" width="320" height="180" title="{{t:pip_back}}"></canvas>
       </div>
-      <div class="msg" id="livemsg"><b id="livemsgtitle">{{t:js_waking}}</b><span id="livemsgtext"></span></div>
+      <div class="replay" id="replay" hidden>
+        <video class="rpmain" id="rpmain" muted playsinline disablepictureinpicture preload="auto" aria-label="{{t:replay_label}}"></video>
+        <div class="rppip" id="rppip" hidden><video id="rppipvideo" muted playsinline disablepictureinpicture preload="auto"></video><span class="piplabel">CAM 02</span></div>
+        <div class="scan" aria-hidden="true"></div>
+        <span class="osd tl" id="rplabel"></span>
+        <span class="osd tr" id="rptime"></span>
+        <span class="rpbadge"><b>{{t:replay_badge}}</b><span>{{t:replay_text}}</span></span>
+        <a class="rpcap" id="rpcap" href="#"></a>
+        <div class="rpbar" aria-hidden="true"><i id="rpbar"></i></div>
+      </div>
+      <div class="msg" id="livemsg"><div class="pausebg" id="pausebg" aria-hidden="true"></div><i class="breath" aria-hidden="true"></i><b id="livemsgtitle">{{t:js_waking}}</b><span id="livemsgtext"></span><small id="livemsgfoot"></small></div>
       <div class="monbtns">
-        <button type="button" class="iconbtn" id="boxbtn" aria-pressed="true" title="{{t:boxes_help}}">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><path d="M4 8h7"/></svg>
-          <span>{{t:boxes}} <span class="on">{{t:on}}</span><span class="off">{{t:off}}</span></span>
+        <button type="button" class="iconbtn" id="anglebtn" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>
+          <span>{{t:angle_btn}}</span>
         </button>
         <button type="button" class="iconbtn" id="fsbtn" aria-label="{{t:fullscreen}}">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
@@ -32,6 +43,16 @@
   </section>
 
   <div class="side">
+    <section class="vote" id="vote" data-end="1797202800000" aria-labelledby="voteRubrik" hidden>
+      <span class="vote-k">{{t:vote_kicker}}</span>
+      <h2 id="voteRubrik">{{t:vote_title}}</h2>
+      <p>{{t:vote_text}}</p>
+      <p class="vote-sig">{{t:vote_sig}}</p>
+      <div class="vote-row"><a class="btn primary votelink" id="votebtn" href="https://projekt.sweclockers.com/asus/bidrag/8ac3f283-5c15-44d9-be54-9b27d7069e45" target="_blank" rel="noopener">{{t:vote_btn}}</a>
+        <button type="button" class="btn" id="voteshare"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg><span>{{t:vote_share}}</span></button></div>
+      <small><b class="vote-left" id="voteleft"></b> {{t:vote_note}}</small>
+      <button type="button" class="vote-x" id="voteclose" aria-label="{{t:vote_close}}">×</button>
+    </section>
     <section class="intro" id="intro" aria-labelledby="introRubrik" hidden>
       <h2 id="introRubrik">{{t:intro_title}}</h2>
       <p>{{t:intro_text}}</p>
@@ -42,9 +63,13 @@
     </section>
 
     <section class="screenbox" aria-labelledby="screenRubrik">
-      <h2 class="label" id="screenRubrik">{{t:screen_label}}</h2>
+      <div class="screenhead">
+        <h2 class="label" id="screenRubrik">{{t:screen_label}}</h2>
+        <a class="hlbtn" id="hlbtn" href="{{v:log}}#highlights">{{t:hl_btn}}</a>
+      </div>
       <div class="housefront" aria-live="polite" aria-atomic="true">
-        <div class="stamp waiting" id="stamp"><p class="big" id="stampbig"><span>&nbsp;</span></p></div>
+        <div class="stamp waiting" id="stamp"><p class="big" id="stampbig"><span>&nbsp;</span></p>
+</div>
       </div>
       <p class="sub" id="stampsub">&nbsp;</p>
     </section>
@@ -65,7 +90,7 @@
   </div>
 
   <div class="extra">
-    <section class="panel" aria-labelledby="tittRubrik">
+    <section class="panel" id="viewerspanel" aria-labelledby="tittRubrik" hidden>
       <h2 class="label" id="tittRubrik">{{t:viewers_title}}</h2>
       <div class="stats3" style="margin-top:.5rem">
         <div class="stat"><span class="label">{{t:st_now}}</span><b id="st-now">–</b></div>

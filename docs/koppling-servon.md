@@ -114,6 +114,10 @@ Titta när skivan står still uppe: hålet ska ligga mitt över utfallet. Vinkla
 
 ### Luckan
 
+**Håll luckan stängd** (sedan 2026-12-01, på från början): i stängt läge behåller luckservot signalen och håller emot med full kraft, i stället för att släppas efter en sekund. Ett släppt MG90S håller nästan inte emot alls, och Lennart bände upp luckan. Har luckan släppts i stängt läge, eller står i okänt läge efter en omstart, stängs den och hålls igen inom 30 sekunder. En lucka som öppnats med flit får stå. Spara det stängda läget precis där luckan når ramen, inte längre in, annars trycker servot mot ramen hela tiden och blir varmt. Inställningen finns i kontrollrummet under Luckan (`lucka_hold`, `pi/servo.py`).
+
+**Luckans hastighet** (sedan 2026-12-01): Öppna och Stäng vrider luckan med farten i fältet Hastighet under Luckan, 30–300 grader per sekund, 100 från början. Förut var farten fast, 65 °/s (2° var 30:e ms). Vid 100 °/s tar 90° knappt en sekund. Servot får en ny vinkel var 30:e ms (`lucka_speed`, `SLOW_STEP_S` i `pi/servo.py`).
+
 Servots vinklar säger inget om vilket håll som är öppet, eftersom det beror på hur servot sitter i luckan. Därför sparas luckans två lägen i fliken **Luckan**:
 
 1. Flytta luckan försiktigt med **−5°**, **−1°**, **+1°** och **+5°**. Reglaget börjar där stationen senast rapporterade luckan, så att första steget inte blir ett stort hopp.

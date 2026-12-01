@@ -92,13 +92,16 @@ class SightingStore:
                 self.looks.popleft()
         return True
 
-    def recent(self, since: float, public: bool) -> list[dict]:
+    def recent(self, since: float, public: bool, moving_min: int = 10) -> list[dict]:
         with self.lock:
             looks = [lk for lk in self.looks if lk["t"] > since]
         if not public:
             return looks
-        return [{"t": lk["t"], "items": [{"label": d["label"], "en": species.names(d["class"], d["group"])["en"],
-                                          "group": d["group"], "score": d["score"], "box": d["box"]}
-                                         for d in lk["items"]
-                                         if d["group"] in PUBLIC_GROUPS and d["score"] >= PUBLIC_MIN]}
+        # m: bara om något rör sig i bilden (stationens rörelse över gränsen moving_min promille), inte hur mycket.
+        # Startsidan rullar highlights på skärmen på huset när det är stilla (2026-12-01).
+        return [{"t": lk["t"], "m": int(lk.get("motion", 0) >= moving_min),
+                 "items": [{"label": d["label"], "en": species.names(d["class"], d["group"])["en"],
+                            "group": d["group"], "score": d["score"], "box": d["box"]}
+                           for d in lk["items"]
+                           if d["group"] in PUBLIC_GROUPS and d["score"] >= PUBLIC_MIN]}
                 for lk in looks]

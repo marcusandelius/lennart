@@ -17,6 +17,8 @@
   const fDay = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
   const fDate = new Intl.DateTimeFormat(loc, { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
   const fDateY = new Intl.DateTimeFormat(loc, { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
+  const fShort = new Intl.DateTimeFormat(loc, { timeZone: TZ, day: "numeric", month: "short" });
+  const shortStamp = t => `${fShort.format(new Date(t * 1000)).replace(".", "")} · ${clock(t)}`;  // "30 nov · 15.05"
   const clock = t => { const s = fClock.format(new Date(t * 1000)); return lang === "sv" ? s.replace(":", ".") : s; };
   const clockS = t => fClockS.format(new Date(t * 1000));
   const dayKey = t => fDay.format(new Date(t * 1000));
@@ -30,20 +32,81 @@
   const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
   // En rad i loggen: tid, vad som hände, ärende- eller besöksnummer.
+  const PLAY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
+  const ANGLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>';
   function rowHtml(e, withThumb) {
     const denied = e.kind === "denied";
     const what = denied ? `${L.denied} · ${e.who[lang].toUpperCase()}` : `${L.granted} · LENNART`;
     const ref = denied ? `${L.case} ${no4(e.no)}` : (e.nut ? L.nut : L.nonut);
-    const thumb = !withThumb ? "" : e.img ? `<img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">`
-      : `<span class="thumb none">${e.blocked ? "■■■" : "—"}</span>`;
+    const hasVideo = e.videos && Object.keys(e.videos).length > 0;
+    const play = hasVideo ? `<span class="thumbplay" aria-hidden="true">${PLAY_SVG}</span>` : "";
+    const thumb = !withThumb ? "" : e.img ? `<span class="thumbwrap"><img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">${play}</span>`
+      : `<span class="thumbwrap"><span class="thumb none">${e.blocked ? "■■■" : "—"}</span>${play}</span>`;
     return `<li><a class="evrow ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
       + `<span class="time">${esc(clock(e.t))}</span>`
       + `<span class="what"><b>${esc(what)}</b><small>${esc(ref)}</small></span>${chevron}</a></li>`;
+  }
+  // Ett kort i loggen (bara loggsidan): stor bild med AI-rutan, stämpel, klockslag och om klipp finns.
+  function cardHtml(e) {
+    const denied = e.kind === "denied";
+    const who = denied ? e.who[lang].toUpperCase() : "LENNART";
+    const ref = denied ? `${L.case} ${no4(e.no)}` : (e.nut ? L.nut : L.nonut);
+    const cams = e.videos ? Object.keys(e.videos).length : 0;
+    const [x1, y1, x2, y2] = e.box || [0, 0, 0, 0];
+    const box = e.img && x2 - x1 > 0.02 && y2 - y1 > 0.02
+      ? `<span class="cardbox" style="left:${(x1 * 100).toFixed(1)}%;top:${(y1 * 100).toFixed(1)}%;width:${((x2 - x1) * 100).toFixed(1)}%;height:${((y2 - y1) * 100).toFixed(1)}%"></span>` : "";
+    const img = e.img ? `<img src="${esc(e.img)}" alt="" loading="lazy" width="960" height="540">`
+      : `<span class="cardnone">${esc(e.blocked ? L.img_blocked : L.img_none)}</span>`;
+    const clip = cams ? `<span class="cardclip">${PLAY_SVG}${cams > 1 ? "CAM 01 + 02" : ""}</span>` : "";
+    // Kamera 2:s bild i samma ögonblick, i hörnet som i livevyn.
+    const pip = e.img2 ? `<span class="cardpip"><img src="${esc(e.img2)}" alt="" loading="lazy" width="480" height="270"><i>CAM 02</i></span>` : "";
+    return `<li><a class="evcard ${denied ? "denied" : ""}" href="${esc(caseUrl(e.id))}">`
+      + `<span class="cardimg">${img}${box}<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`
+      + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
+      // Har besöket fått ett namn står det överst, och vem det var flyttar ner till raden under (2026-12-01).
+      + `<span class="cardmeta"><b>${esc(e.title || who)}</b><small>${e.title ? `${esc(who)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
   }
   function eventText(e) {
     if (e.kind === "denied") return fmt(L.ev_denied, { who: e.who[lang], no: no4(e.no) });
     return e.nut ? L.ev_nut : L.ev_nonut;
   }
+
+  // ---------- highlights: valda klipp först, sedan de senaste besöken med klipp (repris och skärmen på huset) ----------
+  let hlCache = null, hlCacheAt = 0;
+  function getHighlights() {
+    if (hlCache && Date.now() - hlCacheAt < 300000) return hlCache;
+    hlCacheAt = Date.now();
+    return hlCache = Promise.all([getJSON("/api/events?kind=featured&limit=20"), getJSON("/api/events?kind=granted&limit=40")]).then(([feat, recent]) => {
+      const seen = new Set(), list = [];
+      for (const e of [...feat.events, ...recent.events]) {
+        if (seen.has(e.id) || !e.videos || !Object.keys(e.videos).length) continue;
+        seen.add(e.id); list.push(e);
+      }
+      return list.slice(0, 12);
+    }).catch(() => { hlCache = null; return []; });
+  }
+  // Unika besökare: varje sida säger hej en gång när den öppnas (server/stats.py, en gång per dygn).
+  try { navigator.sendBeacon("/api/hello"); } catch (e) { /* räknas inte */ }
+  // Klick på Rösta på Lennart räknas på servern (startsidan och händelsesidorna), utan id.
+  document.addEventListener("click", ev => {
+    if (ev.target.closest(".votelink")) { try { navigator.sendBeacon("/api/vote-click"); } catch (e) { /* räknas inte */ } }
+  });
+  const voteOpen = el => el && Date.now() < Number(el.dataset.end);
+  // Så långt isär kamera 1 och 2 får glida innan den lilla bilden flyttas (repris och klippen i loggen).
+  // Ungefär en bild hos kamera 2 (10 bilder/s) och under en bild hos kamera 1 (5 bilder/s). Var 0,4–0,5 s före 2026-12-01.
+  const SYNC_TOL = 0.15;
+
+  // ---------- trailern på Om Lennart: YouTube laddas först vid klick (webbplats.trailer_section) ----------
+  document.querySelectorAll(".trailer.yt").forEach(box => box.querySelector(".ytplay").addEventListener("click", () => {
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(box.dataset.yt)}?autoplay=1&rel=0&playsinline=1`;
+    f.title = box.dataset.title;
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    f.referrerPolicy = "strict-origin-when-cross-origin";  // YouTube vägrar spela utan avsändare
+    box.replaceChildren(f);
+    box.classList.add("playing");
+  }));
 
   // ---------- sidhuvudet: LIVE och antal tittare ----------
   function header(info, online) {
@@ -52,7 +115,8 @@
     const v = $("viewers");
     if (on && info.viewers > 0) {
       v.hidden = false;
-      v.textContent = info.viewers === 1 ? L.viewers_one : fmt(L.viewers, { n: num(info.viewers) });
+      const n = info.online ?? info.viewers;
+      v.textContent = n === 1 ? L.viewers_one : fmt(L.viewers, { n: num(n) });
     } else v.hidden = true;
   }
   async function headerOnly() {
@@ -68,7 +132,11 @@
     return adminCheck ||= fetch("/api/admin/session", { cache: "no-store" }).then(r => r.json()).then(s => !!s.admin).catch(() => false);
   }
   // Inloggad admin får en tydlig väg tillbaka till kontrollrummet. Andra ser bara låset i sidfoten.
-  isAdmin().then(admin => { const chip = document.getElementById("adminchip"); if (chip && admin) chip.hidden = false; });
+  isAdmin().then(admin => {
+    if (!admin) return;
+    const chip = document.getElementById("adminchip"); if (chip) chip.hidden = false;
+    const ver = document.getElementById("srvver"); if (ver) ver.hidden = false;   // versionen säger bara admin något
+  });
 
   // =====================================================================
   // Live
@@ -88,10 +156,181 @@
       mode = null;
     }
     function showMsg(title, text) {
-      stopMedia(); msg.hidden = false; $("osdrec").hidden = true;
-      $("livemsgtitle").textContent = title; $("livemsgtext").textContent = text || "";
+      replayStop();
+      stopMedia(); msg.hidden = false; $("osdrec").hidden = true; msg.classList.remove("pause"); monitor.classList.remove("paused");
+      $("livemsgtitle").textContent = title; $("livemsgtext").textContent = text || ""; $("livemsgfoot").textContent = "";
     }
     function stopLive(title, text) { watching = false; showMsg(title, text); }
+    // Paus i sändningen: när kamerorna inte går att visa (stationen hörs inte av, livebilden är av eller
+    // bilden kan inte visas). Lugnt och vänligt, inget som ser ut som ett fel. Bakom texten syns den
+    // senaste bilden från loggen, svagt, eller huset i 3D om loggen är tom.
+    function showPause() {
+      if (replayOn) return;          // reprisen rullar redan
+      showMsg(L.pause_title, L.pause_text);
+      $("livemsgfoot").textContent = L.pause_foot;
+      const last = typeof today !== "undefined" && today && today.last && today.last.img;
+      $("pausebg").style.backgroundImage = `url("${last || "/static/model/house-poster.jpg"}")`;
+      msg.classList.add("pause"); monitor.classList.add("paused");
+      replayStart();
+    }
+    function stopPause() { watching = false; showPause(); }
+
+    // ---------- Rösta på Lennart (SweClockers-tävlingen, röstning 1–13 december 2026) ----------
+    // Rutan syns tills röstningen stänger (data-end) eller tills besökaren stänger den. Att den är stängd
+    // kommer bara fliken ihåg (sessionStorage). Klick på Rösta räknas på servern, utan id (stats.vote_click).
+    (() => {
+      const box = $("vote");
+      if (!box) return;
+      let closed = false;
+      try { closed = sessionStorage.getItem("lennart-rosta") === "stangd"; } catch (e) { /* utan lagring: visa */ }
+      box.hidden = closed || !voteOpen(box);
+      $("voteclose").addEventListener("click", () => {
+        box.hidden = true;
+        try { sessionStorage.setItem("lennart-rosta", "stangd"); } catch (e) { /* bara den här gången */ }
+      });
+      // Nedräkning: dagar kvar till och med 13 december (data-end är midnatt efter sista dagen)
+      const left = Math.ceil((Number(box.dataset.end) - Date.now()) / 86400000);
+      // Nedräkningen syns först de sista fem dagarna (Marcus, 2026-12-01)
+      $("voteleft").textContent = left <= 1 ? L.vote_last : left <= 5 ? fmt(L.vote_days, { n: left }) : "";
+      // Dela: telefonens egen delningsmeny, annars kopieras länken
+      const share = $("voteshare"), label = share.querySelector("span"), orig = label.textContent;
+      share.addEventListener("click", async () => {
+        const data = { title: L.share_title, text: L.share_text, url: location.origin + L.routes.live };
+        if (navigator.share) { try { await navigator.share(data); } catch (e) { /* avbrutet */ } return; }
+        try { await navigator.clipboard.writeText(data.url); label.textContent = L.link_copied; setTimeout(() => { label.textContent = orig; }, 2500); }
+        catch (e) { prompt("", data.url); }
+      });
+    })();
+
+    // ---------- repris: när stationen vilar spelas tidigare besök i livebilden (2026-11-30) ----------
+    // Först klippen som valts till Highlights i loggen, annars de senaste besöken med klipp. Varje klipp
+    // visas från några sekunder före beslutet, med kamera 2 i hörnet när den finns (bara på större skärmar,
+    // så att mobilen inte laddar två videor). Pausrutan ligger kvar under, om inget klipp går att spela.
+    let replayOn = false, replayList = [], replayIdx = 0, replayTimer = null, replayToken = 0, replaySync = null;
+    let replayFails = 0, replayBlocked = false;
+    const rp = { box: $("replay"), main: $("rpmain"), pipBox: $("rppip"), pip: $("rppipvideo") };
+    const RP_BEFORE = 4, RP_LEN = 14;       // sekunder före beslutet, och hur länge varje klipp visas
+    async function replayStart() {
+      if (replayOn || replayBlocked || document.hidden) return;
+      const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (calm || (navigator.connection && navigator.connection.saveData)) return;
+      replayOn = true;
+      const token = ++replayToken;
+      replayList = await getHighlights();
+      if (token !== replayToken) return;
+      if (!replayList.length || token !== replayToken) { replayOn = false; return; }
+      replayIdx = 0; replayFails = 0;
+      replayPlay(token);
+    }
+    function replayPlay(token) {
+      if (token !== replayToken) return;
+      const e = replayList[replayIdx % replayList.length];
+      const v = e.videos, mainCam = v.cam1 ? "cam1" : "cam2";
+      // Kamera 2 i hörnet: på mobilen bara med den lätta kopian (pip), så att telefonen inte laddar 720p-originalet.
+      const other = mainCam === "cam1" && v.cam2 && (innerWidth > 600 || v.cam2.pip) ? "cam2" : null;
+      const from = Math.max(0, e.t - v[mainCam].start - RP_BEFORE);
+      const offset = other ? v[mainCam].start - v[other].start : 0;     // lilla = stora + offset
+      let started = false, retried = false;
+      // Texterna och rutan byts först när klippet faktiskt spelar, så att inget blinkar förbi om ett klipp
+      // inte går att spela. Under tiden syns pausrutan.
+      function begin() {
+        if (started || token !== replayToken) return;
+        started = true; replayFails = 0;
+        const camName = (L[mainCam] || mainCam).toUpperCase();
+        $("rplabel").textContent = innerWidth > 600 ? camName : camName.split(" · ")[0];   // skylten nere säger REPRIS
+        $("rptime").textContent = shortStamp(e.t).toUpperCase();
+        const rpcap = $("rpcap");
+        rpcap.href = caseUrl(e.id);
+        rpcap.textContent = e.title ? `${e.title} · ${L.replay_see} →` : `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut} · ${L.replay_see} →`;
+        rp.box.hidden = false;
+        if (other) { rp.pip.currentTime = rp.main.currentTime + offset; rp.pip.play().catch(() => {}); }
+        const bar = $("rpbar");
+        bar.style.transition = "none"; bar.style.width = "0%"; void bar.offsetWidth;
+        bar.style.transition = `width ${RP_LEN}s linear`; bar.style.width = "100%";
+        clearTimeout(replayTimer);
+        replayTimer = setTimeout(() => replayNext(token), RP_LEN * 1000);
+      }
+      // Den stora startar direkt (Safari på iPhone laddar inte en video som inte ombetts spela) och ställs på
+      // rätt ställe när den vet sin längd. Rutan visas när den spelar. Den lilla (bara på större skärmar)
+      // ställs efter den stora och rättas om den glider mer än SYNC_TOL, så att de går i takt även vid första
+      // besöket, när klippen inte finns i webbläsarens cache än.
+      function startMain(url) {
+        rp.main.onloadedmetadata = () => { if (from > 0.05) rp.main.currentTime = from; };
+        rp.main.onplaying = begin;
+        rp.main.src = url; rp.main.load();
+        rp.main.play().catch(err => {
+          // Webbläsaren låter inte videon spela av sig själv (till exempel energisparläge på iPhone): visa pausrutan.
+          if (err && err.name === "NotAllowedError") replayGiveUp();
+        });
+      }
+      rp.main.onerror = () => {
+        if (token !== replayToken) return;
+        if (!retried) { retried = true; startMain(`${v[mainCam].url}?f=1`); return; }   // förbi ett trasigt svar i cachen
+        replayFail(token);
+      };
+      rp.main.onended = () => replayNext(token);
+      rp.main.onwaiting = () => { if (!rp.pip.paused) rp.pip.pause(); };   // den lilla väntar när den stora buffrar
+      startMain(v[mainCam].url);
+      if (other) {
+        rp.pipBox.hidden = true;                      // visas först när den spelar, i takt med den stora
+        rp.pip.onplaying = () => {
+          release();
+          if (token !== replayToken || !rp.pipBox.hidden) return;
+          const want = rp.main.currentTime + offset;
+          if (Math.abs(rp.pip.currentTime - want) > SYNC_TOL) {
+            rp.pip.addEventListener("seeked", () => { if (token === replayToken) rp.pipBox.hidden = false; }, { once: true });
+            rp.pip.currentTime = want;
+          } else rp.pipBox.hidden = false;
+        };
+        rp.pip.onloadedmetadata = () => { rp.pip.currentTime = Math.max(0, rp.main.currentTime + offset); if (started) rp.pip.play().catch(() => {}); };
+        rp.pip.onerror = () => { rp.pipBox.hidden = true; rp.pip.removeAttribute("src"); };
+        // Buffrar den lilla väntar den stora, högst 3 s (samma som i loggens spelare).
+        let held = false, holdTimer = null;
+        const release = () => { if (!held) return; held = false; clearTimeout(holdTimer); if (token === replayToken) rp.main.play().catch(() => {}); };
+        rp.pip.onwaiting = () => {
+          if (token !== replayToken || rp.pipBox.hidden || rp.main.paused) return;
+          held = true; rp.main.pause(); clearTimeout(holdTimer); holdTimer = setTimeout(release, 3000);
+        };
+        rp.pip.oncanplay = release;
+        rp.pip.src = v[other].pip || v[other].url; rp.pip.load();   // den lätta kopian när den finns
+      } else { rp.pipBox.hidden = true; rp.pip.onerror = null; rp.pip.removeAttribute("src"); }
+      // Spelar den stora inte inom 20 s: nästa klipp.
+      clearTimeout(replayTimer);
+      replayTimer = setTimeout(() => { if (!started) replayFail(token); }, 20000);
+      let lastSeek = 0;
+      clearInterval(replaySync);
+      replaySync = other ? setInterval(() => {
+        if (token !== replayToken || !started || !rp.pip.getAttribute("src") || rp.pip.readyState < 1 || rp.pip.seeking) return;
+        const want = rp.main.currentTime + offset;
+        if (Math.abs(rp.pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { rp.pip.currentTime = want; lastSeek = Date.now(); }
+        const running = !rp.main.paused && rp.main.readyState >= 3;   // inte medan den stora buffrar
+        if (running && rp.pip.paused) rp.pip.play().catch(() => {});
+        else if (!running && !rp.pip.paused) rp.pip.pause();
+      }, 500) : null;
+    }
+    // Ett klipp gick inte att spela: vänta lite och ta nästa. Går tre i rad (eller alla) inte att spela
+    // ger reprisen upp, och pausrutan visas i stället (till nästa gång sidan laddas).
+    function replayFail(token) {
+      if (token !== replayToken || !replayOn) return;
+      replayFails++;
+      if (replayFails >= Math.min(3, replayList.length)) { replayGiveUp(); return; }
+      clearTimeout(replayTimer);
+      replayTimer = setTimeout(() => replayNext(token), 1500);
+    }
+    function replayGiveUp() { replayBlocked = true; replayStop(); }
+    function replayNext(token) {
+      if (token !== replayToken || !replayOn) return;
+      clearTimeout(replayTimer);
+      replayIdx++;
+      replayPlay(token);
+    }
+    function replayStop() {
+      if (!replayOn) return;
+      replayOn = false; replayToken++;
+      clearTimeout(replayTimer); clearInterval(replaySync);
+      rp.box.hidden = true;
+      for (const el of [rp.main, rp.pip]) { el.onloadedmetadata = el.onerror = el.onended = el.onseeked = el.onplaying = el.onwaiting = el.oncanplay = null; el.pause(); el.removeAttribute("src"); el.load(); }
+    }
     let hlsLoading = null;
     function loadHls() {
       if (window.Hls) return Promise.resolve();
@@ -103,7 +342,7 @@
     function startMjpeg() {
       mode = "mjpeg";
       img.onload = () => { img.hidden = false; playing(); };
-      img.onerror = () => { if (watching) stopLive(L.nosignal, L.error); };
+      img.onerror = () => { if (watching) stopPause(); };
       img.src = `/live.mjpg?s=${sid}&t=${Date.now()}`;
     }
     function fallback() {
@@ -218,6 +457,11 @@
       if (oneVideo) { userChose = true; setSwap(!swapped); }   // den lilla bilden visar alltid den andra kameran
       else if (!swapped) { userChose = true; setSwap(true); }
     });
+    // Ändra kameravinkel: syns bara när båda kamerorna spelar (den lilla bilden finns, eller kamera 2 är stor).
+    const anglebtn = $("anglebtn");
+    function angleUpdate() { anglebtn.hidden = !(pipOn && (!pip.hidden || swapped)); }
+    anglebtn.addEventListener("click", () => { userChose = true; setSwap(!swapped); angleUpdate(); });
+    setInterval(angleUpdate, 500);
     // Frågar huvudbilden när kamera 2 startar? Då kan webbläsaren bara spela en video: byt till envideoläget.
     let lastMain = -1, lastPip = -1, stuck = 0;
     setInterval(() => {
@@ -230,6 +474,40 @@
       try { localStorage.setItem("lennart-envideo", "1"); } catch (e) { /* gäller bara den här gången */ }
       pipStop(); showMsg(L.waking, ""); startMain(); pipUpdate();
     }, 2000);
+    // ---------- kamera 1 och 2 i takt ----------
+    // Båda strömmarna har klockslag (PROGRAM-DATE-TIME): kamera 1 stationens klocka när bilden togs,
+    // kamera 2 serverns klocka när biten blev klar, ca 4,8 s efter bilden (CAM2_LAG_S, uppmätt 2026-11-30,
+    // samma värde som i server/cam2.py). Den kamera som visar en senare stund saktas ner lite,
+    // eller hoppar tillbaka om skillnaden är stor, så att båda visar samma ögonblick.
+    const CAM2_LAG_S = 4.8;
+    function wallOf(el, pl, lag) {
+      if (pl && pl.playingDate) return pl.playingDate.getTime() / 1000 - lag;
+      const s = el.getStartDate ? el.getStartDate().getTime() : NaN;
+      return !isNaN(s) && s > 0 ? s / 1000 + el.currentTime - lag : NaN;
+    }
+    function inBuffer(el, t) {
+      for (let i = 0; i < el.buffered.length; i++) if (t >= el.buffered.start(i) + 0.1 && t <= el.buffered.end(i) - 0.3) return true;
+      return false;
+    }
+    let syncInfo = null;   // senaste skillnaden, för testerna
+    setInterval(() => {
+      const rates = () => { video.playbackRate = 1; pipVideo.playbackRate = 1; };
+      if (oneVideo || !pipOn || !watching || mode !== "hls" || document.hidden || video.paused || pipVideo.paused) { rates(); return; }
+      const a = wallOf(video, player, 0), b = wallOf(pipVideo, pipPlayer, CAM2_LAG_S);
+      if (isNaN(a) || isNaN(b)) return;
+      const d = b - a;                                     // över 0: kamera 2 visar en senare stund
+      const ahead = d > 0 ? pipVideo : video, behind = d > 0 ? video : pipVideo, gap = Math.abs(d);
+      syncInfo = { d: Math.round(d * 100) / 100, at: Date.now() };
+      if (gap < 0.25) { rates(); return; }
+      if (gap > 1.5) {
+        rates();
+        if (inBuffer(ahead, ahead.currentTime - gap)) ahead.currentTime -= gap;          // tillbaka i den som ligger före
+        else if (inBuffer(behind, behind.currentTime + gap)) behind.currentTime += gap;  // eller fram i den som ligger efter
+        return;
+      }
+      ahead.playbackRate = 0.9; behind.playbackRate = 1;
+    }, 1000);
+    window.__liveSync = () => syncInfo;
     thumb.addEventListener("click", e => { e.stopPropagation(); userChose = true; setSwap(false); });
     // Rörelse på kamera 2: hämtas ofta medan den lilla bilden syns.
     setInterval(async () => {
@@ -251,7 +529,12 @@
       if (!swapped || oneVideo) return;
       const el = mode === "hls" ? video : img;
       if (!(el.videoWidth || el.naturalWidth)) return;
-      try { thumb.getContext("2d").drawImage(el, 0, 0, thumb.width, thumb.height); } catch (e) { /* nästa gång */ }
+      try {
+        const tc = thumb.getContext("2d");
+        tc.drawImage(el, 0, 0, thumb.width, thumb.height);
+        tc.fillStyle = "rgba(0,0,0,.16)";             // samma ränder som på den stora bilden
+        for (let y = 0; y < thumb.height; y += 3) tc.fillRect(0, y, thumb.width, 1);
+      } catch (e) { /* nästa gång */ }
     }, 200);
 
     // Livetecknet: REC-pricken blinkar i takt med videon som syns och blir STÅR STILL när den fryser
@@ -278,53 +561,55 @@
       startMain();
     }
     function note() {
-      $("livenote").textContent = !live.enabled || !stationOnline ? ""
-        : mode === "hls" && live.hls ? fmt(L.note_hls, { level: live.hls.level ? ` · ${live.hls.level}` : "" })
-        : mode === "mjpeg" ? L.note_mjpeg : "";
+      $("livenote").textContent = live.enabled && stationOnline && mode === "mjpeg" ? L.note_mjpeg : "";
     }
     function showStats() {
       const st = live.stats || {};
-      $("st-now").textContent = num(live.viewers);
-      $("st-total").textContent = num(st.sessions);
+      $("st-now").textContent = num(live.online ?? live.viewers);
+      $("st-total").textContent = num(st.visitors || 0);
       $("st-peak").textContent = num(st.peak);
-      $("st-note").textContent = st.since ? fmt(L.st_note, { since: fDateY.format(new Date(st.since)) }) : "";
+      $("st-note").textContent = st.visitors_since ? fmt(L.st_note, { since: fDateY.format(new Date(st.visitors_since)) }) : "";
+      $("viewerspanel").hidden = !(st.visitors > 0);   // nollor överallt ser tomt ut
       header(live, stationOnline);
     }
+    let noPicAt = 0;
+    const pictureHint = () => !!(live.hls && live.hls.available) || (live.last_frame_age_s != null && live.last_frame_age_s < 15);
     async function refreshLive() {
       try {
-        const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
+        const [info, st] = await Promise.all([getJSON(`/api/live/info?s=${sid}${document.hidden ? "&h=1" : ""}&t=${Date.now()}`), getJSON("/api/status")]);
         live = info; liveAt = Date.now(); stationOnline = st.online;
-        if (watching && !live.enabled) stopLive(L.nosignal, L.off);
-        else if (watching && !stationOnline) stopLive(L.nosignal, L.offline);
+        if (watching && !live.enabled) stopPause();
+        else if (watching && !stationOnline) stopPause();
         else if (watching && mode === "mjpeg" && live.hls && live.hls.available && !hlsBroken) { watching = false; stopMedia(); startLive(); }
         else if (watching && mode === "hls" && live.hls && !live.hls.available && !(oneVideo && swapped)) { watching = false; stopMedia(); startLive(); }
         else if (watching && mode === "mjpeg" && Date.now() - startedAt > 30000 && live.last_frame_age_s != null
-                 && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { watching = false; stopMedia(); startLive(); }
+                 && live.last_frame_age_s > 20 + 2 * (live.idle_s || 3)) { noPicAt = Date.now(); stopPause(); }
+        // Stationen hörs av men ingen bild kommer (till exempel strax efter att strömmen dragits ur, då den
+        // räknas som online i två minuter till): visa pausen och reprisen i stället för VÄCKER KAMERAN.
+        else if (watching && !msg.hidden && Date.now() - startedAt > 20000) { noPicAt = Date.now(); stopPause(); }
         if (!watching && !document.hidden) {
-          if (!live.enabled) showMsg(L.nosignal, L.off);
-          else if (!stationOnline) showMsg(L.nosignal, L.offline);
-          else startLive();
+          if (!live.enabled) showPause();
+          else if (!stationOnline) showPause();
+          // Nyss utan bild: vänta på tecken på bild (videoström eller färska bilder), men försök ändå var 5:e minut
+          else if (noPicAt && !pictureHint() && Date.now() - noPicAt < 300000) showPause();
+          else { noPicAt = 0; startLive(); }
         }
         note(); showStats(); pipUpdate();
       } catch (e) { /* försök igen */ }
     }
 
     // ---------- rutorna ----------
-    let looks = [], lastLook = 0, clockOffset = 0, showBoxes = true;
-    try { showBoxes = localStorage.getItem("lennart-rutor") !== "av"; } catch (e) {}
-    const boxbtn = $("boxbtn");
-    boxbtn.setAttribute("aria-pressed", String(showBoxes));
-    boxbtn.addEventListener("click", () => {
-      showBoxes = !showBoxes;
-      boxbtn.setAttribute("aria-pressed", String(showBoxes));
-      try { localStorage.setItem("lennart-rutor", showBoxes ? "på" : "av"); } catch (e) {}
-    });
+    // AI-rutorna visas alltid (knappen för att stänga av dem byttes mot Ändra kameravinkel 2026-11-30).
+    let looks = [], lastLook = 0, clockOffset = 0;
+    const showBoxes = true;
     async function pollLooks() {
       if (!watching || !showBoxes || document.hidden) return;
       try {
         const r = await getJSON(`/api/live/sightings?since=${lastLook}`);
         clockOffset = r.now - Date.now() / 1000;
-        for (const lk of r.looks) { looks.push(lk); lastLook = Math.max(lastLook, lk.t); }
+        for (const lk of r.looks) {
+          looks.push(lk); lastLook = Math.max(lastLook, lk.t);
+        }
         looks = looks.filter(lk => lk.t > r.now - 30);
       } catch (e) { /* nästa gång */ }
     }
@@ -352,10 +637,11 @@
       if (!watching || !showBoxes || !mode || !msg.hidden) { ai.hidden = true; return; }
       let look = null;
       for (const lk of looks) if (lk.t <= t + 0.2 && t - lk.t < 1.6 && (!look || lk.t > look.t)) look = lk;
-      // Raden i bilden visar att AI-rutorna är på, och hur många djur den ser just nu.
+      // Raden i bilden visar hur många djur AI:n ser just nu. Ser den inget syns raden inte alls
+      // (Marcus 2026-11-30: "INGET I BILD" behövs inte).
       const n = look ? look.items.length : 0;
-      ai.hidden = false;
-      ai.textContent = n === 0 ? L.ai_none : n === 1 ? L.ai_one : L.ai_many.replace("{n}", n);
+      ai.hidden = n === 0;
+      if (n) ai.textContent = n === 1 ? L.ai_one : L.ai_many.replace("{n}", n);
       if (!look) return;
       const el = mode === "hls" ? video : img;
       const contain = document.fullscreenElement === monitor;
@@ -393,10 +679,16 @@
         key = `${e.kind}:${e.id}`; cls = e.kind;
         big = `<span>ACCESS</span><span>${e.kind === "granted" ? "GRANTED" : "DENIED"}</span>`;
         sub = `${clock(e.t)} · ${eventText(e)}`;
+      } else if (!stationOnline && liveAt) {
+        // Stationen hörs inte av: skärmen på huset är avstängd på riktigt
+        key = "off"; cls = "waiting off";
+        big = `<span>${esc(L.off1)}</span><span>${esc(L.off2)}</span>`;
+        sub = L.off_sub;
       } else {
         key = "waiting"; cls = "waiting";
         big = `<span>${esc(L.waiting1)}</span><span>${esc(L.waiting2)}</span>`;
-        sub = e ? `${L.latest} ${clock(e.t)} · ${eventText(e)}` : L.none_yet;
+        // Senaste besöket, kort: utan nöten (Marcus, 2026-12-01). Nekade behåller ärendenumret.
+        sub = e ? `${L.latest} ${ago(now - e.t, e.t)} · ${e.kind === "denied" ? eventText(e) : L.ev_seen}` : L.none_yet;
       }
       const stamp = $("stamp");
       if (key !== stampKey) {
@@ -409,6 +701,42 @@
       if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;
     }
     setInterval(tick, 500);
+    // Skärmen på huset visar alltid stationens skärm. Knappen ▶ HIGHLIGHTS ovanför leder till loggens
+    // Highlights (2026-12-01). Highlights som spelades inne i skärmen provades samma dag men togs bort:
+    // det hände för mycket på startsidan.
+    // "för 12 min sedan" den första timmen, sedan klockslaget.
+    // Äldre än i dag: "i går kl. 11.43" eller "30 nov kl. 11.43" (2026-12-01).
+    function ago(s, t) {
+      if (s < 60) return L.rel_now;
+      if (s < 3600) return fmt(L.rel_min, { n: Math.floor(s / 60) });
+      const nowS = Date.now() / 1000;
+      if (dayKey(t) === dayKey(nowS)) return fmt(L.rel_clock, { t: clock(t) });
+      if (dayKey(t) === dayKey(nowS - 86400)) return fmt(L.rel_yesterday, { t: clock(t) });
+      return fmt(L.rel_date, { d: fShort.format(new Date(t * 1000)).replace(".", ""), t: clock(t) });
+    }
+
+    // ---------- Lennart är här! ----------
+    // När Lennart blir insläppt medan sidan är öppen: en prick i flikens titel i 30 sekunder (räknat från när
+    // fliken syns). Raden överst på sidan togs bort 2026-12-01: den tryckte ner hela sidan.
+    const baseTitle = document.title;
+    let knownLast = undefined, arrivalTimer = 0, arrivalOn = false;
+    function arrival() {
+      arrivalOn = true;
+      document.title = `${L.arrival_title} · ${baseTitle}`;
+      clearTimeout(arrivalTimer);
+      if (!document.hidden) arrivalTimer = setTimeout(endArrival, 30000);
+    }
+    function endArrival() { arrivalOn = false; document.title = baseTitle; }
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && arrivalOn) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(endArrival, 30000); }
+    });
+    function checkArrival() {
+      const e = today.last;
+      const id = e ? e.id : null;
+      if (knownLast !== undefined && id && id !== knownLast && e.kind === "granted"
+          && Date.now() / 1000 + clockOffset - e.t < 120) arrival();
+      knownLast = id;
+    }
     // Ibland glitchar skärmen av sig själv medan den väntar på besökare, som en äldre skärm ute i kylan.
     const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     function idleGlitch() {
@@ -423,20 +751,31 @@
       try {
         today = await getJSON("/api/today");
         $("briefing").textContent = today.briefing[lang];
-        $("s-nuts").innerHTML = `${num(today.nuts)}<small> / ${num(today.max)}</small>`;
+        $("s-nuts").textContent = num(today.nuts);
+        $("noticetext").textContent = today.notice || "";
+        $("noticewrap").hidden = !today.notice;
         $("s-denied").textContent = num(today.denied);
         $("s-threat").textContent = L["threat_" + today.threat];
         $("s-threatbox").classList.toggle("calm", today.threat === "lag");
         const list = $("todaylog");
         list.innerHTML = today.recent.length ? today.recent.map(e => rowHtml(e, true)).join("")
           : `<li><p class="empty">${esc(L.empty_today)}</p></li>`;
+        checkArrival();
         tick();
       } catch (e) { /* nästa gång */ }
     }
     refreshToday();
-    setInterval(() => { if (!document.hidden) refreshToday(); }, 5000);
+    // Var 5:e sekund när fliken syns, var 30:e annars, så att titeln hinner säga till om Lennart.
+    let hiddenPolls = 0;
+    setInterval(() => { if (!document.hidden || ++hiddenPolls % 6 === 0) refreshToday(); }, 5000);
 
+    // Besökare nu: säg till när sidan stängs, laddas om eller göms, så att den inte räknas två gånger
+    // (en omladdning får ett nytt id, och det gamla skulle annars räknas kvar i 25 sekunder).
+    const leave = () => { try { navigator.sendBeacon(`/api/live/leave?s=${sid}`); } catch (e) { /* räknas bort efter 25 s */ } };
+    addEventListener("pagehide", leave);
     document.addEventListener("visibilitychange", () => {
+      if (document.hidden) leave();
+      if (document.hidden && replayOn) replayStop();   // börjar om när fliken syns igen (refreshLive)
       if (document.hidden && watching) { stopLive(L.nosignal, L.paused); pipUpdate(); }
       else if (!document.hidden) { refreshLive(); refreshToday(); }
     });
@@ -482,20 +821,46 @@
       loading = true;
       if (reset) { list.innerHTML = `<p class="empty">${esc(L.loading)}</p>`; groups.clear(); oldest = null; }
       try {
-        const r = await getJSON(`/api/events?limit=40${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
+        const r = kind === "wrong" ? { ...(await getJSON("/api/admin/wrong")), more: false }
+          : await getJSON(`/api/events?limit=${kind === "featured" ? 100 : 40}${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
         if (reset) list.innerHTML = "";
-        if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(L.empty)}</p>`;
+        // Highlights överst under Alla: de klipp som valts i adminvyn, högst fyra, med länk till fliken
+        if (reset && kind === "") {
+          const hl = await getJSON("/api/events?kind=featured&limit=4").catch(() => ({ events: [] }));
+          if (hl.events.length && kind === "") {
+            const sec = document.createElement("section");
+            sec.className = "daygroup hlstrip";
+            sec.innerHTML = `<h2 class="label">${esc(L.hl_title)}<a class="hlall" href="#">${esc(L.hl_all)} →</a></h2><ul class="cards">${hl.events.map(cardHtml).join("")}</ul>`;
+            sec.querySelector(".hlall").addEventListener("click", ev => { ev.preventDefault(); $("filterfeatured").click(); });
+            list.prepend(sec);
+          }
+        }
+        if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : kind === "featured" ? L.featured_empty : L.empty)}</p>`;
+        if (kind === "featured") {
+          // Highlights: en lista i vald ordning, inte grupperad per dag
+          if (r.events.length) list.innerHTML = `<ul class="cards featured">${r.events.map(cardHtml).join("")}</ul>`;
+          more.hidden = true;
+          loading = false;
+          return;
+        }
         for (const e of r.events) {
           const k = dayKey(e.t);
-          let ul = groups.get(k);
-          if (!ul) {
+          let g = groups.get(k);
+          if (!g) {
             const sec = document.createElement("section");
             sec.className = "daygroup";
-            sec.innerHTML = `<h2 class="label">${esc(dayTitle(e.t))}</h2><ul class="rows"></ul>`;
+            sec.innerHTML = `<h2 class="label">${esc(dayTitle(e.t))}<span class="daysum"></span></h2><ul class="cards"></ul>`;
             list.append(sec);
-            ul = sec.querySelector("ul"); groups.set(k, ul);
+            g = { ul: sec.querySelector("ul"), sum: sec.querySelector(".daysum"), v: 0, n: 0, d: 0 };
+            groups.set(k, g);
           }
-          ul.insertAdjacentHTML("beforeend", rowHtml(e, true));
+          g.ul.insertAdjacentHTML("beforeend", cardHtml(e));
+          // Summering för dagen, av de händelser som visas
+          if (e.kind === "denied") g.d++; else g.v++;
+          if (e.nut) g.n++;
+          g.sum.textContent = [g.v === 1 ? L.sum_visit_one : fmt(L.sum_visits, { n: g.v }),
+            g.n === 1 ? L.sum_nut_one : fmt(L.sum_nuts, { n: g.n }),
+            g.d ? fmt(L.sum_denied, { n: g.d }) : ""].filter(Boolean).join(" · ");
           oldest = e.t;
         }
         more.hidden = !r.more;
@@ -509,7 +874,11 @@
       kind = b.dataset.kind; load(true);
     }));
     more.addEventListener("click", () => load(false));
-    load(true);
+    isAdmin().then(ok => { if (ok) $("filterwrong").hidden = false; });
+    // Fliken Highlights syns när minst ett klipp är valt. /logg#highlights (knappen på startsidan) öppnar den direkt.
+    getJSON("/api/events?kind=featured&limit=1").then(r => { if (r.events.length) $("filterfeatured").hidden = false; }).catch(() => {});
+    if (location.hash === "#highlights") $("filterfeatured").click();
+    else load(true);
     headerOnly();
   }
 
@@ -527,8 +896,19 @@
       try { await navigator.clipboard.writeText(location.href); $("sharemsg").textContent = L.copied; }
       catch (e) { prompt("", location.href); }
     });
+    eventVideo(box.dataset.id);
+    if (voteOpen($("casevote"))) $("casevote").hidden = false;
+    // Piltangenterna bläddrar i loggen (← äldre, → nyare), utom när man skriver eller spolar i videon.
+    document.addEventListener("keydown", ev => {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.target.closest("input, textarea, select, video")) return;
+      const link = document.querySelector(`.casenav [data-nav="${ev.key === "ArrowLeft" ? "prev" : ev.key === "ArrowRight" ? "next" : ""}"]`);
+      if (link) { ev.preventDefault(); location.href = link.href; }
+    });
     isAdmin().then(ok => {
       if (!ok || !box.dataset.id) return;
+      wrongMark(box.dataset.id);
+      featuredMark(box.dataset.id);
+      titleForm(box.dataset.id);
       const del = $("delete");
       del.hidden = false;
       del.addEventListener("click", async () => {
@@ -538,6 +918,192 @@
       });
     });
     headerOnly();
+  }
+
+  // ---------- admin: markera fel beslut (testmaterial för igenkänningen) ----------
+  // Admin namnger besöket (2026-12-01). Namnet syns i loggen, på rapporten, i reprisen och när länken delas.
+  async function titleForm(id) {
+    const input = $("titlein"), btn = $("titlebtn");
+    try { input.value = (await getJSON(`/api/event/${id}`)).title || ""; } catch (e) {}
+    const save = async () => {
+      const r = await fetch(`/api/admin/events/${id}/title`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: input.value.trim() }) });
+      if (!r.ok) return;
+      $("sharemsg").textContent = L.admin_title_saved;
+      setTimeout(() => location.reload(), 700);
+    };
+    btn.addEventListener("click", save);
+    input.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); save(); } });
+  }
+  // Admin väljer om händelsen ska ligga i loggens Highlights
+  async function featuredMark(id) {
+    const btn = $("featbtn"), state = $("featstate");
+    let on = false;
+    try { on = !!(await getJSON(`/api/event/${id}`)).featured; } catch (e) {}
+    function show() { btn.textContent = on ? L.admin_feat_undo : L.admin_feat; state.textContent = on ? L.admin_feat_on : ""; }
+    btn.addEventListener("click", async () => {
+      const r = await fetch(`/api/admin/events/${id}/featured`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ featured: !on }) });
+      if (!r.ok) return;
+      on = !on;
+      show();
+    });
+    show();
+  }
+  async function wrongMark(id) {
+    $("adminbox").hidden = false;
+    const btn = $("wrongbtn"), state = $("wrongstate"), note = $("wrongnote");
+    let wrong = null;
+    try { wrong = ((await getJSON("/api/admin/wrong")).events.find(e => e.id === id) || {}).wrong || null; } catch (e) {}
+    function show() {
+      btn.textContent = wrong ? L.admin_wrong_undo : L.admin_wrong;
+      state.textContent = wrong ? fmt(L.admin_wrong_marked, { date: `${fDateY.format(new Date(wrong.t * 1000))}, ${clock(wrong.t)}` })
+        + (wrong.note ? ` ”${wrong.note}”` : "") : "";
+      note.hidden = !!wrong;
+    }
+    btn.addEventListener("click", async () => {
+      const want = !wrong;
+      const r = await fetch(`/api/admin/events/${id}/wrong`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wrong: want, note: note.value.trim() }) });
+      if (!r.ok) return;
+      wrong = want ? { t: Date.now() / 1000, note: note.value.trim() } : null;
+      show();
+    });
+    show();
+  }
+
+  // ---------- videoklippen till händelsen (server/eventvideo.py) ----------
+  // En knapp ovanpå bilden startar klippet. Fanns båda kamerorna visas den andra som en liten bild
+  // i hörnet, som i livevyn: klick byter plats. Klippen hålls i takt med hjälp av deras starttider.
+  async function eventVideo(id, tries = 0) {
+    const photo = document.querySelector(".case .photo");
+    if (!id || !photo) return;
+    let e;
+    try { e = await getJSON(`/api/event/${id}`); } catch (err) { return; }
+    const v = e.videos || {};
+    const cams = ["cam1", "cam2"].filter(c => v[c]);
+    let note = photo.querySelector(".clipnote");
+    if (!cams.length) {
+      // Klippet görs en stund efter händelsen. Är händelsen ny: visa det och fråga igen.
+      if (Date.now() / 1000 - e.t < 120 && tries < 30) {
+        if (!note) { note = document.createElement("span"); note.className = "clipnote"; photo.append(note); }
+        note.textContent = L.clip_preparing;
+        setTimeout(() => eventVideo(id, tries + 1), 5000);
+      }
+      return;
+    }
+    if (note) note.remove();
+    isAdmin().then(ok => {
+      if (!ok) return;
+      $("cliplinks").innerHTML = cams.map(c => `<a class="btn" href="${esc(v[c].url)}" download="lennart-${esc(id)}-${c}.mp4">`
+        + `${esc(fmt(L.admin_download, { cam: (L[c] || c).split(" · ")[0] }))}</a>`).join("");
+    });
+    const still = (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
+      || (navigator.connection && navigator.connection.saveData);
+    if (!still) { startPlayer(photo, v, cams); return; }
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "playclip";
+    btn.innerHTML = `${PLAY_SVG}<span>${esc(L.play_clip)}</span>`;
+    photo.append(btn);
+    btn.addEventListener("click", () => startPlayer(photo, v, cams));
+  }
+  function startPlayer(photo, v, cams) {
+    photo.classList.add("playing");
+    photo.innerHTML = `<div class="evplayer">
+        <video class="evmain" playsinline muted autoplay controls></video>
+        <span class="osd tl evlabel"></span>
+        <div class="evpip" hidden><video playsinline muted preload="auto"></video><span class="piplabel"></span></div>
+        ${cams.length > 1 ? `<button type="button" class="evangle" aria-label="${esc(L.angle_btn)}">${ANGLE_SVG}<span class="long">${esc(L.angle_btn)}</span><span class="short">${esc(L.angle_short)}</span></button>` : ""}
+      </div>`;
+    const main = photo.querySelector(".evmain"), pipBox = photo.querySelector(".evpip"), pip = pipBox.querySelector("video");
+    const label = c => L[c] || c.toUpperCase();
+    let order = cams.slice();                       // order[0] är den stora bilden
+    function load(time) {
+      const big = v[order[0]];
+      main.src = big.url;
+      photo.querySelector(".evlabel").textContent = label(order[0]);
+      main.addEventListener("loadedmetadata", () => { if (time != null) main.currentTime = Math.max(0, time - big.start); main.play().catch(() => {}); }, { once: true });
+      if (order[1]) {
+        pipBox.hidden = true;           // visas först när den spelar i takt med den stora (pip playing nedan)
+        pip.src = v[order[1]].pip || v[order[1]].url;     // den lätta kopian i hörnet, originalet när den är stor
+        pip.load();                    // Safari på iPhone förladdar inte själv
+        pipBox.querySelector(".piplabel").textContent = label(order[1]).split(" · ")[0];
+      }
+    }
+    // Den lilla bilden följer den stora: samma ögonblick enligt klippens starttider.
+    // Den flyttas bara när den är redo och inte redan håller på att flytta sig, och högst varannan
+    // sekund. Annars avbryter varje ny flytt den förra innan den hunnit ladda, och den lilla bilden
+    // står still (så blev det på lennart.cam 2026-11-30, där klippen laddas över nätet).
+    let lastSeek = 0;
+    function sync() {
+      if (!order[1] || !pip.getAttribute("src")) return;
+      // Inte laddad än: starta den om den stora spelar, så att den laddas och kommer igång av sig själv
+      // (på iPhone laddas den annars aldrig). Den flyttas till rätt ställe när den vet sin längd.
+      if (pip.readyState < 1) { if (!main.paused && pip.paused) pip.play().catch(() => {}); return; }
+      const wall = v[order[0]].start + main.currentTime, want = wall - v[order[1]].start;
+      if (want < 0 || want > (pip.duration || v[order[1]].dur)) { pip.pause(); return; }
+      if (!pip.seeking && Math.abs(pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
+      // Den lilla spelar bara när den stora verkligen spelar, inte medan den buffrar.
+      const running = !main.paused && main.readyState >= 3;
+      if (running && pip.paused) pip.play().catch(() => {});
+      else if (!running && !pip.paused) pip.pause();
+    }
+    // Gick klippet inte att hämta (nätet, eller ett svar som Safari inte godtar): försök igen två gånger
+    // med en ny adress. Går den stora ändå inte visas en förklaring i stället för en överstruken knapp.
+    const tries = new Map();
+    function retry(el, url) {
+      const n = (tries.get(el) || 0) + 1;
+      tries.set(el, n);
+      if (n <= 2) { setTimeout(() => { el.src = `${url}?f=${n}`; el.load(); if (el === main) main.play().catch(() => {}); }, 1200 * n); return; }
+      if (el === pip) { pipBox.hidden = true; return; }
+      let msg = photo.querySelector(".clipnote");
+      if (!msg) { msg = document.createElement("span"); msg.className = "clipnote"; photo.querySelector(".evplayer").append(msg); }
+      msg.textContent = L.clip_failed;
+    }
+    main.addEventListener("error", () => retry(main, v[order[0]].url));
+    pip.addEventListener("error", () => { if (pip.getAttribute("src")) retry(pip, v[order[1]].url); });   // originalet om kopian inte går
+    pip.addEventListener("loadedmetadata", () => { lastSeek = 0; sync(); });
+    // När den lilla bilden kommer i gång (eller igen efter att ha buffrat) rättas den direkt, inte först efter 2 s,
+    // och den syns först när den går i takt med den stora. Då kan den aldrig synas osynkad.
+    let firstPlay = true;
+    pip.addEventListener("playing", () => {
+      if (!firstPlay || !order[1]) return;
+      firstPlay = false;
+      const want = v[order[0]].start + main.currentTime - v[order[1]].start;
+      if (Math.abs(pip.currentTime - want) > SYNC_TOL) {
+        pip.addEventListener("seeked", () => { pipBox.hidden = false; }, { once: true });
+        pip.currentTime = want; lastSeek = Date.now();
+      } else pipBox.hidden = false;
+    });
+    pip.addEventListener("waiting", () => { firstPlay = true; });
+    pip.addEventListener("emptied", () => { firstPlay = true; });
+    // De två bilderna väntar på varandra (2026-12-01). Buffrar den stora pausas den lilla direkt, i stället
+    // för att fortsätta och hamna före (så blev det vid första besöket, när kamera 1 laddades segt). Buffrar den
+    // lilla väntar den stora, men högst 3 s, så att en seg liten bild aldrig håller upp klippet.
+    let heldByPip = false, holdTimer = null;
+    const release = () => { if (!heldByPip) return; heldByPip = false; clearTimeout(holdTimer); main.play().catch(() => {}); };
+    main.addEventListener("waiting", () => { if (order[1] && !pip.paused) pip.pause(); });
+    main.addEventListener("playing", () => { lastSeek = 0; sync(); });
+    pip.addEventListener("waiting", () => {
+      if (pipBox.hidden || main.paused || main.seeking) return;
+      heldByPip = true; main.pause();
+      clearTimeout(holdTimer); holdTimer = setTimeout(release, 3000);
+    });
+    pip.addEventListener("canplay", release);
+    pip.addEventListener("playing", release);
+    main.addEventListener("timeupdate", sync);
+    main.addEventListener("play", sync);
+    main.addEventListener("pause", sync);
+    main.addEventListener("seeked", sync);
+    function swapAngle() {
+      const wall = v[order[0]].start + main.currentTime;
+      tries.clear();
+      order = [order[1], order[0]];
+      load(wall);
+    }
+    pipBox.addEventListener("click", swapAngle);
+    photo.querySelector(".evangle")?.addEventListener("click", swapAngle);   // samma som Ändra kameravinkel i livebilden
+    load(null);
   }
 
   // =====================================================================
@@ -619,7 +1185,24 @@
       $("d-visits").textContent = num(today.totals.visits);
       $("d-nuts").textContent = num(today.totals.nuts);
       $("d-since").textContent = today.totals.since ? fDateY.format(new Date(today.totals.since * 1000)) : "–";
+      habits(today.habits);
     } catch (e) { /* lämna strecken */ }
+  }
+
+  // Lennarts vanor: dagar i rad, vanligaste timmen och ett stapeldiagram per timme (events.habits).
+  function habits(h) {
+    if (!h || !h.days) return;
+    const hh = n => String(n).padStart(2, "0");
+    $("d-streak").textContent = h.streak === 1 ? L.days_one : fmt(L.days, { n: num(h.streak) });
+    $("d-usual").textContent = h.best_hour != null ? fmt(L.usual, { h: hh(h.best_hour) }) : "–";
+    const max = Math.max(...h.hours);
+    const bars = $("hourbars");
+    bars.setAttribute("aria-label", fmt(L.hours_aria, { h: hh(h.best_hour) }));
+    bars.innerHTML = h.hours.map((n, i) => {
+      const tip = esc(fmt(L.hour_tip, { h: hh(i), n: num(n) }));
+      return `<span class="hb" title="${tip}" data-tip="${tip}"><i style="height:${n ? Math.max(4, Math.round(n / max * 100)) : 0}%"></i></span>`;
+    }).join("");
+    $("d-hours").hidden = false;
   }
 
   ({ live: livePage, log: logPage, case: casePage, wanted: wantedPage, about: aboutPage, missing: headerOnly }[page] || headerOnly)();

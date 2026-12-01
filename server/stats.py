@@ -1,7 +1,20 @@
-"""Tittarsiffror för startsidan: tittar nu, tittningar totalt och rekord samtidigt.
+"""Tittarsiffror för startsidan: besökare nu, unika besökare och rekord samtidigt.
+
+Besökare nu (sedan 2026-11-30): hur många som har startsidan öppen och synlig. Sidan hör av sig var
+10:e sekund med sitt slumpade sid-id, och den som varit tyst i 25 sekunder räknas inte längre.
+Räknas även när stationen vilar och reprisen visas. Id:na finns bara i minnet. När sidan stängs,
+laddas om eller göms säger den till (/api/live/leave), så att en omladdning inte räknas två gånger.
 
 Ingen spårning: inget sparas om besökaren, ingen cookie och ingen IP-adress.
-En tittning är en sidvisning där livebilden startade. Sidan skickar med ett slumpat
+
+Unika besökare (sedan 2026-11-30, Marcus beslut): räknas en gång per besökare och dygn. Sedan 2026-12-01
+när någon sida på lennart.cam öppnas (/api/hello), förut bara när livebilden startade. Servern gör en kod av IP-adressen och webbläsarens namn (User-Agent) blandade
+med ett slumpvärde som bara finns i minnet och byts vid midnatt. Samma besökare samma dygn ger
+samma kod och räknas en gång. Koden går inte att räkna tillbaka till en IP-adress, och vid
+midnatt slängs både slumpvärdet och koderna. Den som kommer tillbaka en annan dag räknas igen.
+Startar servern om mitt på dagen (deploy) kan samma besökare räknas en gång till samma dygn.
+
+En visning är en sidvisning där livebilden startade. Den räknas fortfarande men visas inte. Sidan skickar med ett slumpat
 id som bara finns i sidans minne (inte i webbläsarens lagring), så att bilden kan
 pausas och startas igen i samma flik utan att räknas två gånger. Id:t sparas inte på
 disk och glöms efter några timmar.
@@ -11,6 +24,8 @@ inställningarna (se pi/settings_backup.py), så att siffrorna inte nollställs 
 deploy utan volym.
 """
 
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -22,6 +37,22 @@ from pathlib import Path
 SESSION_RE = re.compile(r"^[a-z0-9]{8,32}$")
 SESSION_TTL_S = 6 * 3600      # så länge ett sid-id kommer ihåg, i minnet
 MAX_SESSIONS = 20000
+PRESENT_S = 25                # startsidan hör av sig var 10:e sekund; tyst längre än så = har gått
+# Räkningen startar på 10: så många Marcus vet har tittat innan unika besökare började räknas (2026-11-30).
+# Gäller bara när inga unika besökare är sparade, alltså en gång.
+START_VISITORS = 10
+MAX_VISITORS_PER_DAY = 200000  # skydd för minnet; fler än så räknas inte samma dygn
+
+try:
+    from zoneinfo import ZoneInfo
+    STOCKHOLM = ZoneInfo("Europe/Stockholm")
+except Exception:            # utan tidszonsdata räcker UTC för att byta slumpvärde en gång per dygn
+    STOCKHOLM = None
+
+
+def _day() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(STOCKHOLM or timezone.utc).strftime("%Y-%m-%d")
 
 
 def _now() -> str:
@@ -31,11 +62,16 @@ def _now() -> str:
 def _clean(raw: dict) -> dict:
     """Bara kända fält med rimliga värden (från fil eller från stationens kopia)."""
     out = {}
-    for key in ("sessions", "peak"):
+    for key in ("sessions", "peak", "visitors", "vote_clicks", "vote_unique"):
         v = raw.get(key)
         if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 9:
             out[key] = v
-    for key in ("peak_at", "since"):
+    days = raw.get("vote_days")
+    if isinstance(days, dict):
+        out["vote_days"] = {d: n for d, n in days.items()
+                            if isinstance(d, str) and re.match(r"^\d{4}-\d\d-\d\d$", d)
+                            and isinstance(n, int) and not isinstance(n, bool) and 0 <= n < 10 ** 9}
+    for key in ("peak_at", "since", "visitors_since"):
         v = raw.get(key)
         if isinstance(v, str) and re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", v):
             out[key] = v
@@ -46,9 +82,11 @@ class ViewerStats:
     def __init__(self, data_dir: str) -> None:
         self.path = Path(data_dir) / "stats.json"
         self.lock = threading.Lock()
-        self.values = {"sessions": 0, "peak": 0, "peak_at": None, "since": _now()}
+        self.values = {"sessions": 0, "peak": 0, "peak_at": None, "since": _now(), "visitors": START_VISITORS, "visitors_since": _now()}
         self.fresh = True            # inga sparade siffror: ta gärna över stationens kopia
         self._recent: dict[str, float] = {}
+        self._present: dict[str, float] = {}
+        self._salt_day, self._salt, self._seen, self._seen_vote = "", b"", set(), set()
         try:
             saved = _clean(json.loads(self.path.read_text()))
             if saved:
@@ -58,7 +96,7 @@ class ViewerStats:
             pass
 
     def session(self, sid: str | None) -> None:
-        """Räkna en tittning, en gång per sid-id."""
+        """Räkna en visning, en gång per sid-id."""
         if not sid or not SESSION_RE.match(sid):
             return
         with self.lock:
@@ -72,6 +110,69 @@ class ViewerStats:
             self.fresh = False
             self._write()
 
+    def _new_day(self) -> None:
+        """Nytt dygn: nytt slumpvärde, och koderna från i går glöms (anropas med låset taget)."""
+        day = _day()
+        if day != self._salt_day:
+            self._salt_day, self._salt, self._seen, self._seen_vote = day, os.urandom(32), set(), set()
+
+    def vote_click(self, ip: str, user_agent: str) -> None:
+        """Någon klickade på Rösta på Lennart (startsidan, sedan 2026-11-30). Räknas totalt, per dygn och
+        unikt per dygn med samma engångskod som unika besökare. Inget om besökaren sparas."""
+        with self.lock:
+            self._new_day()
+            v = self.values
+            v["vote_clicks"] = v.get("vote_clicks", 0) + 1
+            days = v.setdefault("vote_days", {})
+            days[self._salt_day] = days.get(self._salt_day, 0) + 1
+            for old in sorted(days)[:-60]:       # högst 60 dygn
+                del days[old]
+            if ip:
+                code = hmac.new(self._salt, f"rosta\n{ip}\n{user_agent[:300]}".encode(), hashlib.sha256).digest()[:16]
+                if code not in self._seen_vote and len(self._seen_vote) < MAX_VISITORS_PER_DAY:
+                    self._seen_vote.add(code)
+                    v["vote_unique"] = v.get("vote_unique", 0) + 1
+            self.fresh = False
+            self._write()
+
+    def visitor(self, ip: str, user_agent: str) -> None:
+        """Räkna en unik besökare, en gång per dygn. Se överst i filen."""
+        if not ip:
+            return
+        with self.lock:
+            self._new_day()
+            code = hmac.new(self._salt, f"{ip}\n{user_agent[:300]}".encode(), hashlib.sha256).digest()[:16]
+            if code in self._seen or len(self._seen) >= MAX_VISITORS_PER_DAY:
+                return
+            self._seen.add(code)
+            self.values["visitors"] += 1
+            self.fresh = False
+            self._write()
+
+    def present(self, sid: str | None) -> None:
+        """Startsidan säger till var 10:e sekund medan den är öppen och syns (samma slumpade sid-id som
+        ovan, bara i minnet). Används för Besökare nu. Inget sparas på disk."""
+        if not sid or not SESSION_RE.match(sid):
+            return
+        with self.lock:
+            now = time.time()
+            self._present[sid] = now
+            if len(self._present) > MAX_SESSIONS:
+                self._present = {k: t for k, t in self._present.items() if now - t < PRESENT_S}
+
+    def leave(self, sid: str | None) -> None:
+        """Startsidan stängdes, laddades om eller göms: sluta räkna den direkt i stället för efter PRESENT_S."""
+        if sid and SESSION_RE.match(sid):
+            with self.lock:
+                self._present.pop(sid, None)
+
+    def online_now(self) -> int:
+        """Hur många som har startsidan öppen just nu (hört av sig de senaste PRESENT_S sekunderna)."""
+        with self.lock:
+            now = time.time()
+            self._present = {k: t for k, t in self._present.items() if now - t < PRESENT_S}
+            return len(self._present)
+
     def viewers(self, n: int) -> None:
         """Anropas när antalet tittare ändras. Sparar rekordet."""
         with self.lock:
@@ -79,6 +180,19 @@ class ViewerStats:
                 self.values["peak"], self.values["peak_at"] = n, _now()
                 self.fresh = False
                 self._write()
+
+    def correct(self, peak: int | None = None, reset_votes: bool = False) -> None:
+        """Admin rättar siffrorna i kontrollrummet: rekordet Flest samtidigt (till exempel efter att
+        omladdningar räknats dubbelt före 2026-11-30 kl. 21) och klicken på Rösta (till exempel testklick)."""
+        with self.lock:
+            if peak is not None:
+                self.values["peak"], self.values["peak_at"] = peak, _now()
+            if reset_votes:
+                for key in ("vote_clicks", "vote_unique", "vote_days"):
+                    self.values.pop(key, None)
+                self._seen_vote = set()
+            self.fresh = False
+            self._write()
 
     def adopt(self, saved: dict) -> bool:
         """Ta över stationens kopia om servern saknar egna siffror (deploy utan volym).
@@ -90,6 +204,13 @@ class ViewerStats:
             if not self.fresh and self.values["sessions"] >= saved.get("sessions", 0):
                 return False
             self.values["sessions"] = max(self.values["sessions"], saved.get("sessions", 0))
+            if self.fresh and saved.get("vote_clicks", 0) > self.values.get("vote_clicks", 0):
+                for key in ("vote_clicks", "vote_unique", "vote_days"):
+                    if key in saved:
+                        self.values[key] = saved[key]
+            if saved.get("visitors", 0) > self.values["visitors"]:
+                self.values["visitors"] = saved["visitors"]
+                self.values["visitors_since"] = saved.get("visitors_since", self.values["visitors_since"])
             if saved.get("peak", 0) > self.values["peak"]:
                 self.values["peak"], self.values["peak_at"] = saved["peak"], saved.get("peak_at")
             if saved.get("since") and saved["since"] < self.values["since"]:

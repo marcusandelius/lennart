@@ -276,6 +276,10 @@ def main() -> int:
     def on_commands(commands: list) -> None:
         for cmd in commands:
             action = cmd.get("action", "")
+            if action == "cam2_look":
+                # Servern såg Lennart i kamera 2 (server/cam2.py). Kommer ungefär en gång i sekunden, så det loggas inte.
+                guard.cam2_look(cmd.get("squirrel", 0))
+                continue
             print(f"Kommando från lennart.cam: {wifi.masked(cmd)}", flush=True)  # aldrig wifilösenord i loggen
             if action == "display_restart":
                 display_requests["restart"] = True

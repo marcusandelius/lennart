@@ -3,23 +3,32 @@
 Gäller när skärmläget är "Igenkänning" (display_mode "auto") i adminvyn. Skärmen visar då
 VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungefär en gång i sekunden.
 
-- **Ekorre**, två gånger i rad: ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan
+- **Ekorre** i två av de tre senaste tittarna: ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan
   stängs efter en stund (guard_open_s, 20 s som standard). Sedan VÄNTAR PÅ BESÖKARE… igen.
-- **Fågel eller annat djur**, två gånger i rad: ACCESS DENIED en stund (guard_denied_s, 15 s),
+- **Fågel eller annat djur** i två av de tre senaste tittarna: ACCESS DENIED en stund (guard_denied_s, 15 s),
   sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Människa:** ingenting händer. Syns en ekorre samtidigt räknas det ändå som en ekorre
   (Marcus beslut 2026-11-28). En människa ger aldrig ACCESS DENIED.
 
-Två gånger i rad gör att en enstaka felbedömning inte räcker. Spärrtiden och dygnets
+**Kamera 2** (sedan 2026-11-29): servern bedömer kamera 2:s bild med samma metod (server/cam2.py) och
+skickar varje titt där Lennart syns hit (cam2_look). En sådan titt räknas som en ekorretitt, men bara en
+gång och bara några sekunder. Kamera 2 kan aldrig ge ACCESS DENIED.
+
+Två av tre gör att en enstaka felbedömning inte räcker, men en enstaka missad titt mitt i ett
+besök stoppar inte heller beslutet (sedan 2026-11-29, förut två gånger i rad). Spärrtiden och dygnets
 maxantal skyddar mot för många nötter. Kommandona för luckan och utmatningen byggs av
 servern (guard_commands i server/live.py), så de följer inställningarna i adminvyn.
 """
 
 import threading
 import time
+from collections import deque
 
 INTERVAL_S = 1.0    # så ofta modellen tittar
-CONFIRM = 2         # så många gånger i rad som krävs
+CONFIRM = 2         # så många av de senaste WINDOW tittarna som måste se samma sak
+WINDOW = 3          # två av tre (Marcus 2026-11-29). Förut två i rad.
+CAM2_HOLD_S = 6.0   # så länge en titt från kamera 2 räknas (bilden därifrån kommer fram några sekunder sent)
+SQ_LOOK_HOLD_S = 4.0  # en ekorre i kamera 1 så här nyss: den bilden används i loggen även om kamera 2 avgjorde
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
 CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRANTED efter att den börjat stängas
 # Händelser till loggen på lennart.cam (events.py): samma djur som nekas om och om igen, eller en
@@ -44,7 +53,10 @@ class Guard:
         self._logged: dict[tuple, float] = {}   # (typ, klass) -> när den senast loggades
         self.detector = None
         self.error = ""
-        self.streak = {"ekorre": 0, "nekad": 0}
+        self.recent: deque = deque(maxlen=WINDOW)   # de senaste tittarna: "ekorre", "nekad" eller None
+        self.cam2_votes: deque = deque(maxlen=10)   # (monotonic, poäng) för tittar från kamera 2 som inte räknats än
+        self.cam2_used = 0                          # tittar från kamera 2 som räknats, för adminvyn
+        self.last_sq: tuple | None = None           # (monotonic, fyndet, (fynd, bild, tid)) senaste ekorren i kamera 1
         self.busy_until = 0.0         # under en pågående visning tittar vakten inte
         self.last_feed = -1e9
         self.fed_today = 0
@@ -52,6 +64,8 @@ class Guard:
         self.last_event = ""
         self.seconds_per_look = None
         self.model_name = None
+        self.checker = None           # Ekorrkoll (detect.SquirrelCheck), laddas när metoden väljs
+        self.checker_error = ""
         threading.Thread(target=self._run, name="vakt", daemon=True).start()
 
     @property
@@ -62,6 +76,20 @@ class Guard:
         """Senaste kamerabilden. Vakten tar den när den hinner."""
         self.frame, self.frame_t = rgb, time.time()
 
+    def cam2_look(self, score) -> None:
+        """Servern såg Lennart i kamera 2 (kommandot cam2_look)."""
+        try:
+            self.cam2_votes.append((time.monotonic(), float(score)))
+        except (TypeError, ValueError):
+            pass
+
+    def _cam2_vote(self) -> float | None:
+        """Ta en titt från kamera 2 som inte räknats än och är färsk nog, eller None."""
+        now = time.monotonic()
+        while self.cam2_votes and now - self.cam2_votes[0][0] > CAM2_HOLD_S:
+            self.cam2_votes.popleft()
+        return self.cam2_votes.popleft()[1] if self.cam2_votes else None
+
     def info(self) -> str:
         if not self.active:
             if self.look_always() and self.seconds_per_look:
@@ -71,9 +99,14 @@ class Guard:
             return f"Igenkänningen fungerar inte: {self.error}"
         if self.detector is None:
             return "Igenkänningen startar"
-        parts = [f"Igenkänningen är på ({self.model_name})"]
+        parts = [f"Igenkänningen är på ({self.model_name}"
+                 + (" + ekorrkoll" if self.device.get("recog_method", "ekorrkoll") == "ekorrkoll" and self.checker else "") + ")"]
+        if self.device.get("recog_method", "ekorrkoll") == "ekorrkoll" and self.checker_error:
+            parts.append(f"ekorrkollen saknas: {self.checker_error}")
         if self.seconds_per_look:
             parts.append(f"{self.seconds_per_look:.1f} s per bild")
+        if self.cam2_used:
+            parts.append(f"tittar från kamera 2: {self.cam2_used}")
         parts.append(f"nötter i dag {self.fed_today} av {self.device.get('guard_max_per_day', 20)}")
         if self.last_event:
             parts.append(f"senast: {self.last_event}")
@@ -163,13 +196,25 @@ class Guard:
             print(f"Vakten: modellen kunde inte laddas: {self.error}", flush=True)
             return False
 
+    def _checker(self):
+        """Klassificeraren för metoden ekorrkoll. Saknas den gäller resten av metoden ändå."""
+        if self.checker is None and not self.checker_error:
+            try:
+                from detect import SquirrelCheck
+                self.checker = SquirrelCheck(threads=2)
+                print("Vakten: ekorrkollen är laddad", flush=True)
+            except Exception as e:
+                self.checker_error = f"{type(e).__name__}: {e}"[:150]
+                print(f"Vakten: ekorrkollen kunde inte laddas: {self.checker_error}", flush=True)
+        return self.checker
+
     def _run(self) -> None:
         while True:
             started = time.monotonic()
             frame, frame_t = self.frame, self.frame_t
             deciding = self.active and started >= self.busy_until
             if frame is None or not (deciding or self.look_always()):
-                self.streak = {"ekorre": 0, "nekad": 0}
+                self.recent.clear()
                 time.sleep(0.3)
                 continue
             if not self._load():
@@ -181,6 +226,17 @@ class Guard:
                 self.error = f"{type(e).__name__}: {e}"[:150]
                 time.sleep(5)
                 continue
+            # Ekorrkoll: en andra bedömning av djurrutorna, hela bilden och mitten (detect.py).
+            frame_check = 0.0
+            if self.device.get("recog_method", "ekorrkoll") == "ekorrkoll":
+                from detect import as_squirrels
+                checker = self._checker()
+                if checker is not None:
+                    try:
+                        frame_check = checker.check(frame, found)
+                    except Exception as e:
+                        print(f"Vakten: ekorrkollen misslyckades: {type(e).__name__}: {e}", flush=True)
+                as_squirrels(found, self.device)
             self.error = ""
             self.seconds_per_look = time.monotonic() - started
             if self.on_look:
@@ -190,11 +246,12 @@ class Guard:
                     print(f"Vakten: rutorna kunde inte skickas vidare: {type(e).__name__}: {e}", flush=True)
             if not deciding:
                 # Bara rutor: under en pågående visning, eller när skärmläget inte är Igenkänning.
-                self.streak = {"ekorre": 0, "nekad": 0}
+                self.recent.clear()
+                self.cam2_votes.clear()
                 time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
                 continue
             from detect import judge
-            j = judge(found, self.device)       # metoden väljs i adminvyn (recog_method)
+            j = judge(found, self.device, frame_check)       # metoden väljs i adminvyn (recog_method)
             squirrel, squirrel_ok = j["squirrel"], j["squirrel_ok"]
             other_group, other, other_ok = j["other_group"], j["other"], j["other_ok"]
             # Rutorna till loggen på lennart.cam: den troligaste ekorren och det säkraste andra djuret.
@@ -203,16 +260,41 @@ class Guard:
             if sq:
                 top = max(sq, key=lambda d: d.get("squirrel", d["score"]))
                 best_item["ekorre"] = {**top, "class": "Squirrel", "group": "ekorre", "score": squirrel}
+            if "ekorre" not in best_item and squirrel_ok:
+                # Ekorrkollen såg en ekorre i bildens mitt utan att YOLO ritade någon ruta: mitten blir rutan.
+                h, w = frame.shape[:2]
+                side = min(w, h) * 0.75
+                best_item["ekorre"] = {"class": "Squirrel", "group": "ekorre", "score": squirrel,
+                                       "box": [(w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2]}
             others = [d for d in found if d["group"] == other_group]
             if others:
                 best_item[other_group] = max(others, key=lambda d: d["score"])
-            self.streak["ekorre"] = self.streak["ekorre"] + 1 if squirrel_ok else 0
-            self.streak["nekad"] = self.streak["nekad"] + 1 if other_ok and not squirrel_ok else 0
-            if self.streak["ekorre"] >= CONFIRM:
-                self.streak = {"ekorre": 0, "nekad": 0}
-                self._granted(squirrel, best_item.get("ekorre"), (found, frame, frame_t))
-            elif self.streak["nekad"] >= CONFIRM:
-                self.streak = {"ekorre": 0, "nekad": 0}
+            look = (found, frame, frame_t)
+            if "ekorre" in best_item and squirrel_ok:
+                self.last_sq = (time.monotonic(), best_item["ekorre"], look)
+            # Kamera 2: såg servern Lennart där räknas det som en ekorretitt, om kamera 1 inte redan såg honom.
+            via_cam2 = False
+            if not squirrel_ok:
+                cam2_score = self._cam2_vote()
+                if cam2_score is not None:
+                    squirrel_ok, via_cam2 = True, True
+                    squirrel = max(squirrel, cam2_score)
+                    self.cam2_used += 1
+            self.recent.append("ekorre" if squirrel_ok else "nekad" if other_ok else None)
+            if self.recent.count("ekorre") >= CONFIRM:
+                self.recent.clear()
+                self.cam2_votes.clear()
+                item, used = best_item.get("ekorre") if not via_cam2 else None, look
+                if item is None and self.last_sq and time.monotonic() - self.last_sq[0] < SQ_LOOK_HOLD_S:
+                    _, item, used = self.last_sq          # kamera 1 såg honom nyss: använd den bilden
+                if item is None:
+                    # Bara kamera 2 såg honom. Kamera 1:s bild används i loggen, utan ruta, märkt "CAM 02".
+                    item = {"class": "Squirrel", "group": "ekorre", "score": squirrel, "box": [0, 0, 1, 1], "via": "cam2"}
+                elif via_cam2:
+                    item = {**item, "via": "cam2"}
+                self._granted(squirrel, item, used)
+            elif self.recent.count("nekad") >= CONFIRM:
+                self.recent.clear()
                 self._denied(other_group, other, best_item.get(other_group), (found, frame, frame_t))
             spare = INTERVAL_S - (time.monotonic() - started)
             if spare > 0:

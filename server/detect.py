@@ -44,6 +44,19 @@ CONF_THRESHOLD = 0.25   # lägsta sannolikhet för att en ruta ska räknas
 IOU_THRESHOLD = 0.45    # så mycket två rutor får överlappa innan den svagare kastas
 SQUIRREL_KEEP = 0.10    # rutor där ekorren har minst så här mycket behålls, även om en annan klass vann
 
+# ---------- Ekorrkoll: en andra bedömning (metoden "ekorrkoll", sedan 2026-11-29) ----------
+# En liten bildklassificerare (MobileNetV2, ImageNet, från ONNX Model Zoo, Apache-2.0) tittar på
+# djurens rutor, på hela bilden och på bildens mitt, och ger en egen ekorrpoäng. Den hittar ofta
+# ekorrar som YOLO är osäker på eller tar för blomkrukor.
+CHECK_MODEL = MODEL_DIR / "mobilenetv2-12.onnx"
+# ImageNet-klasser som räknas som ekorre: fox squirrel (335) och wood rabbit (330), som klassificeraren
+# ofta blandar ihop med ekorrar. Kaniner har inte setts vid stationen [antagande].
+CHECK_CLASSES = (335, 330)
+CHECK_FRAME_MIN = 0.50  # utan djurruta från YOLO måste klassificeraren vara så här säker på hela bilden eller mitten
+# Rutor som räknas som ekorre med ekorrkoll: det har aldrig kommit hundar eller katter till stationen
+# (Marcus 2026-11-29), så tror modellen att det är en katt är det nog Lennart.
+CANDIDATES = {"Cat", "Dog", "Animal", "Mammal"}
+
 # Open Images-klasser grupperade efter vad stationen behöver veta.
 GROUPS = {
     "ekorre": {"Squirrel"},
@@ -129,21 +142,84 @@ class Detector:
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
 
 
-def judge(found: list[dict], cfg: dict) -> dict:
+class SquirrelCheck:
+    """Ekorrkoll: klassificeraren som ger en andra ekorrpoäng. Se CHECK_MODEL ovan."""
+
+    MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+    STD = np.array([0.229, 0.224, 0.225], np.float32)
+
+    def __init__(self, path: Path = CHECK_MODEL, threads: int | None = None) -> None:
+        import onnxruntime as ort
+        options = ort.SessionOptions()
+        if threads:
+            options.intra_op_num_threads = threads
+        self.session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
+        self.input_name = self.session.get_inputs()[0].name
+
+    def _score(self, crop: Image.Image) -> float:
+        a = (np.asarray(crop.convert("RGB").resize((224, 224), Image.BILINEAR), np.float32) / 255 - self.MEAN) / self.STD
+        z = self.session.run(None, {self.input_name: a.transpose(2, 0, 1)[None]})[0][0]
+        p = np.exp(z - z.max())
+        p /= p.sum()
+        return round(float(sum(p[i] for i in CHECK_CLASSES)), 3)
+
+    def check(self, rgb: np.ndarray, found: list[dict]) -> float:
+        """Ge varje djurruta (utom fåglar) en ekorrpoäng i d["check"]. Returnerar den högsta poängen för
+        hela bilden och bildens mitt (75 %), som fångar ekorrar som YOLO inte ritat någon ruta runt."""
+        image = Image.fromarray(rgb)
+        w, h = image.size
+        for d in found:
+            if d["group"] in ("ekorre", "annat djur") or d["class"] in CANDIDATES:
+                x1, y1, x2, y2 = d["box"]
+                mx, my = (x2 - x1) * 0.1, (y2 - y1) * 0.1
+                box = (max(0, int(x1 - mx)), max(0, int(y1 - my)), min(w, int(x2 + mx)), min(h, int(y2 + my)))
+                if box[2] - box[0] >= 16 and box[3] - box[1] >= 16:
+                    d["check"] = self._score(image.crop(box))
+        side = int(min(w, h) * 0.75)
+        middle = image.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
+        return max(self._score(image), self._score(middle))
+
+
+def squirrel_score(d: dict, method: str) -> float:
+    """Hur mycket en ruta räknas som ekorre med metoden."""
+    own = d.get("squirrel", d["score"] if d["group"] == "ekorre" else 0.0)
+    if method != "ekorrkoll":
+        return own
+    return max(own, d.get("check", 0.0), d["score"] if d["class"] in CANDIDATES else 0.0)
+
+
+def as_squirrels(found: list[dict], cfg: dict) -> None:
+    """Med ekorrkoll: rutor som räknas som ekorre visas som ekorre (LENNART · EKORRE) på lennart.cam
+    och i loggen, med den poäng som avgjorde. Modellens egen gissning sparas i "seen_as"."""
+    if cfg.get("recog_method", "ekorrkoll") != "ekorrkoll":
+        return
+    least = cfg.get("recog_squirrel_min_pct", 25) / 100
+    for d in found:
+        sq = squirrel_score(d, "ekorrkoll")
+        if sq >= least and d["group"] != "ekorre":
+            d["seen_as"] = d["class"]
+            d.update({"class": "Squirrel", "group": "ekorre", "score": round(sq, 3), "squirrel": round(sq, 3)})
+        elif d["group"] == "ekorre":
+            d["score"] = d["squirrel"] = round(max(d["score"], sq), 3)
+
+
+def judge(found: list[dict], cfg: dict, frame_check: float = 0.0) -> dict:
     """Vad en titt betyder för vakten, enligt metoden i adminvyn. Används av guard.py och av utvärderingen.
 
     - "topp": en ruta räknas som ekorre bara om modellens högsta klass är Squirrel (som från början).
     - "ekorrpoang": ekorrens egen poäng i varje ruta räknas, även när till exempel katt vann.
       En sådan ruta räknas då inte heller som "annat djur", så den ger aldrig ACCESS DENIED.
+    - "ekorrkoll": som ekorrpoäng, men även klassificerarens poäng (SquirrelCheck, frame_check för hela
+      bilden och mitten) räknas, och katt, hund och allmänna djurrutor räknas som ekorre.
     """
-    method = cfg.get("recog_method", "topp")
-    squirrel_min = (cfg.get("recog_squirrel_min_pct", 25) if method == "ekorrpoang"
+    method = cfg.get("recog_method", "ekorrkoll")
+    squirrel_min = (cfg.get("recog_squirrel_min_pct", 25) if method in ("ekorrpoang", "ekorrkoll")
                     else cfg.get("guard_squirrel_pct", 50)) / 100
     best: dict[str, float] = {}
-    squirrel = 0.0
+    squirrel = frame_check if method == "ekorrkoll" and frame_check >= CHECK_FRAME_MIN else 0.0
     for d in found:
-        if method == "ekorrpoang":
-            sq = d.get("squirrel", d["score"] if d["group"] == "ekorre" else 0.0)
+        if method in ("ekorrpoang", "ekorrkoll"):
+            sq = squirrel_score(d, method)
             squirrel = max(squirrel, sq)
             if sq >= squirrel_min:
                 continue              # en möjlig ekorre räknas inte som annat djur
@@ -228,10 +304,10 @@ def frame_verdict(j: dict) -> str:
     return "människa" if j["person"] else "tomt"
 
 
-def clip_verdict(frames: list[str]) -> str:
-    """Som vakten: två bilder i rad krävs. Ekorre går före allt annat."""
+def clip_verdict(frames: list[str], need: int = 2, window: int = 3) -> str:
+    """Som vakten: samma sak i två av tre bilder i följd (guard.py). Ekorre går före allt annat."""
     for wanted in ("ekorre", "fågel", "annat djur", "människa"):
-        if any(a == b == wanted for a, b in zip(frames, frames[1:])):
+        if any(frames[max(0, i - window + 1):i + 1].count(wanted) >= need for i in range(len(frames))):
             return wanted
     return "tomt"
 

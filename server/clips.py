@@ -32,7 +32,7 @@ LABELS = {
 ID_PATTERN = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{4}$")
 MAX_CLIP_BYTES = 95 * 1024 * 1024    # under Cloudflares gräns på 100 MB per anrop
 MAX_THUMB_BYTES = 512 * 1024
-META_FIELDS = {"started": str, "duration_s": (int, float), "frames": int, "fps": int,
+META_FIELDS = {"started": str, "started_ts": (int, float), "duration_s": (int, float), "frames": int, "fps": int,
                "width": int, "height": int, "peak_motion": (int, float), "brightness": (int, float)}
 
 
@@ -129,6 +129,24 @@ class ClipStore:
             meta["labeled"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) if label else None
             self._write_meta(clip_id, meta)
         return meta
+
+    def fix_cam2_lag(self, lag_s: float) -> int:
+        """Kamera 2:s klipp före 2026-11-30 fick klockslaget som starttid, men bilden togs ca lag_s
+        tidigare (CAM2_LAG_S i cam2.py). Sätt en rättad exakt starttid en gång och märk klippet."""
+        from datetime import datetime
+        fixed = 0
+        with self.lock:
+            for meta in self.list():
+                if meta.get("camera") != "kamera2" or "lag_s" in meta or not meta.get("started") or not meta.get("id"):
+                    continue
+                try:
+                    t = datetime.fromisoformat(meta["started"].replace("Z", "+00:00")).timestamp()
+                except ValueError:
+                    continue
+                meta.update({"started_ts": round(t - lag_s, 3), "lag_s": lag_s})
+                self._write_meta(meta["id"], meta)
+                fixed += 1
+        return fixed
 
     def set_extra(self, clip_id: str, extra: dict) -> None:
         """Extra uppgifter om ett klipp, t.ex. vilken kamera och vilket klipp det hör ihop med."""
