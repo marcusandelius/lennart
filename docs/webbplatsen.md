@@ -204,8 +204,10 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 
 **Loggen i pass** (sedan 2026-12-02): besök med högst 15 minuter mellan sig samlas i ett pass. Har passet fler än fyra besök visas de fyra senaste, plus incidenter, namngivna och utvalda besök, och resten fälls ut med **Visa alla N besök**. Pass med minst tre besök får en rubrik, till exempel *PASS 09.14–10.01 · 17 besök* (`logPage` i `server/static/lss.js`).
 
-**Startsidan på datorn** (sedan 2026-12-02): Briefing, Nötter i dag och Incidentloggen ligger under Besökare i vänstra spalten (`.today` i `live.html`). På mobilen kommer de i samma ordning som förut.
+**Startsidan på datorn** (sedan 2026-12-02): under livebilden kommer Briefing, sedan Besökare, sedan Nötter i dag och Incidentloggen (`#briefingbox` och `.today` i `live.html`). På mobilen kommer de i samma ordning som förut.
 
 **Strypningen** (för låg spänning hos Pi:n) visas bara i kontrollrummet sedan 2026-12-02, inte på Om Lennart och inte i `/api/status`.
 
 **Flest samtidigt** nollställdes en gång 2026-12-02 (`peak_rev` i `server/stats.py`): rekordet 33 kom från tiden då omladdningar räknades som nya besökare. Det mäts om från början.
+
+**Huset i 3D, styrningen** (sedan 2026-12-02): taket lyfts 260 mm (förut 130), och vyn följer med uppåt och lite bakåt så att både taket och huset syns. Högerklick och dra, Shift och dra, eller två fingrar flyttar huset i bilden. Återställ tar tillbaka startvyn (`server/static/house3d.js`).

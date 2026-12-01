@@ -137,7 +137,8 @@ function house3d() {
 
     const camera = new THREE.PerspectiveCamera(32, 1.5, 10, 6000);
     // Startvinkeln: framifrån, lite ovanifrån, så att skärmen, kameran och luckan syns direkt.
-    const target = new THREE.Vector3(0, 100, 0);
+    const TARGET0 = new THREE.Vector3(0, 100, 0);
+    const target = TARGET0.clone();
     const START = { th: 0.12, ph: 1.3, r: 800 };
     const view = { ...START };
     let auto = !calm, dirty = true, roofUp = 0, roofGoal = 0;
@@ -155,22 +156,40 @@ function house3d() {
     }
     new ResizeObserver(resize).observe(canvas);
 
-    // ---------- styrning: dra, scrolla och nyp ----------
+    // ---------- styrning: dra, scrolla och nyp. Högerklick (eller Shift) och dra, eller två fingrar, flyttar ----------
     const pointers = new Map();
-    let pinch = 0;
+    let pinch = 0, mid = null, panning = false;
     const stop = () => { auto = false; };
-    canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); stop(); });
-    canvas.addEventListener("pointerup", e => { pointers.delete(e.pointerId); pinch = 0; });
-    canvas.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); pinch = 0; });
+    // Flytta det kameran tittar på, i bildens plan: dx och dy i skärmpixlar, så att huset följer musen.
+    const right = new THREE.Vector3(), up = new THREE.Vector3();
+    function pan(dx, dy) {
+      camera.updateMatrixWorld();
+      right.setFromMatrixColumn(camera.matrixWorld, 0); up.setFromMatrixColumn(camera.matrixWorld, 1);
+      const k = 2 * view.r * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (canvas.clientHeight || 1);
+      target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+      target.set(Math.min(400, Math.max(-400, target.x)), Math.min(500, Math.max(-100, target.y)), Math.min(400, Math.max(-400, target.z)));
+    }
+    canvas.addEventListener("contextmenu", e => e.preventDefault());   // högerklick flyttar i stället för att visa en meny
+    canvas.addEventListener("pointerdown", e => {
+      canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); stop();
+      panning = e.button === 2 || e.shiftKey;
+    });
+    const up_ = e => { pointers.delete(e.pointerId); pinch = 0; mid = null; panning = false; };
+    canvas.addEventListener("pointerup", up_);
+    canvas.addEventListener("pointercancel", up_);
     canvas.addEventListener("pointermove", e => {
       if (!pointers.has(e.pointerId)) return;
       const [x0, y0] = pointers.get(e.pointerId);
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
       if (pointers.size === 2) {
+        // Två fingrar: nyp för att zooma, och flytta båda för att flytta huset.
         const [a, b] = [...pointers.values()];
-        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         if (pinch) view.r = Math.min(1500, Math.max(380, view.r * pinch / d));
-        pinch = d;
+        if (mid) pan(m[0] - mid[0], m[1] - mid[1]);
+        pinch = d; mid = m;
+      } else if (panning) {
+        pan(e.clientX - x0, e.clientY - y0);
       } else {
         view.th -= (e.clientX - x0) * 0.008;
         view.ph = Math.min(1.5, Math.max(0.25, view.ph - (e.clientY - y0) * 0.006));
@@ -191,7 +210,7 @@ function house3d() {
       roofGoal = roofGoal ? 0 : 1;
       roofBtn.setAttribute("aria-pressed", String(!!roofGoal)); dirty = true;
     });
-    resetBtn.addEventListener("click", () => { Object.assign(view, START); auto = !calm; roofGoal = 0; roofBtn.setAttribute("aria-pressed", "false"); dirty = true; });
+    resetBtn.addEventListener("click", () => { Object.assign(view, START); target.copy(TARGET0); auto = !calm; roofGoal = 0; roofBtn.setAttribute("aria-pressed", "false"); dirty = true; });
 
     // ---------- ritningen: bara när något ändras och när huset syns ----------
     let visible = true;
@@ -201,8 +220,11 @@ function house3d() {
       if (!visible || document.hidden) return;
       if (auto) { view.th += 0.0035; dirty = true; }
       if (Math.abs(roofUp - roofGoal) > 0.001) {
-        roofUp += (roofGoal - roofUp) * (calm ? 1 : 0.12);
-        for (const m of roof) m.position.z = roofUp * 130;     // i modellens mm, Z uppåt
+        const step = (roofGoal - roofUp) * (calm ? 1 : 0.12);
+        roofUp += step;
+        for (const m of roof) m.position.z = roofUp * 260;     // i modellens mm, Z uppåt (130 före 2026-12-02)
+        // Taket lyfts högt, så vyn följer med: lite uppåt och lite längre bort, så att både taket och huset syns.
+        target.y += step * 170; view.r = Math.min(1500, Math.max(380, view.r + step * 300));
         dirty = true;
       }
       if (!dirty) return;

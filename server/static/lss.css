@@ -201,12 +201,13 @@ button { font:inherit; color:inherit; }
 .extra { display:flex; flex-direction:column; gap:.8rem; }
 @media (min-width:900px) {
   /* 2026-12-02: dagens läge (.today) under Besökare till vänster, så att vänsterspalten inte står tom. */
-  .live-grid { grid-template-columns:minmax(0, 1.7fr) minmax(320px, 1fr); grid-template-rows:auto auto 1fr; grid-template-areas:"mon side" "extra side" "today side";
+  .live-grid { grid-template-columns:minmax(0, 1.7fr) minmax(320px, 1fr); grid-template-rows:auto auto auto 1fr; grid-template-areas:"mon side" "brief side" "extra side" "today side";
                gap:1.25rem; align-items:start; padding-top:1.25rem; }
   .live-grid .mainc { grid-area:mon; }
   .live-grid .side { grid-area:side; }
   .live-grid .extra { grid-area:extra; }
   .live-grid .today { grid-area:today; }
+  .live-grid #briefingbox { grid-area:brief; margin:0; }
 }
 .today { display:flex; flex-direction:column; gap:.8rem; }
 .side { display:flex; flex-direction:column; gap:.8rem; }
