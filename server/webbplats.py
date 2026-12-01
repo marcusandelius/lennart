@@ -30,7 +30,7 @@ REPO_URL = "https://github.com/marcusandelius/lennart"
 # Länken till trailern (publicerad 2026-11-30). Tom = platshållaren KOMMER SNART.
 TRAILER_URL = "https://youtu.be/sU3NMdMlPzM"
 # Händelsen i loggen där Lennart bänder upp luckan (id ur adressen /logg/<id>). Tom = ingen video i avsnittet.
-LUCKA_EVENT = "0b39613b9b4326c1"
+LUCKA_EVENT = "63bbc6295d8ce50f"
 
 ROUTES = {
     "live": {"sv": "/", "en": "/en"},

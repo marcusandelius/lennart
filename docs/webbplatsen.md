@@ -190,6 +190,6 @@ Kamera 1 och 2 spelas som två separata HLS-strömmar, och varje ström ligger o
 
 Avsnittet "Incident: luckan" förklarar varför luckan byttes: problemet med listen, före och efter i 3D (`server/static/lucka/fore.jpg` och `efter.jpg`), ett snitt genom framkanten före och efter, och de fyra delarna i lösningen. Snitten är riktiga snitt ur 3D-filerna och skapas med `tools/lucka_snitt.py` till `server/lucka_snitt.py`.
 
-- **Video:** `LUCKA_EVENT` i `server/webbplats.py` är id:t på händelsen i loggen där Lennart bänder upp luckan (adressen `/logg/<id>`), sedan 2026-12-01 `0b39613b9b4326c1`. Videon från kamera 2, som ser luckan från sidan, visas överst med en länk till rapporten. Tomt = ingen video.
+- **Video:** `LUCKA_EVENT` i `server/webbplats.py` är id:t på händelsen i loggen där Lennart bänder upp luckan (adressen `/logg/<id>`), sedan 2026-12-01 `63bbc6295d8ce50f`. Videon från kamera 2, som ser luckan från sidan, visas överst med en länk till rapporten. Tomt = ingen video.
 - **Status:** texten `d_lucka_status_text` (och `d_lucka_tag`) ändras när luckan är utskriven och provad.
 
