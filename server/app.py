@@ -153,7 +153,7 @@ _wifi: dict = {}                    # stationens senaste wifirapport, bara för 
 settings = Settings(DATA_DIR)
 relay = LiveRelay(settings)
 clips = ClipStore(DATA_DIR)
-stats = ViewerStats(DATA_DIR)
+stats = ViewerStats(DATA_DIR, secret=DEVICE_TOKEN)   # nyckeln gör dygnets besökarkoder stabila över omstarter
 hls = HlsRelay()
 still1, still2 = StillCache(), StillCache()   # stillbilder för skärmar med en videoavkodare (server/stills.py)
 sightings = SightingStore()
@@ -491,7 +491,9 @@ class Handler(BaseHTTPRequestHandler):
             sid = parse_qs(urlparse(self.path).query).get("s", [None])[0]
             if hls.seen(sid):
                 stats.session(sid)
-                stats.visitor(self._client_ip(), self.headers.get("User-Agent", ""))
+                ua = self.headers.get("User-Agent", "")
+                if not BOT_UA.search(ua) and not self._admin_ok():
+                    stats.visitor(self._client_ip(), ua)
             stats.viewers(relay.viewers + hls.viewer_count())
             self._send(200, hls.playlist().encode(), "application/vnd.apple.mpegurl", "no-cache, no-store")
         elif path == "/hls/still.jpg":
@@ -757,7 +759,7 @@ class Handler(BaseHTTPRequestHandler):
             # unika besökare räknas även när livebilden inte startar (2026-12-01). Samma engångskod per dygn som
             # förut. Sökrobotar och förhandsvisningar (de flesta kör inte JavaScript) räknas inte.
             ua = self.headers.get("User-Agent", "")
-            if not BOT_UA.search(ua):
+            if not BOT_UA.search(ua) and not self._admin_ok():      # inloggad admin räknas inte (2026-12-02)
                 stats.visitor(self._client_ip(), ua)
             self._send(204, b"", "text/plain; charset=utf-8")
         elif path == "/api/vote-click":

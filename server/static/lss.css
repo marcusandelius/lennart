@@ -543,7 +543,7 @@ a.trailer:hover { border-color:var(--green); }
 
 /* ---------- loggen som kort (2026-11-30) ---------- */
 .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:.8rem; list-style:none; margin:0; padding:0; }
-@media (max-width:560px) { .cards { grid-template-columns:1fr 1fr; gap:.55rem; } }
+@media (max-width:560px) { .cards { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.55rem; } }   /* lika breda kort, även med långa namn */
 .evcard { display:flex; flex-direction:column; height:100%; border-radius:10px; overflow:hidden; text-decoration:none; font-family:var(--mono);
   background:var(--green-row); border:1px solid var(--green-row-line); color:#D4F2DF; transition:border-color .15s, transform .15s; }
 .evcard.denied { background:var(--red-row); border-color:var(--red-row-line); color:#F6DAD6; }
@@ -716,8 +716,18 @@ a.trailer:hover { border-color:var(--green); }
 .replay .rpcap { max-width:calc(100% - 16px - var(--rpbtn, 0px)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .replay .rpbadge { max-width:calc(100% - 16px - var(--rpbtn, 0px)); }
 
-/* Loggens pass (2026-12-02): täta besök samlas, och de äldre i ett långt pass fälls ut med en knapp. */
-.pass + .pass { margin-top:1rem; }
-.passhead { margin:0 0 .45rem; font-family:var(--mono); font-weight:700; font-size:.68rem; letter-spacing:.12em; color:var(--dim); }
-.passhead span { border-left:2px solid var(--green-line); padding-left:.5rem; }
+/* Loggen (2026-12-02): dagens rubrik stor med en linje under, och varje pass med en tydlig tidsrubrik.
+   Täta besök samlas i pass, och de äldre i ett långt pass fälls ut med en knapp. */
+.daygroup { margin-top:2.2rem; }
+.daygroup.hlstrip { margin-top:1.2rem; }
+.dayhead { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .7rem; margin:0 0 .9rem; padding-bottom:.45rem;
+  border-bottom:1px solid var(--line-2); font-family:var(--mono); }
+.dayname { font-size:1.2rem; font-weight:700; color:var(--bright); }
+.daydate { font-size:.85rem; color:var(--dim); }
+.dayhead .daysum { margin-left:auto; font-size:.78rem; color:var(--text); }
+.pass + .pass { margin-top:1.4rem; }
+.passhead { display:flex; align-items:center; gap:.6rem; margin:0 0 .55rem; font-family:var(--mono); }
+.passtime { display:inline-flex; align-items:center; gap:.45rem; font-size:.85rem; font-weight:700; color:var(--green); }
+.passtime::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 0 3px rgba(92,255,143,.15); }
+.passn { font-size:.78rem; color:var(--dim); }
 .passmore { margin-top:.6rem; width:100%; justify-content:center; }

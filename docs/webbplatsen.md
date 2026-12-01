@@ -202,7 +202,7 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 
 **Rubrik på meddelandet** (sedan 2026-12-01): i kontrollrummet väljs rubriken före meddelandet: Meddelande, Incident, Nyhet, Uppdatering eller Varning (på engelska Notice, Incident, News, Update, Warning). Incident och Varning visas i rött, de andra i gult (`site_notice_kind`).
 
-**Loggen i pass** (sedan 2026-12-02): besök med högst 15 minuter mellan sig samlas i ett pass. Har passet fler än fyra besök visas de fyra senaste, plus incidenter, namngivna och utvalda besök, och resten fälls ut med **Visa alla N besök**. Pass med minst tre besök får en rubrik, till exempel *PASS 09.14–10.01 · 17 besök* (`logPage` i `server/static/lss.js`).
+**Loggen i pass** (sedan 2026-12-02): besök med högst 15 minuter mellan sig samlas i ett pass. Har passet fler än fyra besök visas de fyra senaste, plus incidenter, namngivna och utvalda besök, och resten fälls ut med **Visa alla N besök**. Varje pass har en grön tidsrubrik, till exempel *Kl. 09.14–10.01 · 17 besök*, och varje dag en större rubrik med en linje under, datumet bredvid I dag och I går, och dagens summa till höger (`logPage` i `server/static/lss.js`).
 
 **Startsidan på datorn** (sedan 2026-12-02): under livebilden kommer Briefing, sedan Besökare, sedan Nötter i dag och Incidentloggen (`#briefingbox` och `.today` i `live.html`). På mobilen kommer de i samma ordning som förut.
 
@@ -211,3 +211,10 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 **Flest samtidigt** nollställdes en gång 2026-12-02 (`peak_rev` i `server/stats.py`): rekordet 33 kom från tiden då omladdningar räknades som nya besökare. Det mäts om från början.
 
 **Huset i 3D, styrningen** (sedan 2026-12-02): taket lyfts 260 mm (förut 130), och vyn följer med uppåt och lite bakåt så att både taket och huset syns. Högerklick och dra, Shift och dra, eller två fingrar flyttar huset i bilden. Återställ tar tillbaka startvyn (`server/static/house3d.js`).
+
+**Unika besökare, räkningen** (ändrad 2026-12-02):
+- Slumpvärdet för dygnets koder tas fram ur serverns hemliga nyckel (`LENNART_DEVICE_TOKEN`) och datumet, och dygnets koder sparas i `DATA_DIR/stats_today.json`. En omstart av servern (deploy) räknar därför inte samma besökare igen samma dygn. Före 2026-12-02 gjorde den det, så siffran är något för hög för dagar med många deployer, särskilt 1 december. Hur mycket går inte att räkna ut i efterhand.
+- Högst 5 besökare per IP-adress och dygn, så att ingen kan blåsa upp siffran genom att byta webbläsarnamn.
+- Inloggad admin räknas inte.
+- Filen innehåller inga IP-adresser, bara koder som inte går att räkna tillbaka utan nyckeln, och den ersätts vid midnatt.
+

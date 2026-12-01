@@ -852,8 +852,10 @@
     const PASS_GAP_S = 15 * 60, PASS_SHOW = 4;
     function passUpdate(p) {
       const items = [...p.ul.children], n = items.length;
-      p.head.hidden = n < 3;
-      if (n >= 3) p.head.firstChild.textContent = fmt(L.pass, { from: clock(p.first), to: clock(p.last) }) + " · " + (n === 1 ? L.sum_visit_one : fmt(L.sum_visits, { n }));
+      // Varje pass får en tidsrubrik (2026-12-02): klockslag först, antal besök efter, så att de syns tydligt mot dagens rubrik.
+      const same = clock(p.first) === clock(p.last);
+      p.head.querySelector(".passtime").textContent = same ? fmt(L.pass_one, { from: clock(p.first) }) : fmt(L.pass, { from: clock(p.first), to: clock(p.last) });
+      p.head.querySelector(".passn").textContent = n === 1 ? L.sum_visit_one : fmt(L.sum_visits, { n });
       items.forEach((li, i) => { li.hidden = !p.open && n > PASS_SHOW && i >= PASS_SHOW && !li.dataset.keep; });
       p.btn.hidden = n <= PASS_SHOW || items.every(li => !li.hidden && !p.open);
       p.btn.textContent = p.open ? L.pass_less : fmt(L.pass_more, { n });
@@ -898,7 +900,10 @@
           if (!g) {
             const sec = document.createElement("section");
             sec.className = "daygroup";
-            sec.innerHTML = `<h2 class="label">${esc(dayTitle(e.t))}<span class="daysum"></span></h2>`;
+            // Dagens rubrik: stor och tydlig, med datumet bredvid I dag och I går, och summeringen till höger.
+            const rel = [L.today, L.yesterday].includes(dayTitle(e.t));
+            sec.innerHTML = `<h2 class="dayhead"><span class="dayname">${esc(dayTitle(e.t))}</span>`
+              + `${rel ? `<span class="daydate">${esc(fDate.format(new Date(e.t * 1000)))}</span>` : ""}<span class="daysum"></span></h2>`;
             list.append(sec);
             g = { sec, pass: null, sum: sec.querySelector(".daysum"), v: 0, n: 0, d: 0 };
             groups.set(k, g);
@@ -907,7 +912,7 @@
           if (!g.pass || g.pass.first - e.t > PASS_GAP_S) {
             const box = document.createElement("div");
             box.className = "pass";
-            box.innerHTML = `<h3 class="passhead" hidden><span></span></h3><ul class="cards"></ul><button type="button" class="btn passmore" hidden></button>`;
+            box.innerHTML = `<h3 class="passhead"><span class="passtime"></span><span class="passn"></span></h3><ul class="cards"></ul><button type="button" class="btn passmore" hidden></button>`;
             g.sec.append(box);
             g.pass = { ul: box.querySelector("ul"), head: box.querySelector(".passhead"), btn: box.querySelector(".passmore"), first: e.t, last: e.t, open: false };
             const p = g.pass;

@@ -12,7 +12,12 @@ när någon sida på lennart.cam öppnas (/api/hello), förut bara när livebild
 med ett slumpvärde som bara finns i minnet och byts vid midnatt. Samma besökare samma dygn ger
 samma kod och räknas en gång. Koden går inte att räkna tillbaka till en IP-adress, och vid
 midnatt slängs både slumpvärdet och koderna. Den som kommer tillbaka en annan dag räknas igen.
-Startar servern om mitt på dagen (deploy) kan samma besökare räknas en gång till samma dygn.
+Sedan 2026-12-02 räknas samma besökare inte en gång till när servern startar om (deploy) mitt på dagen:
+slumpvärdet tas fram ur en hemlig nyckel på servern och datumet, och dygnets koder sparas i
+DATA_DIR/stats_today.json tills dygnet är slut. Koderna går fortfarande inte att räkna tillbaka till en
+IP-adress utan nyckeln, som inte finns i filen. En och samma IP-adress räknas som högst MAX_PER_IP besökare
+per dygn (till exempel flera telefoner i samma hem), så att ingen kan blåsa upp siffran genom att byta
+webbläsarnamn. Inloggad admin räknas inte (server/app.py).
 
 En visning är en sidvisning där livebilden startade. Den räknas fortfarande men visas inte. Sidan skickar med ett slumpat
 id som bara finns i sidans minne (inte i webbläsarens lagring), så att bilden kan
@@ -42,6 +47,7 @@ PRESENT_S = 25                # startsidan hör av sig var 10:e sekund; tyst lä
 # Gäller bara när inga unika besökare är sparade, alltså en gång.
 START_VISITORS = 10
 MAX_VISITORS_PER_DAY = 200000  # skydd för minnet; fler än så räknas inte samma dygn
+MAX_PER_IP = 5                 # högst så många besökare per IP-adress och dygn
 
 try:
     from zoneinfo import ZoneInfo
@@ -79,8 +85,11 @@ def _clean(raw: dict) -> dict:
 
 
 class ViewerStats:
-    def __init__(self, data_dir: str) -> None:
+    def __init__(self, data_dir: str, secret: str = "") -> None:
         self.path = Path(data_dir) / "stats.json"
+        self.today_path = Path(data_dir) / "stats_today.json"
+        self._secret = secret.encode()
+        self._ip_n: dict[bytes, int] = {}
         self.lock = threading.Lock()
         self.values = {"sessions": 0, "peak": 0, "peak_at": None, "since": _now(), "visitors": START_VISITORS, "visitors_since": _now()}
         self.fresh = True            # inga sparade siffror: ta gärna över stationens kopia
@@ -116,10 +125,39 @@ class ViewerStats:
             self._write()
 
     def _new_day(self) -> None:
-        """Nytt dygn: nytt slumpvärde, och koderna från i går glöms (anropas med låset taget)."""
+        """Nytt dygn: nytt slumpvärde, och koderna från i går glöms (anropas med låset taget).
+        Med en hemlig nyckel blir slumpvärdet detsamma hela dygnet även om servern startar om, och dygnets
+        koder läses in från stats_today.json. Utan nyckel är det slumpat och bara i minnet, som förut."""
         day = _day()
-        if day != self._salt_day:
-            self._salt_day, self._salt, self._seen, self._seen_vote = day, os.urandom(32), set(), set()
+        if day == self._salt_day:
+            return
+        self._salt_day, self._seen, self._seen_vote, self._ip_n = day, set(), set(), {}
+        if not self._secret:
+            self._salt = os.urandom(32)
+            return
+        self._salt = hmac.new(self._secret, f"lennart-besokare\n{day}".encode(), hashlib.sha256).digest()
+        try:
+            saved = json.loads(self.today_path.read_text())
+            if saved.get("day") == day:
+                self._seen = {bytes.fromhex(c) for c in saved.get("seen", [])}
+                self._seen_vote = {bytes.fromhex(c) for c in saved.get("seen_vote", [])}
+                self._ip_n = {bytes.fromhex(k): int(n) for k, n in saved.get("ip_n", {}).items()}
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+
+    def _write_today(self) -> None:
+        """Dygnets koder på disk, så att en omstart inte räknar någon två gånger. Bara med hemlig nyckel."""
+        if not self._secret:
+            return
+        try:
+            fd, tmp = tempfile.mkstemp(dir=self.today_path.parent)
+            with os.fdopen(fd, "w") as f:
+                json.dump({"day": self._salt_day, "seen": [c.hex() for c in self._seen],
+                           "seen_vote": [c.hex() for c in self._seen_vote],
+                           "ip_n": {k.hex(): n for k, n in self._ip_n.items()}}, f)
+            os.replace(tmp, self.today_path)
+        except OSError as e:
+            print(f"Dygnets besökarkoder kunde inte sparas: {e}", flush=True)
 
     def vote_click(self, ip: str, user_agent: str) -> None:
         """Någon klickade på Rösta på Lennart (startsidan, sedan 2026-11-30). Räknas totalt, per dygn och
@@ -137,6 +175,7 @@ class ViewerStats:
                 if code not in self._seen_vote and len(self._seen_vote) < MAX_VISITORS_PER_DAY:
                     self._seen_vote.add(code)
                     v["vote_unique"] = v.get("vote_unique", 0) + 1
+                    self._write_today()
             self.fresh = False
             self._write()
 
@@ -149,7 +188,12 @@ class ViewerStats:
             code = hmac.new(self._salt, f"{ip}\n{user_agent[:300]}".encode(), hashlib.sha256).digest()[:16]
             if code in self._seen or len(self._seen) >= MAX_VISITORS_PER_DAY:
                 return
+            ipc = hmac.new(self._salt, f"ip\n{ip}".encode(), hashlib.sha256).digest()[:12]
+            if self._ip_n.get(ipc, 0) >= MAX_PER_IP:
+                return
+            self._ip_n[ipc] = self._ip_n.get(ipc, 0) + 1
             self._seen.add(code)
+            self._write_today()
             self.values["visitors"] += 1
             self.fresh = False
             self._write()
