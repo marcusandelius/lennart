@@ -114,6 +114,8 @@ Titta när skivan står still uppe: hålet ska ligga mitt över utfallet. Vinkla
 
 ### Luckan
 
+**Håll luckan stängd** (sedan 2026-12-01, på från början): i stängt läge behåller luckservot signalen och håller emot med full kraft, i stället för att släppas efter en sekund. Ett släppt MG90S håller nästan inte emot alls, och Lennart bände upp luckan. Har luckan släppts i stängt läge, eller står i okänt läge efter en omstart, stängs den och hålls igen inom 30 sekunder. En lucka som öppnats med flit får stå. Spara det stängda läget precis där luckan når ramen, inte längre in, annars trycker servot mot ramen hela tiden och blir varmt. Inställningen finns i kontrollrummet under Luckan (`lucka_hold`, `pi/servo.py`).
+
 Servots vinklar säger inget om vilket håll som är öppet, eftersom det beror på hur servot sitter i luckan. Därför sparas luckans två lägen i fliken **Luckan**:
 
 1. Flytta luckan försiktigt med **−5°**, **−1°**, **+1°** och **+5°**. Reglaget börjar där stationen senast rapporterade luckan, så att första steget inte blir ett stort hopp.

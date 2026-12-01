@@ -78,6 +78,7 @@ DEFAULTS = {
     # Öppna och Stäng inte luckan.
     "lucka_closed_angle": 0,
     "lucka_open_angle": 0,
+    "lucka_hold": True,        # håll luckan stängd: servot behåller signalen i stängt läge (2026-12-01)
     "pick_angle": 0,        # plockläget: hålet längst ner i nöthögen
     "dispense_move_ms": 1500,  # så lång tid vridet tar, från plockläget till utfallet och lika lång tid tillbaka
     # Plockskivan kan drivas av ett 360°-servo. Det har ingen vinkel: pulsen styr fart och riktning,
@@ -143,7 +144,7 @@ LIMITS = {
 
 RECOG_MODELS = ("yolov8n-oiv7", "yolov8s-oiv7")   # ONNX-filer i pi/models, se docs/igenkanning.md
 STREAM_QUALITIES = ("auto", "720p", "540p", "360p", "360p-5")
-BOOL_KEYS = ("cam2_blur", "cam2_recog", "cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
+BOOL_KEYS = ("lucka_hold", "cam2_blur", "cam2_recog", "cam2_with_station", "cam2_motion", "cam2_public", "blur_people", "stream_enabled", "live_enabled", "recording_enabled", "doser_reverse", "lcd_glitch", "doser_alternate")
 DOSER_SERVOS = ("360", "vinkel")
 TEXT_KEYS = {"site_notice": 160}  # fritext och hur många tecken den får vara
 CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS, "rec_resolution": REC_RESOLUTIONS,
@@ -155,7 +156,7 @@ CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS
 DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
                "guard_cooldown_s", "guard_max_per_day", "camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
                "servo_min_us", "servo_max_us", "dispense_angle", "pick_angle", "dispense_move_ms",
-               "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle",
+               "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle", "lucka_hold",
                "recording_enabled", "rec_resolution", "rec_fps", "motion_sensitivity",
                "pre_roll_s", "post_roll_s", "max_clip_s", "min_brightness")
 
