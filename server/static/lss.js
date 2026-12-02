@@ -47,7 +47,8 @@
       + `<span class="what"><b>${esc(what)}</b><small>${e.incident ? `<i class="inctag">${esc(L.incident)}</i> ` : ""}${esc(ref)}</small></span>${chevron}</a></li>`;
   }
   // Ett kort i loggen (bara loggsidan): stor bild med AI-rutan, stämpel, klockslag och om klipp finns.
-  function cardHtml(e) {
+  // hl: kortet visas bland Highlights, med en gul ★ i stället för stämpeln (2026-12-02).
+  function cardHtml(e, hl = false) {
     const denied = e.kind === "denied";
     const who = denied ? e.who[lang].toUpperCase() : "LENNART";
     const ref = denied ? `${L.case} ${no4(e.no)}` : (e.nut ? L.nut : L.nonut);
@@ -62,8 +63,9 @@
     const pip = e.img2 ? `<span class="cardpip"><img src="${esc(e.img2)}" alt="" loading="lazy" width="480" height="270"><i>CAM 02</i></span>` : "";
     // Incidenten med luckan sticker ut: gul ram och märket INCIDENT (events.INCIDENT_EVENT).
     const inc = e.incident ? `<span class="cardinc">${esc(L.incident)}</span>` : "";
-    return `<li><a class="evcard ${denied ? "denied" : ""}${e.incident ? " incident" : ""}" href="${esc(caseUrl(e.id))}">`
-      + `<span class="cardimg">${img}${box}<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>${inc}`
+    const stamp = hl ? `<span class="cardstamp hlstar" aria-label="${esc(L.hl_title)}">★</span>` : `<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`;
+    return `<li><a class="evcard ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${hl ? " hl" : ""}" href="${esc(caseUrl(e.id))}">`
+      + `<span class="cardimg">${img}${box}${stamp}${inc}`
       + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
       // Har besöket fått ett namn står det överst, och vem det var flyttar ner till raden under (2026-12-01).
       + `<span class="cardmeta"><b>${esc(e.title || who)}</b><small>${e.title ? `${esc(who)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
@@ -881,7 +883,8 @@
           if (hl.events.length && kind === "") {
             const sec = document.createElement("section");
             sec.className = "daygroup hlstrip";
-            sec.innerHTML = `<h2 class="label">${esc(L.hl_title)}<a class="hlall" href="#">${esc(L.hl_all)} →</a></h2><ul class="cards">${hl.events.map(cardHtml).join("")}</ul>`;
+            sec.innerHTML = `<h2 class="hlhead"><span>★ ${esc(L.hl_title)}</span><a class="hlall" href="#">${esc(L.hl_all)} →</a></h2>`
+              + `<ul class="cards hlcards">${hl.events.map(e => cardHtml(e, true)).join("")}</ul>`;
             sec.querySelector(".hlall").addEventListener("click", ev => { ev.preventDefault(); $("filterfeatured").click(); });
             list.prepend(sec);
           }
@@ -889,7 +892,7 @@
         if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : kind === "featured" ? L.featured_empty : L.empty)}</p>`;
         if (kind === "featured") {
           // Highlights: en lista i vald ordning, inte grupperad per dag
-          if (r.events.length) list.innerHTML = `<ul class="cards featured">${r.events.map(cardHtml).join("")}</ul>`;
+          if (r.events.length) list.innerHTML = `<ul class="cards featured">${r.events.map(e => cardHtml(e, true)).join("")}</ul>`;
           more.hidden = true;
           loading = false;
           return;

@@ -731,3 +731,22 @@ a.trailer:hover { border-color:var(--green); }
 .passtime::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 0 3px rgba(92,255,143,.15); }
 .passn { font-size:.78rem; color:var(--dim); }
 .passmore { margin-top:.6rem; width:100%; justify-content:center; }
+
+/* Highlights (2026-12-02): en egen gul ram, så att de utvalda klippen skiljer sig från resten av loggen.
+   Korten har en gul ★ i stället för stämpeln och större namn. På mobilen en rad att svepa i sidled. */
+.daygroup.hlstrip { border:1px solid var(--amber-line); border-radius:var(--radius); padding:.9rem 1rem 1rem;
+  background:linear-gradient(180deg, var(--amber-bg), rgba(30,24,8,.25)); }
+.hlhead { display:flex; align-items:baseline; justify-content:space-between; gap:.8rem; margin:0 0 .8rem; font-family:var(--mono); }
+.hlhead span { font-size:1.05rem; font-weight:700; letter-spacing:.14em; color:var(--amber); }
+.hlhead .hlall { font-size:.78rem; color:var(--amber); }
+.evcard.hl { border-color:var(--amber-line); }
+.evcard.hl:hover { border-color:var(--amber); }
+.cardstamp.hlstar { background:var(--amber); color:#1E1808; font-size:.8rem; padding:.12rem .42rem; }
+.evcard.hl .cardinc { top:2.05rem; }
+.evcard.hl .cardmeta b { font-size:.9rem; color:var(--bright); }
+@media (max-width:560px) {
+  .hlcards { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:.6rem; padding-bottom:.4rem; margin:0 -1rem; padding-left:1rem; padding-right:1rem; scroll-padding-left:1rem; }
+  .hlcards > li { flex:0 0 72%; scroll-snap-align:start; }
+  .daygroup.hlstrip { padding:.8rem 1rem .7rem; }
+}
+
