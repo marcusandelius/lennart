@@ -223,6 +223,7 @@ button { font:inherit; color:inherit; }
 .briefing { display:flex; gap:.6rem; align-items:baseline; font-size:.95rem; }
 .briefing .label { flex:none; color:var(--green); }
 .stats3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.5rem; }
+.stats3.two { grid-template-columns:repeat(2, minmax(0, 1fr)); }   /* när Besökare nu är dold */
 .stat { border:1px solid var(--line); border-radius:8px; padding:.5rem .65rem .55rem; display:flex; flex-direction:column; gap:.1rem; min-width:0; }
 .stat .label { font-size:.6rem; letter-spacing:.12em; }
 .stat b { font-family:var(--mono); font-size:1.45rem; color:var(--bright); font-variant-numeric:tabular-nums; line-height:1.2; }

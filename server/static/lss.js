@@ -132,11 +132,15 @@
 
   // ---------- admin: syns bara för den som är inloggad ----------
   let adminCheck = null;
+  // Besökare nu visas för alla från så många besökare. Admin ser den alltid.
+  const NOW_MIN = 5;
+  let adminSeen = false;
   function isAdmin() {
     return adminCheck ||= fetch("/api/admin/session", { cache: "no-store" }).then(r => r.json()).then(s => !!s.admin).catch(() => false);
   }
   // Inloggad admin får en tydlig väg tillbaka till kontrollrummet. Andra ser bara låset i sidfoten.
   isAdmin().then(admin => {
+    adminSeen = admin;
     if (!admin) return;
     const chip = document.getElementById("adminchip"); if (chip) chip.hidden = false;
     const ver = document.getElementById("srvver"); if (ver) ver.hidden = false;   // versionen säger bara admin något
@@ -601,7 +605,12 @@
     }
     function showStats() {
       const st = live.stats || {};
-      $("st-now").textContent = num(live.online ?? live.viewers);
+      // Besökare nu syns för alla från NOW_MIN besökare, under det bara för inloggad admin (Marcus, 2026-12-02).
+      const nowN = live.online ?? live.viewers ?? 0;
+      $("st-now").textContent = num(nowN);
+      const showNow = nowN >= NOW_MIN || adminSeen;
+      $("st-nowbox").hidden = !showNow;
+      $("st-nowbox").parentElement.classList.toggle("two", !showNow);
       $("st-total").textContent = num(st.visitors || 0);
       $("st-peak").textContent = num(st.peak);
       $("st-note").textContent = st.visitors_since ? fmt(L.st_note, { since: fDateY.format(new Date(st.visitors_since)) }) : "";
