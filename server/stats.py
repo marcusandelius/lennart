@@ -217,10 +217,14 @@ class ViewerStats:
 
     def online_now(self) -> int:
         """Hur många som har startsidan öppen just nu (hört av sig de senaste PRESENT_S sekunderna)."""
+        return len(self.present_ids())
+
+    def present_ids(self) -> set[str]:
+        """Id:na för de sidor som är öppna just nu (startsidan och TV-läget). Bara i minnet."""
         with self.lock:
             now = time.time()
             self._present = {k: t for k, t in self._present.items() if now - t < PRESENT_S}
-            return len(self._present)
+            return set(self._present)
 
     def viewers(self, n: int) -> None:
         """Anropas när antalet tittare ändras. Sparar rekordet."""

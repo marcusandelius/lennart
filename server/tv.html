@@ -221,7 +221,8 @@
   let lastVersionCheck = 0;
   async function refresh() {
     try {
-      const [info, st] = await Promise.all([getJSON("/api/live/info"), getJSON("/api/status")]);
+      // TV-läget räknas som en besökare (s=), även när stationen vilar (2026-12-02).
+      const [info, st] = await Promise.all([getJSON(`/api/live/info?s=${sid}&t=${Date.now()}`), getJSON("/api/status")]);
       live = info; liveAt = Date.now();
       if (Date.now() - lastVersionCheck > 60000) {
         lastVersionCheck = Date.now();

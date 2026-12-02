@@ -104,6 +104,12 @@ class HlsRelay:
             self.viewers[sid] = now
             return new
 
+    def viewer_ids(self) -> set[str]:
+        """Id:na för spelarna som hämtat spellistan de senaste VIEWER_TTL_S sekunderna."""
+        with self.lock:
+            now = time.time()
+            return {k for k, t in self.viewers.items() if now - t < VIEWER_TTL_S}
+
     def viewer_count(self) -> int:
         with self.lock:
             now = time.time()

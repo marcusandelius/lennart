@@ -223,7 +223,10 @@ def live_info() -> dict:
     # viewers: de som ser HLS-strömmen plus reservbilden (MJPEG). online: Besökare nu, de som har startsidan
     # öppen (även under reprisen), eller tittarna om de är fler (till exempel en inbäddad ström).
     watching = info["viewers"] + hls.viewer_count()
-    online = stats.online_now()
+    # Besökare nu (2026-12-02): varje sida räknas en gång, oavsett om den hörs av via startsidans anrop, via
+    # videoströmmen eller båda. Förut var det det största av de två talen, så att en tittare som bara syntes i
+    # det ena (till exempel TV-läget) kunde försvinna ur siffran.
+    online = max(info["viewers"] + len(stats.present_ids() | hls.viewer_ids()), stats.online_now())
     stats.viewers(max(watching, online))   # Flest samtidigt: besökare på startsidan, eller tittare om fler
     return {**info, "viewers": watching, "online": max(watching, online), "hls": hls.info(), "stats": stats.snapshot(),
             # Kamera 2 visas som bild i bilden på startsidan när den sänder och admin har slagit på det.
