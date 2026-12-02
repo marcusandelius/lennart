@@ -761,3 +761,34 @@ a.trailer:hover { border-color:var(--green); }
 @media (prefers-reduced-motion: reduce) { .luckamore { animation:none; } }
 
 #luckan { scroll-margin-top:16px; }
+
+/* Spela dagen (2026-12-02): alla dagens klipp efter varandra i en ruta över loggen. */
+.playday { margin-left:.2rem; display:inline-flex; align-items:center; gap:.4rem; padding:.35rem .7rem; border-radius:999px; cursor:pointer;
+  font-family:var(--mono); font-weight:700; font-size:.74rem; letter-spacing:.06em; text-transform:uppercase;
+  background:var(--green); color:#04140A; border:0; }
+.playday:hover { background:#8DFFB0; }
+.playday[hidden] { display:none; }
+body.pdopen { overflow:hidden; }
+.pdbox { position:fixed; inset:0; z-index:60; background:rgba(2,6,4,.86); display:grid; place-items:center; padding:1rem; }
+.pdinner { width:min(1100px, 100%); max-height:100%; overflow:auto; background:var(--panel); border:1px solid var(--line-2); border-radius:var(--radius); padding:.8rem; }
+.pdhead { display:flex; align-items:baseline; gap:.7rem; margin-bottom:.6rem; font-family:var(--mono); }
+.pdhead b { color:var(--green); font-size:1rem; letter-spacing:.04em; }
+.pdday { color:var(--dim); font-size:.85rem; }
+.pdx { margin-left:auto; width:40px; height:40px; border-radius:8px; border:1px solid var(--line-2); background:transparent; color:var(--text); font-size:1.4rem; cursor:pointer; }
+.pdx:hover { border-color:var(--green); color:var(--green); }
+.pdplayer { position:relative; aspect-ratio:16 / 9; background:#020604; border-radius:8px; overflow:hidden; }
+.pdmain { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.pdplayer .osd { z-index:2; }
+.pdpip { position:absolute; top:8px; right:8px; width:32%; aspect-ratio:16/9; z-index:3; border:1px solid var(--green-line); border-radius:6px;
+  overflow:hidden; background:#020604; cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.55); }
+.pdpip[hidden] { display:none; }
+.pdpip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.pdpip .piplabel { position:absolute; left:4px; top:4px; z-index:2; font-family:var(--mono); font-weight:700; font-size:.62rem; letter-spacing:.06em;
+  color:var(--bright); background:rgba(6,18,11,.72); padding:1px 5px; }
+.pdmsg { position:absolute; inset:0; display:grid; place-items:center; margin:0; z-index:4; font-family:var(--mono); color:var(--text); text-align:center; padding:1rem; cursor:pointer; }
+.pdmsg[hidden] { display:none; }
+.pdctl { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .6rem; margin-top:.7rem; }
+.pdctl .btn { min-width:48px; justify-content:center; }
+.pdof { font-family:var(--mono); font-size:.85rem; color:var(--dim); }
+.pdcase { margin-left:auto; font-family:var(--mono); font-weight:700; font-size:.85rem; }
+@media (max-width:600px) { .pdpip { width:40%; } .pdbox { padding:.5rem; } .pdcase { margin-left:0; } }

@@ -862,6 +862,139 @@
   // =====================================================================
   // Loggen
   // =====================================================================
+  // ---------- Spela dagen (2026-12-02): alla dagens klipp efter varandra, äldst först ----------
+  // Varje klipp visas PD_LEN sekunder från PD_BEFORE sekunder före beslutet, som reprisen på startsidan.
+  // Kamera 2 i hörnet hålls i takt med den stora, och Ändra kameravinkel gäller resten av dagen.
+  const PD_BEFORE = 4, PD_LEN = 14;
+  async function dayEvents(k, newest) {
+    const out = [];
+    let before = newest + 0.001;
+    for (let i = 0; i < 20; i++) {
+      const r = await getJSON(`/api/events?limit=100&before=${before}`);
+      for (const e of r.events) if (dayKey(e.t) === k) out.push(e);
+      const last = r.events[r.events.length - 1];
+      if (!r.more || !last || dayKey(last.t) !== k) break;
+      before = last.t;
+    }
+    return out.filter(e => e.videos && Object.keys(e.videos).length && !e.blocked).reverse();
+  }
+  async function playDay(k, newest) {
+    const box = document.createElement("div");
+    box.className = "pdbox";
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", L.pd_title);
+    box.innerHTML = `<div class="pdinner">
+        <div class="pdhead"><b>${esc(L.pd_title)}</b><span class="pdday"></span><button type="button" class="pdx" aria-label="${esc(L.pd_close)}">×</button></div>
+        <div class="pdplayer"><video class="pdmain" muted playsinline preload="auto"></video>
+          <span class="osd tl pdlabel"></span>
+          <div class="pdpip" hidden><video muted playsinline preload="auto"></video><span class="piplabel"></span>
+            <button type="button" class="evangle">${ANGLE_SVG}<span class="long">${esc(L.angle_btn)}</span><span class="short">${esc(L.angle_short)}</span></button></div>
+          <p class="pdmsg">${esc(L.pd_loading)}</p>
+          <div class="rpbar" aria-hidden="true"><i class="pdbar"></i></div></div>
+        <div class="pdctl"><button type="button" class="btn pdprev" aria-label="${esc(L.pd_prev)}">⏮</button>
+          <button type="button" class="btn primary pdplay">${esc(L.pd_pause)}</button>
+          <button type="button" class="btn pdnext" aria-label="${esc(L.pd_next)}">⏭</button>
+          <span class="pdof"></span><a class="pdcase" href="#">${esc(L.replay_see)} →</a></div></div>`;
+    document.body.append(box);
+    document.body.classList.add("pdopen");
+    const q = sel => box.querySelector(sel);
+    const main = q(".pdmain"), pipBox = q(".pdpip"), pip = pipBox.querySelector("video"), bar = q(".pdbar"), msg = q(".pdmsg");
+    let list = [], idx = 0, swap = false, paused = false, rem = PD_LEN, endsAt = 0, timer = null, sync = null, token = 0, closed = false;
+    const label = c => L[c] || c.toUpperCase();
+    function close() {
+      closed = true; token++; clearTimeout(timer); clearInterval(sync);
+      for (const v of [main, pip]) { v.pause(); v.removeAttribute("src"); v.load(); }
+      box.remove(); document.body.classList.remove("pdopen"); removeEventListener("keydown", onKey);
+    }
+    function onKey(ev) {
+      if (ev.key === "Escape") close();
+      else if (ev.key === "ArrowRight") go(idx + 1);
+      else if (ev.key === "ArrowLeft") go(idx - 1);
+      else if (ev.key === " " && ev.target === document.body) { ev.preventDefault(); togglePause(); }
+    }
+    addEventListener("keydown", onKey);
+    q(".pdx").addEventListener("click", close);
+    box.addEventListener("click", ev => { if (ev.target === box) close(); });
+    q(".pdprev").addEventListener("click", () => go(idx - 1));
+    q(".pdnext").addEventListener("click", () => go(idx + 1));
+    q(".pdplay").addEventListener("click", togglePause);
+    let cur = { main: "cam1", other: null };
+    // Tid kvar av det här klippet: sparad när pausat, annars räknad från när det tar slut.
+    const remainingNow = () => paused ? rem : Math.max(1, (endsAt - Date.now()) / 1000);
+    // Ändra kameravinkel (i den lilla bilden): samma ögonblick, samma tid kvar, och sedan samma vinkel resten av dagen.
+    pipBox.addEventListener("click", () => { swap = !swap; play(idx, list[idx].videos[cur.main].start + main.currentTime, remainingNow()); });
+    function bar_(remaining) {
+      bar.style.transition = "none"; bar.style.width = `${(1 - remaining / PD_LEN) * 100}%`; void bar.offsetWidth;
+      if (!paused) { bar.style.transition = `width ${remaining}s linear`; bar.style.width = "100%"; }
+    }
+    function arm(remaining) {
+      clearTimeout(timer); rem = remaining; endsAt = Date.now() + remaining * 1000; bar_(remaining);
+      if (!paused) timer = setTimeout(() => go(idx + 1), remaining * 1000);
+    }
+    function togglePause() {
+      paused = !paused;
+      q(".pdplay").textContent = paused ? L.pd_play : L.pd_pause;
+      if (paused) { rem = Math.max(1, (endsAt - Date.now()) / 1000); clearTimeout(timer); main.pause(); pip.pause(); bar_(rem); }
+      else { main.play().catch(() => {}); arm(rem); }
+    }
+    function go(i) {
+      if (!list.length) return;
+      if (i >= list.length) { // slut: visa en fråga om att börja om
+        token++; clearTimeout(timer); main.pause(); pip.pause(); msg.hidden = false; msg.textContent = L.pd_end;
+        msg.onclick = () => { msg.onclick = null; go(0); }; return;
+      }
+      play(Math.max(0, i), null, PD_LEN);
+    }
+    function play(i, at, remaining) {
+      const t = ++token; idx = i; msg.hidden = true; msg.onclick = null;
+      const e = list[i], v = e.videos, two = !!(v.cam1 && v.cam2);
+      const mainCam = two ? (swap ? "cam2" : "cam1") : (v.cam1 ? "cam1" : "cam2");
+      const other = !two ? null : mainCam === "cam1" ? (innerWidth > 600 || v.cam2.pip ? "cam2" : null) : (innerWidth > 600 ? "cam1" : null);
+      cur = { main: mainCam, other };
+      // Klockslaget står bredvid kameran uppe till vänster, eftersom den lilla bilden ligger uppe till höger.
+      q(".pdlabel").textContent = `${label(mainCam).split(" · ")[0]} · ${shortStamp(e.t).toUpperCase()}`;
+      q(".pdof").textContent = fmt(L.pd_of, { i: i + 1, n: list.length });
+      q(".pdcase").href = caseUrl(e.id);
+      q(".pdprev").disabled = i === 0;
+      pipBox.hidden = true;
+      const from = at != null ? Math.max(0, at - v[mainCam].start) : Math.max(0, e.t - v[mainCam].start - PD_BEFORE);
+      const offset = other ? v[mainCam].start - v[other].start : 0;
+      main.onloadedmetadata = () => { if (t === token && from > 0.05) main.currentTime = from; };
+      main.onplaying = () => { if (t === token) arm(remaining); main.onplaying = null; };
+      main.onended = () => { if (t === token) go(idx + 1); };
+      main.onerror = () => { if (t === token) setTimeout(() => { if (t === token) go(idx + 1); }, 800); };
+      main.src = v[mainCam].url; main.load();
+      if (!paused) main.play().catch(() => {});
+      if (other) {
+        pipBox.querySelector(".piplabel").textContent = label(other).split(" · ")[0];
+        pip.onplaying = () => {
+          if (t !== token || !pipBox.hidden) return;
+          const want = main.currentTime + offset;
+          if (Math.abs(pip.currentTime - want) > SYNC_TOL) {
+            pip.addEventListener("seeked", () => { if (t === token) pipBox.hidden = false; }, { once: true });
+            pip.currentTime = want;
+          } else pipBox.hidden = false;
+        };
+        pip.onerror = () => { pipBox.hidden = true; };
+        pip.src = v[other].pip || v[other].url; pip.load();
+      } else { pip.pause(); pip.removeAttribute("src"); pip.load(); }
+      clearInterval(sync);
+      let lastSeek = 0;
+      sync = other ? setInterval(() => {
+        if (t !== token || pip.readyState < 1 || pip.seeking) return;
+        const want = main.currentTime + offset;
+        if (Math.abs(pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
+        const running = !main.paused && main.readyState >= 3;
+        if (running && pip.paused) pip.play().catch(() => {});
+        else if (!running && !pip.paused) pip.pause();
+      }, 500) : null;
+    }
+    try { list = await dayEvents(k, newest); } catch (err) { list = []; }
+    if (closed) return;
+    if (!list.length) { msg.textContent = L.empty; return; }
+    q(".pdday").textContent = cap(fDate.format(new Date(list[0].t * 1000)));
+    go(0);
+  }
+
   function logPage() {
     let kind = "", oldest = null, loading = false;
     const list = $("loglist"), more = $("logmore");
@@ -923,10 +1056,13 @@
             // Dagens rubrik: stor och tydlig, med datumet bredvid I dag och I går, och summeringen till höger.
             const rel = [L.today, L.yesterday].includes(dayTitle(e.t));
             sec.innerHTML = `<h2 class="dayhead"><span class="dayname">${esc(dayTitle(e.t))}</span>`
-              + `${rel ? `<span class="daydate">${esc(fDate.format(new Date(e.t * 1000)))}</span>` : ""}<span class="daysum"></span></h2>`;
+              + `${rel ? `<span class="daydate">${esc(fDate.format(new Date(e.t * 1000)))}</span>` : ""}<span class="daysum"></span>`
+              + `<button type="button" class="playday" hidden>${PLAY_SVG}<span>${esc(L.pd_btn)}</span></button></h2>`;
             list.append(sec);
-            g = { sec, pass: null, sum: sec.querySelector(".daysum"), v: 0, n: 0, d: 0 };
+            g = { sec, pass: null, sum: sec.querySelector(".daysum"), v: 0, n: 0, d: 0, newest: e.t };
             groups.set(k, g);
+            const dayK = k, newest = e.t;
+            sec.querySelector(".playday").addEventListener("click", () => playDay(dayK, newest));
           }
           // Händelserna kommer nyast först: ett nytt pass börjar när det är mer än PASS_GAP_S till det förra besöket.
           if (!g.pass || g.pass.first - e.t > PASS_GAP_S) {
@@ -939,6 +1075,7 @@
             p.btn.addEventListener("click", () => { p.open = !p.open; passUpdate(p); if (!p.open) box.scrollIntoView({ block: "nearest" }); });
           }
           g.pass.ul.insertAdjacentHTML("beforeend", cardHtml(e));
+          if (e.videos && Object.keys(e.videos).length) g.sec.querySelector(".playday").hidden = false;
           if (e.incident || e.title || e.featured) g.pass.ul.lastElementChild.dataset.keep = "1";
           g.pass.first = e.t;
           passUpdate(g.pass);
