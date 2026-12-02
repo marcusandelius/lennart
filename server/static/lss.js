@@ -1115,8 +1115,8 @@
     photo.innerHTML = `<div class="evplayer">
         <video class="evmain" playsinline muted autoplay controls></video>
         <span class="osd tl evlabel"></span>
-        <div class="evpip" hidden><video playsinline muted preload="auto"></video><span class="piplabel"></span></div>
-        ${cams.length > 1 ? `<button type="button" class="evangle" aria-label="${esc(L.angle_btn)}">${ANGLE_SVG}<span class="long">${esc(L.angle_btn)}</span><span class="short">${esc(L.angle_short)}</span></button>` : ""}
+        <div class="evpip" hidden><video playsinline muted preload="auto"></video><span class="piplabel"></span>
+          ${cams.length > 1 ? `<button type="button" class="evangle" aria-label="${esc(L.angle_btn)}">${ANGLE_SVG}<span class="long">${esc(L.angle_btn)}</span><span class="short">${esc(L.angle_short)}</span></button>` : ""}</div>
       </div>`;
     const main = photo.querySelector(".evmain"), pipBox = photo.querySelector(".evpip"), pip = pipBox.querySelector("video");
     const label = c => L[c] || c.toUpperCase();
@@ -1206,8 +1206,9 @@
       order = [order[1], order[0]];
       load(wall);
     }
+    // Knappen Ändra kameravinkel ligger i den lilla bilden (2026-12-02), så ett klick på den räknas som ett klick på
+    // den lilla bilden och byter vinkel en gång.
     pipBox.addEventListener("click", swapAngle);
-    photo.querySelector(".evangle")?.addEventListener("click", swapAngle);   // samma som Ändra kameravinkel i livebilden
     load(null);
   }
 

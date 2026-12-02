@@ -476,19 +476,20 @@ a.trailer:hover { border-color:var(--green); }
 .evplayer { position:absolute; inset:0; }
 .evplayer .evmain { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#020604; }
 .evplayer .osd { z-index:2; }
-.evpip { position:absolute; top:34px; right:8px; width:32%; aspect-ratio:16/9; z-index:3; border:1px solid var(--green-line); border-radius:6px;
+.evpip { position:absolute; top:8px; right:8px; width:32%; aspect-ratio:16/9; z-index:3; border:1px solid var(--green-line); border-radius:6px;
   overflow:hidden; background:#020604; cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.55); }
 .evpip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .evpip .piplabel { position:absolute; left:4px; top:4px; z-index:2; font-family:var(--mono); font-weight:700; font-size:.62rem; letter-spacing:.06em;
   color:var(--bright); background:rgba(6,18,11,.72); padding:1px 5px; }
 .evpip::after { content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
   background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px); }
-.evangle { position:absolute; top:5px; right:8px; z-index:4; height:26px; display:inline-flex; align-items:center; gap:.35rem; padding:0 .55rem;
+/* Ändra kameravinkel ligger nere till höger i den lilla bilden (2026-12-02), så att den inte skjuter ner den. */
+.evangle { position:absolute; bottom:5px; right:5px; z-index:4; height:24px; display:inline-flex; align-items:center; gap:.35rem; padding:0 .5rem;
   border:1px solid var(--line-2); border-radius:6px; background:rgba(6,18,11,.82); color:var(--text); cursor:pointer;
   font-family:var(--mono); font-weight:700; font-size:.64rem; letter-spacing:.06em; }
 .evangle:hover, .evangle:focus-visible { border-color:var(--green); color:var(--green); }
 .evangle .short { display:none; }
-@media (max-width:600px) { .evangle .long { display:none; } .evangle .short { display:inline; } }
+@media (max-width:600px) { .evangle .long { display:none; } .evangle .short { display:inline; } .evangle { height:22px; padding:0 .4rem; font-size:.6rem; } }
 @media (max-width:600px) { .evpip { width:40%; } }
 /* i loggen: liten uppspelningssymbol på rader som har klipp */
 .thumbwrap { position:relative; flex:none; display:inline-flex; }

@@ -228,3 +228,5 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 **Besökare nu döljs vid låga tal** (sedan 2026-12-02): under 5 besökare syns rutan Besökare nu inte för besökarna, och Unika besökare och Flest samtidigt delar raden. Inloggad admin ser den alltid (`NOW_MIN` i `server/static/lss.js`).
 
 **Besökare nu räknar varje sida en gång** (sedan 2026-12-02): en sida räknas om den hört av sig de senaste 25 sekunderna (startsidan och TV-läget, `/api/live/info?s=`) eller hämtat videoströmmen de senaste 15 sekunderna (`/hls/live.m3u8?s=`), och samma id räknas bara en gång. Förut tog servern det största av de två talen, så en tittare som bara syntes i det ena kunde falla bort. TV-läget (`/tv`) hörde förut bara av sig via videon och räknades inte alls när stationen vilade.
+
+**Ändra kameravinkel på rapporterna** (sedan 2026-12-02): knappen ligger nere till höger inne i den lilla bilden, och den lilla bilden ligger högst upp i hörnet. Förut låg knappen ovanför och sköt ner den lilla bilden. Ett klick på knappen eller den lilla bilden byter vinkel (`startPlayer` i `server/static/lss.js`).
