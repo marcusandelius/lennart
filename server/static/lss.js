@@ -148,10 +148,14 @@
   function livePage() {
     const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
     let live = { enabled: false }, liveAt = 0, stationOnline = false, watching = false, startedAt = 0;
+    // Reprisen väntar (2026-12-02): när livebilden nyss försvann, till exempel när stationen startar om, visas
+    // pausen i REPLAY_WAIT_MS innan reprisen börjar. Annars kunde besökarna tro att klippen var Lennart live.
+    const REPLAY_WAIT_MS = 90000;
+    let pauseSince = 0, hadLive = false, seenAgo = null;
     let mode = null, player = null, hlsBroken = false, hlsTimer = null;
     const img = $("liveimg"), video = $("livevideo"), msg = $("livemsg"), monitor = $("monitor");
 
-    function playing() { msg.hidden = true; $("osdrec").hidden = false; }
+    function playing() { msg.hidden = true; $("osdrec").hidden = false; pauseSince = 0; hadLive = true; }
     function stopMedia() {
       if (player) { player.destroy(); player = null; }
       video.onplaying = video.onerror = null;
@@ -175,7 +179,11 @@
       const last = typeof today !== "undefined" && today && today.last && today.last.img;
       $("pausebg").style.backgroundImage = `url("${last || "/static/model/house-poster.jpg"}")`;
       msg.classList.add("pause"); monitor.classList.add("paused");
-      replayStart();
+      if (!pauseSince) pauseSince = Date.now();
+      // Direkt om livebilden är avstängd, eller om stationen varit borta länge när sidan öppnades.
+      // Annars först när pausen har varat REPLAY_WAIT_MS (refreshLive anropar showPause var 10:e sekund).
+      const longGone = !hadLive && (seenAgo == null || seenAgo > 300);
+      if (!live.enabled || longGone || Date.now() - pauseSince >= REPLAY_WAIT_MS) replayStart();
     }
     function stopPause() { watching = false; showPause(); }
 
@@ -605,7 +613,7 @@
     async function refreshLive() {
       try {
         const [info, st] = await Promise.all([getJSON(`/api/live/info?s=${sid}${document.hidden ? "&h=1" : ""}&t=${Date.now()}`), getJSON("/api/status")]);
-        live = info; liveAt = Date.now(); stationOnline = st.online;
+        live = info; liveAt = Date.now(); stationOnline = st.online; seenAgo = st.seen_ago_s;
         if (watching && !live.enabled) stopPause();
         else if (watching && !stationOnline) stopPause();
         else if (watching && mode === "mjpeg" && live.hls && live.hls.available && !hlsBroken) { watching = false; stopMedia(); startLive(); }

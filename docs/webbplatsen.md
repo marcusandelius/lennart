@@ -219,3 +219,5 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 - Filen innehåller inga IP-adresser, bara koder som inte går att räkna tillbaka utan nyckeln, och den ersätts vid midnatt.
 
 **Highlights i loggen** (sedan 2026-12-02): Highlights överst i loggen ligger i en egen gul ram med rubriken ★ HIGHLIGHTS. Korten där, och under fliken Highlights, har en gul ★ i stället för stämpeln, gul kant och större namn. På mobilen är Highlights en rad att svepa i sidled (`cardHtml(e, true)` i `server/static/lss.js`, `.hlstrip` och `.hlcards` i `lss.css`).
+
+**Reprisen väntar** (sedan 2026-12-02): när livebilden nyss försvann, till exempel när stationen startar om efter en deploy, visas pausen (PAUS I SÄNDNINGEN) i 90 sekunder innan reprisen börjar. Annars kunde besökarna tro att klippen i reprisen var Lennart live. Reprisen börjar direkt om livebilden är avstängd i kontrollrummet, eller om stationen varit borta mer än fem minuter när sidan öppnas (`REPLAY_WAIT_MS` i `server/static/lss.js`). I praktiken tar det ungefär två minuter från att bilden försvinner, eftersom sidan först väntar 20 sekunder på bild.
