@@ -204,7 +204,7 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 
 **Loggen i pass** (sedan 2026-12-02): besök med högst 15 minuter mellan sig samlas i ett pass. Har passet fler än fyra besök visas de fyra senaste, plus incidenter, namngivna och utvalda besök, och resten fälls ut med **Visa alla N besök**. Varje pass har en grön tidsrubrik, till exempel *Kl. 09.14–10.01 · 17 besök*, och varje dag en större rubrik med en linje under, datumet bredvid I dag och I går, och dagens summa till höger (`logPage` i `server/static/lss.js`).
 
-**Startsidan på datorn** (sedan 2026-12-02): under livebilden kommer Briefing, sedan Besökare, sedan Nötter i dag och Incidentloggen (`#briefingbox` och `.today` i `live.html`). På mobilen kommer de i samma ordning som förut.
+**Startsidan på datorn:** Briefing, Nötter i dag och Incidentloggen ligger i högerspalten under skärmen på huset. De flyttades till vänster under livebilden 2026-12-02 men tillbaka samma dag, eftersom Marcus tyckte bättre om dem till höger.
 
 **Strypningen** (för låg spänning hos Pi:n) visas bara i kontrollrummet sedan 2026-12-02, inte på Om Lennart och inte i `/api/status`.
 
