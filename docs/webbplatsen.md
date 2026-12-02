@@ -215,7 +215,7 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 **Unika besökare, räkningen** (ändrad 2026-12-02):
 - Slumpvärdet för dygnets koder tas fram ur serverns hemliga nyckel (`LENNART_DEVICE_TOKEN`) och datumet, och dygnets koder sparas i `DATA_DIR/stats_today.json`. En omstart av servern (deploy) räknar därför inte samma besökare igen samma dygn. Före 2026-12-02 gjorde den det, så siffran är något för hög för dagar med många deployer, särskilt 1 december. Hur mycket går inte att räkna ut i efterhand.
 - Högst 5 besökare per IP-adress och dygn, så att ingen kan blåsa upp siffran genom att byta webbläsarnamn.
-- Inloggad admin räknas inte.
+- Marcus räknas som alla andra, även när han är inloggad (beslut 2026-12-02, samma dag som det en kort stund var tvärtom).
 - Filen innehåller inga IP-adresser, bara koder som inte går att räkna tillbaka utan nyckeln, och den ersätts vid midnatt.
 
 **Highlights i loggen** (sedan 2026-12-02): Highlights överst i loggen ligger i en egen gul ram med rubriken ★ HIGHLIGHTS. Korten där, och under fliken Highlights, har en gul ★ i stället för stämpeln, gul kant och större namn. På mobilen är Highlights en rad att svepa i sidled (`cardHtml(e, true)` i `server/static/lss.js`, `.hlstrip` och `.hlcards` i `lss.css`).

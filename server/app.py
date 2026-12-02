@@ -492,7 +492,7 @@ class Handler(BaseHTTPRequestHandler):
             if hls.seen(sid):
                 stats.session(sid)
                 ua = self.headers.get("User-Agent", "")
-                if not BOT_UA.search(ua) and not self._admin_ok():
+                if not BOT_UA.search(ua):
                     stats.visitor(self._client_ip(), ua)
             stats.viewers(relay.viewers + hls.viewer_count())
             self._send(200, hls.playlist().encode(), "application/vnd.apple.mpegurl", "no-cache, no-store")
@@ -759,7 +759,7 @@ class Handler(BaseHTTPRequestHandler):
             # unika besökare räknas även när livebilden inte startar (2026-12-01). Samma engångskod per dygn som
             # förut. Sökrobotar och förhandsvisningar (de flesta kör inte JavaScript) räknas inte.
             ua = self.headers.get("User-Agent", "")
-            if not BOT_UA.search(ua) and not self._admin_ok():      # inloggad admin räknas inte (2026-12-02)
+            if not BOT_UA.search(ua):      # Marcus räknas också, även inloggad (2026-12-02)
                 stats.visitor(self._client_ip(), ua)
             self._send(204, b"", "text/plain; charset=utf-8")
         elif path == "/api/vote-click":

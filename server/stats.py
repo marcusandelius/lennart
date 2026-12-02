@@ -17,7 +17,7 @@ slumpvärdet tas fram ur en hemlig nyckel på servern och datumet, och dygnets k
 DATA_DIR/stats_today.json tills dygnet är slut. Koderna går fortfarande inte att räkna tillbaka till en
 IP-adress utan nyckeln, som inte finns i filen. En och samma IP-adress räknas som högst MAX_PER_IP besökare
 per dygn (till exempel flera telefoner i samma hem), så att ingen kan blåsa upp siffran genom att byta
-webbläsarnamn. Inloggad admin räknas inte (server/app.py).
+webbläsarnamn. Marcus räknas som alla andra, även inloggad.
 
 En visning är en sidvisning där livebilden startade. Den räknas fortfarande men visas inte. Sidan skickar med ett slumpat
 id som bara finns i sidans minne (inte i webbläsarens lagring), så att bilden kan
