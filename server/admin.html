@@ -427,8 +427,10 @@
           <summary>Rätta siffrorna</summary>
           <div class="sc-row"><label for="sc-peakin">Flest samtidigt</label><input type="number" id="sc-peakin" min="0" max="100000" inputmode="numeric">
             <button type="button" class="secondary" id="sc-peakbtn">Spara</button></div>
+          <div class="sc-row"><label for="sc-visin">Unika besökare</label><input type="number" id="sc-visin" min="0" max="100000000" inputmode="numeric">
+            <button type="button" class="secondary" id="sc-visbtn">Spara</button></div>
           <div class="sc-row"><button type="button" class="secondary" id="sc-votereset">Nollställ klicken på Rösta</button></div>
-          <p class="hint">Till exempel om omladdningar räknats dubbelt, eller om du själv har testklickat.</p>
+          <p class="hint">Till exempel om omladdningar eller omstarter räknats dubbelt, eller om du själv har testklickat. Unika besökare fortsätter räkna från siffran du sparar. Besökare nu räknas om av sig själv hela tiden och går inte att ändra.</p>
         </details>
         <p class="hint">Ett klick räknas när någon trycker på knappen på startsidan, inte när rösten faktiskt läggs hos SweClockers. Unika per dygn: samma person räknas en gång per dygn, med samma engångskod som unika besökare. Inget om besökarna sparas.</p>
       </div>
@@ -2172,6 +2174,13 @@
     const { ok, s } = await post("/api/admin/stats", { peak });
     if (!ok) { toast(s.fel || "Kunde inte spara.", "no"); return; }
     statsCard(s.stats); toast(`Flest samtidigt är nu ${peak}.`, "ok");
+  });
+  $("sc-visbtn").addEventListener("click", async () => {
+    const visitors = parseInt($("sc-visin").value, 10);
+    if (Number.isNaN(visitors)) { toast("Skriv ett heltal.", "no"); return; }
+    const { ok, s } = await post("/api/admin/stats", { visitors });
+    if (!ok) { toast(s.fel || "Kunde inte spara.", "no"); return; }
+    statsCard(s.stats); toast(`Unika besökare är nu ${visitors}.`, "ok");
   });
   $("sc-votereset").addEventListener("click", async () => {
     if (!confirm("Nollställa alla klick på Rösta på Lennart?")) return;

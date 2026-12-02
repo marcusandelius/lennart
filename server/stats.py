@@ -230,12 +230,14 @@ class ViewerStats:
                 self.fresh = False
                 self._write()
 
-    def correct(self, peak: int | None = None, reset_votes: bool = False) -> None:
+    def correct(self, peak: int | None = None, reset_votes: bool = False, visitors: int | None = None) -> None:
         """Admin rättar siffrorna i kontrollrummet: rekordet Flest samtidigt (till exempel efter att
         omladdningar räknats dubbelt före 2026-11-30 kl. 21) och klicken på Rösta (till exempel testklick)."""
         with self.lock:
             if peak is not None:
                 self.values["peak"], self.values["peak_at"] = peak, _now()
+            if visitors is not None:            # unika besökare, till exempel efter dubbelräkning vid omstarter (2026-12-02)
+                self.values["visitors"] = visitors
             if reset_votes:
                 for key in ("vote_clicks", "vote_unique", "vote_days"):
                     self.values.pop(key, None)

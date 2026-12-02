@@ -1030,7 +1030,7 @@ class Handler(BaseHTTPRequestHandler):
             admin.end_session(admin.token_from_cookie(self.headers.get("Cookie")))
             self._redirect("/", admin.cookie_header("", max_age=0))
         elif path == "/api/admin/stats":
-            # Rätta statistiken: {"peak": heltal} och/eller {"reset_votes": true}
+            # Rätta statistiken: {"peak": heltal}, {"visitors": heltal} och/eller {"reset_votes": true}
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})
                 return
@@ -1044,7 +1044,11 @@ class Handler(BaseHTTPRequestHandler):
             if peak is not None and (isinstance(peak, bool) or not isinstance(peak, int) or not 0 <= peak <= 100000):
                 self._json(400, {"fel": "Flest samtidigt ska vara ett heltal mellan 0 och 100 000"})
                 return
-            stats.correct(peak, data.get("reset_votes") is True)
+            visitors = data.get("visitors")
+            if visitors is not None and (isinstance(visitors, bool) or not isinstance(visitors, int) or not 0 <= visitors <= 10 ** 8):
+                self._json(400, {"fel": "Unika besökare ska vara ett heltal mellan 0 och 100 000 000"})
+                return
+            stats.correct(peak, data.get("reset_votes") is True, visitors)
             print(f"Admin rättade statistiken: {data}", flush=True)
             self._json(200, {"stats": {**stats.snapshot(), "online": stats.online_now()}})
         elif path == "/api/admin/settings":
