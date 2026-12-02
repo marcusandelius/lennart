@@ -196,6 +196,7 @@ Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt s
 - **Rapporten är kortad:** faktarutan, rapporttexten och raden om konfidentiellt döljs, så att avsnittet om luckan kommer direkt efter klippet. Dela och de andra knapparna ligger längst ner (`caseclass` i `webbplats.case_values`, `.case.incident` i `lss.css`).
 - **Spelaren** på rapporten börjar med kamera 2, som ser luckan från sidan, och kamera 1 i hörnet. Ändra kameravinkel byter som vanligt (`data-firstcam` på `.case`).
 - **Loggen:** kortet har en gul ram och märket INCIDENT, och raden i listorna en gul kant och märket INCIDENT (`incident` i `/api/events`).
+- **Läs om incidenten:** en gul knapp svävar längst ner (ovanför menyraden på mobilen) så länge avsnittet inte nått upp i den översta tredjedelen av skärmen. Klick rullar mjukt ner till avsnittet (`#luckamore`, sedan 2026-12-02).
 - **Status:** texten `d_lucka_status_text` (och `d_lucka_tag`) ändras när luckan har provats mot Lennart.
 
 **Länk i meddelandet på startsidan** (sedan 2026-12-01): bredvid meddelandet i kontrollrummet finns ett fält för en valfri länk. Med en länk visas "Se mer →" efter texten. Länken ska gå till en sida på lennart.cam, `/…` eller `https://lennart.cam/…`, och loggens adresser byts till engelska på den engelska sidan (`site_notice_link`).

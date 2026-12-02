@@ -747,3 +747,16 @@ a.trailer:hover { border-color:var(--green); }
   .daygroup.hlstrip { padding:.8rem 1rem .7rem; }
 }
 
+/* Incidentens rapport: svävande knapp ner till avsnittet om luckan (2026-12-02). Ovanför menyraden på mobilen. */
+.luckamore { position:fixed; left:50%; bottom:calc(var(--tabbar) + 14px); transform:translateX(-50%); z-index:25;
+  display:inline-flex; align-items:center; gap:.55rem; padding:.75rem 1.2rem; border-radius:999px; text-decoration:none; white-space:nowrap;
+  font-family:var(--mono); font-weight:700; font-size:.9rem; letter-spacing:.08em; text-transform:uppercase;
+  background:var(--amber); color:#1E1808; box-shadow:0 8px 28px rgba(0,0,0,.55), 0 0 0 4px rgba(255,200,92,.18);
+  animation:luckabob 2.4s ease-in-out infinite; }
+.luckamore:hover { background:#FFD98A; color:#1E1808; }
+.luckamore[hidden] { display:none; }
+@keyframes luckabob { 0%, 100% { transform:translate(-50%, 0); } 50% { transform:translate(-50%, -4px); } }
+@media (min-width:900px) { .luckamore { bottom:28px; } }
+@media (prefers-reduced-motion: reduce) { .luckamore { animation:none; } }
+
+#luckan { scroll-margin-top:16px; }

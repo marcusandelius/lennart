@@ -1059,6 +1059,22 @@
     show();
   }
 
+  // ---------- incidentens rapport: svävande knapp ner till avsnittet om luckan (2026-12-02) ----------
+  // Syns så länge avsnittet inte är i bild, och rullar mjukt dit vid klick.
+  (() => {
+    const btn = document.getElementById("luckamore"), sec = document.getElementById("luckan");
+    if (!btn || !sec || !("IntersectionObserver" in window)) return;
+    // Räknas som i bild först när avsnittet når upp till den översta tredjedelen av skärmen, så att knappen syns
+    // även när bara rubriken skymtar längst ner.
+    new IntersectionObserver(es => { btn.hidden = es[0].isIntersecting || es[0].boundingClientRect.top < 0; },
+      { rootMargin: "0px 0px -65% 0px" }).observe(sec);
+    btn.addEventListener("click", ev => {
+      ev.preventDefault();
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      sec.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    });
+  })();
+
   // ---------- videoklippen till händelsen (server/eventvideo.py) ----------
   // En knapp ovanpå bilden startar klippet. Fanns båda kamerorna visas den andra som en liten bild
   // i hörnet, som i livevyn: klick byter plats. Klippen hålls i takt med hjälp av deras starttider.

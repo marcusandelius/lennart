@@ -138,7 +138,7 @@ STRINGS = {
         "d_how3_t": "Beslutet", "d_how3": "Ekorre i två av tre granskningar: ACCESS GRANTED. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras och suddas ut.",
         "d_how3_check": "Ekorre i två av tre granskningar: ACCESS GRANTED. En andra AI-modell dubbelkollar bilden, så att Lennart känns igen även när den första tvekar. Fågel eller annat djur: ACCESS DENIED. Människor ignoreras och suddas ut.",
         "d_how4_t": "Leveransen", "d_how4": "Luckan går upp, plockskivan matar ut en hasselnöt och skärmen på huset visar beslutet. En spärrtid och en dagsgräns håller ransonen rimlig. Allt hamnar i loggen, med video från båda kamerorna.",
-        "d_lucka": "Incident: luckan", "d_lucka_tag": "UNDER PRÖVNING", "js_incident": "INCIDENT", "js_notice_more": "Se mer",
+        "d_lucka": "Incident: luckan", "d_lucka_tag": "UNDER PRÖVNING", "d_lucka_more": "Läs om incidenten", "js_incident": "INCIDENT", "js_notice_more": "Se mer",
         "d_lucka_lead": "Lennart har kommit på att han inte behöver vänta på ACCESS GRANTED. Ibland bänder han upp luckan själv.",
         "d_lucka_before": "FÖRE", "d_lucka_after": "EFTER",
         "d_lucka_before_v": "Version 9", "d_lucka_after_v": "Version 12 med sarg",
@@ -307,7 +307,7 @@ STRINGS = {
         "d_how3_t": "The decision", "d_how3": "A squirrel in two out of three checks: ACCESS GRANTED. A bird or another animal: ACCESS DENIED. People are ignored and blurred.",
         "d_how3_check": "A squirrel in two out of three checks: ACCESS GRANTED. A second AI model double-checks the picture, so Lennart is recognised even when the first one hesitates. A bird or another animal: ACCESS DENIED. People are ignored and blurred.",
         "d_how4_t": "Delivery", "d_how4": "The hatch opens, the pick disc releases a hazelnut and the screen on the house shows the decision. A cooldown and a daily limit keep the rations sensible. Everything ends up in the log, with video from both cameras.",
-        "d_lucka": "Incident: the hatch", "d_lucka_tag": "UNDER TEST", "js_incident": "INCIDENT", "js_notice_more": "See more",
+        "d_lucka": "Incident: the hatch", "d_lucka_tag": "UNDER TEST", "d_lucka_more": "Read about the incident", "js_incident": "INCIDENT", "js_notice_more": "See more",
         "d_lucka_lead": "Lennart has worked out that he doesn't need to wait for ACCESS GRANTED. Sometimes he prises the hatch open himself.",
         "d_lucka_before": "BEFORE", "d_lucka_after": "AFTER",
         "d_lucka_before_v": "Version 9", "d_lucka_after_v": "Version 12 with surround",
@@ -608,4 +608,6 @@ def lucka_section(lang: str) -> str:
             f'<div class="lucka-duo">{fig(False)}{fig(True)}</div>'
             f'<h3 class="label lucka-fixh">{e("d_lucka_fix")}</h3><ol class="steps">{steps}</ol>'
             f'<p class="lucka-check">{e("d_lucka_check")}</p>'
-            f'<p class="lucka-status"><span class="label">{e("d_lucka_status")}</span> {e("d_lucka_status_text")}</p></section>')
+            f'<p class="lucka-status"><span class="label">{e("d_lucka_status")}</span> {e("d_lucka_status_text")}</p></section>'
+            # Svävande knapp ner till avsnittet, så att ingen missar det under klippet (2026-12-02, lss.js).
+            f'<a class="luckamore" id="luckamore" href="#luckan" hidden><span aria-hidden="true">▼</span> {e("d_lucka_more")}</a>')
