@@ -92,7 +92,18 @@ bowl_old = man(ptri("skal"))
 white = man(ptri("skal_vit")); black = man(ptri("brevlada_las"))
 # fickorna för bokstäverna flyttas ut till den nya framsidan (samma form och spel som i dag)
 pockets = box(-31, 31, Y_F - 0.01, Y_F + 3, 5, 19) - bowl_old
-red = (bowl_old + wall) - white - black - pockets.translate([0, -T_FRONT, 0])
+# Den gamla skålens utsida har panelspår och bokstavsfickor. Under den nya väggen skulle de bli slutna hålrum,
+# så de fylls igen, och spåren görs i stället på lådans nya utsida (samma mått: 0,9 mm breda, 0,6 mm djupa,
+# var 10:e mm, med en slät list nertill och upptill).
+fill = box(-39.9, 39.9, Y_F, Y_F + 1.7, 0.5, Z_RIM - 0.5) + box(X_L, X_L + 0.8, Y_F, Y_LEFT_END, 0.5, Z_RIM - 0.5) \
+     + box(X_R - 0.8, X_R, Y_F, Y_RIGHT_END, 0.5, Z_RIM - 0.5)
+G_W, G_D, G_Z0, G_TOPBAND = 0.9, 0.6, 3.25, 5.25          # spårens bredd, djup, början och listen upptill (som i dag)
+g_z1 = Z_TOP - G_TOPBAND
+grooves = [box(x - G_W / 2, x + G_W / 2, Y_F - T_FRONT - 1, Y_F - T_FRONT + G_D, G_Z0, g_z1) for x in (-35, -25, -15, -5, 5, 15, 25, 35)] \
+        + [box(X_L - T - 1, X_L - T + G_D, y - G_W / 2, y + G_W / 2, G_Z0, g_z1) for y in (-41, -31, -21)] \
+        + [box(X_R + T - G_D, X_R + T + 1, y - G_W / 2, y + G_W / 2, G_Z0, g_z1) for y in (-41, -31)]
+red = (bowl_old + wall + fill) - white - black - pockets.translate([0, -T_FRONT, 0])
+for g in grooves: red = red - g
 # gräsmattans strån under de nya väggarna (som mest 0,7 mm) får små urtag i undersidan, så att lådan står plant
 red = red - man(ptri("grasmatta"))
 # dränering: lodräta hål, Ø 1,6, från springans botten rakt ner genom väggen till undersidan, och en ränna
@@ -118,9 +129,9 @@ moved = ptri("skal"); moved.apply_translation(TO_PRINT)
 assert np.allclose(orig.bounds, moved.bounds, atol=0.05), "utskriftsläget stämmer inte"
 
 # ---------------- kontroller ----------------
+print(f"röd skål: {len(red_t.split(only_watertight=False))} sammanhängande kropp(ar), inga hålrum om 1"); fel = 0 if len(red_t.split(only_watertight=False)) == 1 else 1
 print(f"röd skål: tät {red_t.is_watertight}, volym {red.volume() / 1000:.1f} cm³ (förut {bowl_old.volume() / 1000:.1f}), "
       f"mått {np.round(red_t.bounds, 1).tolist()}")
-fel = 0
 for n in parts:
     if n.startswith("lucka") or n in ("skal",): continue
     t = ptri(n)
