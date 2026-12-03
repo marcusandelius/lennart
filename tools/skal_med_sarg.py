@@ -12,9 +12,12 @@ skålen, så att luckan ligger nedsänkt:
   dag, men ingenting hänger in över luckan: luckans framkant rör sig nästan rakt upp, så en läpp över
   kanten skulle luckan slå i.
 - På vänster sida flyttas insidan in, så att springan blir lika smal där. Höger sida har redan 0,4 mm.
-- Inga slitsar. Regnvatten rinner ut genom lodräta hål från springans botten ner genom väggen och ut på
-  undersidan. Hålen ligger framför luckans kant, så en klo i hålet når aldrig under luckan.
-- Undersidan av väggen är avfasad 45°, så att skålen skrivs ut stående utan stöd.
+- Inga slitsar. Regnvatten rinner ut genom lodräta hål från springans botten rakt ner genom väggen, och
+  vidare i en ränna i undersidan ut till väggens utsida. Hålen ligger framför luckans kant, så en klo i
+  hålet når aldrig under luckan.
+- Väggarna går rakt ner till marken, så att sargen är en del av lådan och inte buktar ut (Marcus). Sidorna
+  är 3 mm och framsidan 5 mm tjockare än i dag, så lådan går 5 mm längre ut från huset utan att luckan
+  ändras. Bokstävernas fickor flyttas ut till den nya framsidan.
 
 Luckan (version 12), brevlådan (vit) och låset (svart) är oförändrade. Brevlådan skrivs ut tillsammans
 med skålen som förut. Den limmade sargen och sidoskyddet behövs inte med den här skålen.
@@ -51,10 +54,10 @@ H = (-8.0, 32.2)                   # gångjärnets axel (y, z), längs x
 # Husets koordinater (mm): skålen x -40..40, y -46..0, z 0..28. Luckan v12: x -39,3..39,6, framkant y -45,3.
 # Vänster gångjärnsfäste (vitt): x -40..-37, y -14..-2,6, z 28..37. Huset börjar vid y -10,5. Brevlådan (vit) börjar vid y -24,2.
 Z_TOP = 39.0          # väggens topp (luckans kant är 31,5 fram och högst 32,1 vid sidorna)
-T = 3.0               # väggens tjocklek utanför skålen
+T = 3.0               # sidoväggarnas tjocklek utanför skålen
+T_FRONT = 5.0         # framväggens tjocklek: lådan går 5 mm längre ut från huset, med samma lucka (Marcus 2026-12-03)
 R = 1.4               # rundning av ytterkanterna
 SPEL = 0.4            # spel mot luckans bana fram och mot luckans vänstra kant
-ZC = 16.4             # här börjar avfasningen under väggen (bokstäverna slutar vid 16,2)
 Z_RIM = 28.0          # skålens kant, springans botten
 X_L, X_R, Y_F = -40.0, 40.0, -46.0      # skålens utsidor
 X_LID_L = -39.3                          # luckans vänstra kant
@@ -63,9 +66,13 @@ Y_HINGE = -14.5       # bakom hit står gångjärnsfästet, där går insidan in
 Y_RIGHT_END = -24.2   # höger vägg möter brevlådan
 
 # ---------------- väggen ----------------
-front = rbox(X_L - T, X_R + T, Y_F - T, Y_F + 1.0, ZC, Z_TOP, R)
-left = rbox(X_L - T, X_L + 1.0, Y_F - T, Y_LEFT_END, ZC, Z_TOP, R)
-right = rbox(X_R - 1.0, X_R + T, Y_F - T, Y_RIGHT_END + 2.0, ZC, Z_TOP, R)
+# Väggarna går rakt ner till marken, så att sargen blir en del av lådan och inte en kant som buktar ut.
+# Bottenkanterna är skarpa (lådan står på gräset), de lodräta hörnen och toppen är rundade.
+def wall_box(x0, x1, y0, y1):
+    return rbox(x0, x1, y0, y1, -2 * R, Z_TOP, R) ^ box(-200, 200, -200, 200, 0, 200)
+front = wall_box(X_L - T, X_R + T, Y_F - T_FRONT, Y_F + 1.0)
+left = wall_box(X_L - T, X_L + 1.0, Y_F - T_FRONT, Y_LEFT_END)
+right = wall_box(X_R - 1.0, X_R + T, Y_F - T_FRONT, Y_RIGHT_END + 2.0)
 wall = front + left + right
 # insidan: fram följer den luckans bana (cylinder runt gångjärnet), till vänster står den SPEL från luckans kant
 lid_parts = []
@@ -80,20 +87,24 @@ wall = wall - box(x_in_l, X_R, Y_F + 0.5, 10, Z_RIM, 100)             # allt inn
 wall = wall - box(x_in_l, X_R, Y_F, 10, -10, Z_RIM)                    # under kanten: skålen själv
 wall = wall - box(X_L, X_R, Y_HINGE, 10, -10, 100)                     # bakom fästet: insidan vid skålens sida
 wall = wall - box(X_R, X_R + 10, Y_RIGHT_END, 10, -10, 100)            # brevlådan
-# avfasning 45° under väggen
-wall = wall - Manifold.batch_hull([box(-60, 60, Y_F - 0.01, Y_F, ZC - 1, ZC), box(-60, 60, Y_F - 10, Y_F - 9.99, ZC - 1, ZC + 10)])
-wall = wall - Manifold.batch_hull([box(X_L - 0.01, X_L, -60, 0, ZC - 1, ZC), box(X_L - 10, X_L - 9.99, -60, 0, ZC - 1, ZC + 10)])
-wall = wall - Manifold.batch_hull([box(X_R, X_R + 0.01, -60, 0, ZC - 1, ZC), box(X_R + 9.99, X_R + 10, -60, 0, ZC - 1, ZC + 10)])
-wall = wall - box(-100, 100, -100, 100, -10, ZC)
 
 bowl_old = man(ptri("skal"))
 white = man(ptri("skal_vit")); black = man(ptri("brevlada_las"))
-red = (bowl_old + wall) - white - black
-# dränering: lodräta hål, Ø 1,6, från springans botten ner till väggens avfasade undersida (inte ner i bokstävernas yta)
+# fickorna för bokstäverna flyttas ut till den nya framsidan (samma form och spel som i dag)
+pockets = box(-31, 31, Y_F - 0.01, Y_F + 3, 5, 19) - bowl_old
+red = (bowl_old + wall) - white - black - pockets.translate([0, -T_FRONT, 0])
+# gräsmattans strån under de nya väggarna (som mest 0,7 mm) får små urtag i undersidan, så att lådan står plant
+red = red - man(ptri("grasmatta"))
+# dränering: lodräta hål, Ø 1,6, från springans botten rakt ner genom väggen till undersidan, och en ränna
+# i undersidan ut till väggens utsida. Hålen ligger framför luckans kant, så en klo i hålet når aldrig under luckan.
 DRAIN_R = 0.8
-drains = [(x, Y_F - 0.15) for x in (-30.0, -10.0, 10.0, 30.0)] + [(X_L - 0.2, y) for y in (-40.0, -28.0)] + [(X_R + 0.45, y) for y in (-40.0, -30.0)]
-for x, y in drains:
-    red = red - Manifold.cylinder(Z_RIM + 1 - (ZC - 0.5), DRAIN_R, DRAIN_R, 24).translate([x, y, ZC - 0.5])
+drains = [(x, Y_F - 0.15, "fram") for x in (-30.0, -10.0, 10.0, 30.0)] + [(X_L - 0.2, y, "vänster") for y in (-40.0, -28.0)] \
+       + [(X_R + 0.45, y, "höger") for y in (-40.0, -30.0)]
+for x, y, side in drains:
+    red = red - Manifold.cylinder(Z_RIM + 1 + 1, DRAIN_R, DRAIN_R, 24).translate([x, y, -1])
+    if side == "fram": red = red - box(x - 0.8, x + 0.8, Y_F - T_FRONT - 1, y, -1, 1.0)
+    elif side == "vänster": red = red - box(X_L - T - 1, x, y - 0.8, y + 0.8, -1, 1.0)
+    else: red = red - box(x, X_R + T + 1, y - 0.8, y + 0.8, -1, 1.0)
 
 # ---------------- utskriftsfiler ----------------
 red_t = tri(red)
@@ -112,9 +123,11 @@ print(f"röd skål: tät {red_t.is_watertight}, volym {red.volume() / 1000:.1f} 
 fel = 0
 for n in parts:
     if n.startswith("lucka") or n in ("skal",): continue
-    t = ptri(n); lo, hi = t.bounds
-    if hi[0] < -60 or lo[0] > 80 or hi[1] < -60 or lo[1] > 5 or hi[2] < 10 or lo[2] > 50: continue
-    vol = (wall ^ man(t)).volume() if n not in ("skal_vit", "brevlada_las") else (red ^ man(t)).volume()
+    t = ptri(n)
+    if n == "bokstaver": t.apply_translation([0, -T_FRONT, 0])          # bokstäverna limmas i de nya fickorna
+    lo, hi = t.bounds
+    if hi[0] < -60 or lo[0] > 80 or hi[1] < -60 or lo[1] > 5 or hi[2] < -1 or lo[2] > 50: continue
+    vol = (red ^ man(t)).volume()
     if vol > 0.01: print(f"  KROCK med {n}: {vol:.2f} mm³"); fel += 1
 lid = man(lid_parts[0]) + man(lid_parts[1])
 worst = (0, 0.0)
