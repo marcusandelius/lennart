@@ -1,7 +1,7 @@
 """Sidoskydd för skålens vänstersida (2026-12-03).
 
 Lennart bet av sargens bakre ände på vänster sida och kom åt luckans kant där sargen slutar. Det här
-skyddet skruvas utanpå skålens vänstervägg med tre M3-skruvar och muttrar på insidan. Det är L-format
+skyddet skruvas utanpå skålens vänstervägg med två M3-skruvar och muttrar på insidan. Det är L-format
 och fyller resten av vänstersidan runt den limmade sargen, utan att gå över den:
 
 - Nedre delen under sargen, från skålens framkant till strax före gångjärnsfästet.
@@ -49,7 +49,7 @@ SARG_END, SARG_BOT = -24.7, 19.0   # sargens bakre ände och underkant
 Z_BOT, Z_TOP = 4.0, 33.6           # en bit ovanför gräset, och lika högt som sargen
 CLR = 0.3                          # spel mot sargen
 R = 1.2                            # rundning
-HOLES = [(-37.0, 13.0), (-28.0, 13.0), (-19.5, 13.0)]   # (y, z) för skruvarna. Främre hörnet är tjockare på insidan: inte framför y -38
+HOLES = [(-37.0, 12.0), (-19.5, 20.0)]   # (y, z). Två räcker (Marcus 2026-12-03): en fram och en högre upp i den höga bakre delen, där han biter. Främre hörnet är tjockare på insidan: inte framför y -38
 HOLE_D, HEAD_D = 3.4, 6.4          # M3 genom, och försänkningen för ett försänkt huvud (DIN 7991, 90°)
 
 lower = rbox(X_OUT, X_BOWL, Y_FRONT, Y_BACK, Z_BOT, SARG_BOT - CLR, R)
