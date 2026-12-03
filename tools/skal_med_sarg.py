@@ -1,0 +1,141 @@
+"""Ny skål med inbyggd sarg runt hela luckan (2026-12-03).
+
+Lennart får fortfarande tag i luckan längs långsidan och längs skålens sida. Den limmade sargen
+(tools/lucka_och_sarg.py) står bara 1,5–2,1 mm över luckans kant, med rund topp, och har
+dräneringsslitsar precis i höjd med luckans nos. Den här skålen skrivs ut med en hög vägg som en del av
+skålen, så att luckan ligger nedsänkt:
+
+- Väggen går fram och på båda sidorna. Vänster sida går ända bak till husets framsida och höger sida
+  ända fram till brevlådan, så det finns ingen fri ände att bita i. Ytterkanterna är rundade.
+- Toppen står Z_TOP över marken, cirka 7 mm över luckans kant (i dag 1,5–2,1 mm).
+- Fram följer väggens insida luckans bana när den öppnas, med SPEL mm spel. Springan blir smalare än i
+  dag, men ingenting hänger in över luckan: luckans framkant rör sig nästan rakt upp, så en läpp över
+  kanten skulle luckan slå i.
+- På vänster sida flyttas insidan in, så att springan blir lika smal där. Höger sida har redan 0,4 mm.
+- Inga slitsar. Regnvatten rinner ut genom lodräta hål från springans botten ner genom väggen och ut på
+  undersidan. Hålen ligger framför luckans kant, så en klo i hålet når aldrig under luckan.
+- Undersidan av väggen är avfasad 45°, så att skålen skrivs ut stående utan stöd.
+
+Luckan (version 12), brevlådan (vit) och låset (svart) är oförändrade. Brevlådan skrivs ut tillsammans
+med skålen som förut. Den limmade sargen och sidoskyddet behövs inte med den här skålen.
+
+Kontroller: skålen krockar inte med husets delar, inte med brevlådan och inte med luckan när den öppnas
+0–100°. Skriptet skriver ut hur högt väggen står över luckan och hur breda springorna är.
+
+Användning:
+  python3 tools/skal_med_sarg.py <mapp med stl/ och parts_from_html.json> <mapp med version 12-filerna> <utmapp>
+Kräver trimesh och manifold3d.
+"""
+import base64, json, math, shutil, sys
+import numpy as np, trimesh
+from manifold3d import Manifold, Mesh
+
+SRC, V12, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+def man(t): return Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
+def tri(m):
+    me = m.to_mesh(); return trimesh.Trimesh(np.array(me.vert_properties)[:, :3], np.array(me.tri_verts), process=False)
+def box(x0, x1, y0, y1, z0, z1): return Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
+def rbox(x0, x1, y0, y1, z0, z1, r):
+    """Låda med rundade kanter (höljet kring åtta klot)."""
+    s = Manifold.sphere(r, 24)
+    return Manifold.batch_hull([s.translate([x, y, z]) for x in (x0 + r, x1 - r) for y in (y0 + r, y1 - r) for z in (z0 + r, z1 - r)])
+parts = {p["name"]: p for p in json.load(open(f"{SRC}/parts_from_html.json"))}
+def ptri(n):
+    p = parts[n]
+    return trimesh.Trimesh(np.frombuffer(base64.b64decode(p["pos"]), np.float32).reshape(-1, 3),
+                           np.frombuffer(base64.b64decode(p["idx"]), np.uint32).reshape(-1, 3), process=True)
+
+TO_PRINT = [-12.4, 23.6, 0.0]      # husets koordinater -> utskriftsläge för 07_farstukvist_* (kontrolleras nedan)
+TO_HOUSE_LID = [2.0, -25.8, 28.2]  # luckans utskriftsläge -> husets koordinater
+H = (-8.0, 32.2)                   # gångjärnets axel (y, z), längs x
+# Husets koordinater (mm): skålen x -40..40, y -46..0, z 0..28. Luckan v12: x -39,3..39,6, framkant y -45,3.
+# Vänster gångjärnsfäste (vitt): x -40..-37, y -14..-2,6, z 28..37. Huset börjar vid y -10,5. Brevlådan (vit) börjar vid y -24,2.
+Z_TOP = 39.0          # väggens topp (luckans kant är 31,5 fram och högst 32,1 vid sidorna)
+T = 3.0               # väggens tjocklek utanför skålen
+R = 1.4               # rundning av ytterkanterna
+SPEL = 0.4            # spel mot luckans bana fram och mot luckans vänstra kant
+ZC = 16.4             # här börjar avfasningen under väggen (bokstäverna slutar vid 16,2)
+Z_RIM = 28.0          # skålens kant, springans botten
+X_L, X_R, Y_F = -40.0, 40.0, -46.0      # skålens utsidor
+X_LID_L = -39.3                          # luckans vänstra kant
+Y_LEFT_END = -11.0    # vänster vägg slutar 0,5 mm framför huset
+Y_HINGE = -14.5       # bakom hit står gångjärnsfästet, där går insidan inte in
+Y_RIGHT_END = -24.2   # höger vägg möter brevlådan
+
+# ---------------- väggen ----------------
+front = rbox(X_L - T, X_R + T, Y_F - T, Y_F + 1.0, ZC, Z_TOP, R)
+left = rbox(X_L - T, X_L + 1.0, Y_F - T, Y_LEFT_END, ZC, Z_TOP, R)
+right = rbox(X_R - 1.0, X_R + T, Y_F - T, Y_RIGHT_END + 2.0, ZC, Z_TOP, R)
+wall = front + left + right
+# insidan: fram följer den luckans bana (cylinder runt gångjärnet), till vänster står den SPEL från luckans kant
+lid_parts = []
+for n in ("08_lucka_svart_v12", "08_lucka_vit_v12"):
+    t = trimesh.load(f"{V12}/{n}.stl"); t.apply_translation(TO_HOUSE_LID); lid_parts.append(t)
+v = np.vstack([t.vertices for t in lid_parts])
+r_lid = float(np.hypot(v[:, 1] - H[0], v[:, 2] - H[1]).max())        # luckans yttersta punkt från axeln
+x_in_l = X_LID_L - SPEL
+sweep = Manifold.cylinder(X_R - x_in_l, r_lid + SPEL, r_lid + SPEL, 256).rotate([0, 90, 0]).translate([x_in_l, H[0], H[1]])
+wall = wall - (sweep ^ box(-100, 100, -100, 100, Z_RIM, 100))
+wall = wall - box(x_in_l, X_R, Y_F + 0.5, 10, Z_RIM, 100)             # allt innanför springan
+wall = wall - box(x_in_l, X_R, Y_F, 10, -10, Z_RIM)                    # under kanten: skålen själv
+wall = wall - box(X_L, X_R, Y_HINGE, 10, -10, 100)                     # bakom fästet: insidan vid skålens sida
+wall = wall - box(X_R, X_R + 10, Y_RIGHT_END, 10, -10, 100)            # brevlådan
+# avfasning 45° under väggen
+wall = wall - Manifold.batch_hull([box(-60, 60, Y_F - 0.01, Y_F, ZC - 1, ZC), box(-60, 60, Y_F - 10, Y_F - 9.99, ZC - 1, ZC + 10)])
+wall = wall - Manifold.batch_hull([box(X_L - 0.01, X_L, -60, 0, ZC - 1, ZC), box(X_L - 10, X_L - 9.99, -60, 0, ZC - 1, ZC + 10)])
+wall = wall - Manifold.batch_hull([box(X_R, X_R + 0.01, -60, 0, ZC - 1, ZC), box(X_R + 9.99, X_R + 10, -60, 0, ZC - 1, ZC + 10)])
+wall = wall - box(-100, 100, -100, 100, -10, ZC)
+
+bowl_old = man(ptri("skal"))
+white = man(ptri("skal_vit")); black = man(ptri("brevlada_las"))
+red = (bowl_old + wall) - white - black
+# dränering: lodräta hål, Ø 1,6, från springans botten ner till väggens avfasade undersida (inte ner i bokstävernas yta)
+DRAIN_R = 0.8
+drains = [(x, Y_F - 0.15) for x in (-30.0, -10.0, 10.0, 30.0)] + [(X_L - 0.2, y) for y in (-40.0, -28.0)] + [(X_R + 0.45, y) for y in (-40.0, -30.0)]
+for x, y in drains:
+    red = red - Manifold.cylinder(Z_RIM + 1 - (ZC - 0.5), DRAIN_R, DRAIN_R, 24).translate([x, y, ZC - 0.5])
+
+# ---------------- utskriftsfiler ----------------
+red_t = tri(red)
+red_t.export(f"{OUT}/07_skal_med_sarg_hus.stl")
+p = red_t.copy(); p.apply_translation(TO_PRINT); p.export(f"{OUT}/07_farstukvist_rod_sarg.stl")
+for n in ("07_farstukvist_vit", "07_farstukvist_svart"):
+    shutil.copy(f"{SRC}/stl/{n}.stl", f"{OUT}/{n}.stl")
+# utskriftsläget ska stämma med originalets: röd originalskål flyttad ska ligga på 07_farstukvist_rod.stl
+orig = trimesh.load(f"{SRC}/stl/07_farstukvist_rod.stl")
+moved = ptri("skal"); moved.apply_translation(TO_PRINT)
+assert np.allclose(orig.bounds, moved.bounds, atol=0.05), "utskriftsläget stämmer inte"
+
+# ---------------- kontroller ----------------
+print(f"röd skål: tät {red_t.is_watertight}, volym {red.volume() / 1000:.1f} cm³ (förut {bowl_old.volume() / 1000:.1f}), "
+      f"mått {np.round(red_t.bounds, 1).tolist()}")
+fel = 0
+for n in parts:
+    if n.startswith("lucka") or n in ("skal",): continue
+    t = ptri(n); lo, hi = t.bounds
+    if hi[0] < -60 or lo[0] > 80 or hi[1] < -60 or lo[1] > 5 or hi[2] < 10 or lo[2] > 50: continue
+    vol = (wall ^ man(t)).volume() if n not in ("skal_vit", "brevlada_las") else (red ^ man(t)).volume()
+    if vol > 0.01: print(f"  KROCK med {n}: {vol:.2f} mm³"); fel += 1
+lid = man(lid_parts[0]) + man(lid_parts[1])
+worst = (0, 0.0)
+for a in range(0, 101, 2):
+    r = lid.translate([0, -H[0], -H[1]]).rotate([-a, 0, 0]).translate([0, H[0], H[1]])
+    vol = (r ^ red).volume() - (r ^ bowl_old).volume()          # bara det som är nytt jämfört med dagens skål
+    if vol > worst[1]: worst = (a, vol)
+print(f"luckan 0–100°: största nya krock {worst[1]:.3f} mm³ (vid {worst[0]}°)")
+if worst[1] > 0.01: fel += 1
+lt = trimesh.util.concatenate(lid_parts)
+def topz(m, xs, ys):
+    o = np.array([[x, y, 100.0] for x in xs for y in ys]); d = np.tile([0, 0, -1.0], (len(o), 1))
+    loc, _, _ = m.ray.intersects_location(o, d, multiple_hits=False); return loc[:, 2].max()
+lf = topz(lt, np.arange(-36, 37, 2), np.arange(-45.3, -41, 0.3))
+ll = topz(lt, np.arange(-39.3, -36, 0.3), np.arange(-44, -15, 1))
+lr = topz(lt, np.arange(36, 39.6, 0.3), np.arange(-44, -29, 1))
+print(f"väggen står över luckans kant: fram {Z_TOP - lf:.1f} mm, vänster {Z_TOP - ll:.1f} mm, höger {Z_TOP - lr:.1f} mm")
+# springan fram: avståndet från luckans framkant till väggens insida, på några höjder
+sec = red_t.section(plane_origin=[0, 0, 0], plane_normal=[1, 0, 0]).vertices
+for z in (28.5, 30.0, 32.0, 35.0, 38.0):
+    ys = sec[(np.abs(sec[:, 2] - z) < 0.15) & (sec[:, 1] < -45.0) & (sec[:, 1] > -47)][:, 1]
+    if len(ys): print(f"  springan fram vid höjd {z}: väggens insida y {ys.max():.2f} (luckans nos y -45,3)")
+print(f"springan vänster: {X_LID_L - x_in_l:.2f} mm, höger: {X_R - 39.6:.2f} mm")
+print("inga fel" if fel == 0 else f"{fel} fel")
