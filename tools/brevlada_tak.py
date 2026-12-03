@@ -53,7 +53,7 @@ Y_SLITS_FRAM = -14.5                # slitsens framkant (i dag -12,55). Bakåt g
 SPEL = 0.25                         # spel mellan tungan och slitsen, som i dag
 # haken
 ARM_X = (70.65, 71.85)              # armens tjocklek 1,2 mm, utsidan i linje med takets kant
-ARM_TOPP = 42.1                     # armen sitter under takets kant (z 42,05)
+ARM_TOPP = 42.1                     # armen sitter under takets kant (z 42,05) och är ett stycke med den
 Z_HULL = 30.2                       # hullingens underkant = armens nedre ände
 HULL_UT = 72.85                     # hullingen går 0,8 mm in i väggen (väggens insida 72,05)
 HULL_H = 1.8                        # hullingens höjd, de nedre 1,0 mm är en 45° fas
@@ -70,7 +70,9 @@ K = K - cyl_x(39.5, 44.5, H[0], H[1], HAL_R)
 
 # 2. snäpphaken
 z_hull_topp = Z_HULL + HULL_H
-arm = box(ARM_X[0], ARM_X[1], -20.35, Y_ARM_BAK, Z_HULL, ARM_TOPP)
+# armen blir något tjockare uppåt och går över i takets kant (x 70,5) utan något steg, där böjningen är störst
+arm = Manifold.batch_hull([box(ARM_X[0], ARM_X[1], -20.35, Y_ARM_BAK, Z_HULL, Z_HULL + 0.1),
+                           box(70.5, ARM_X[1], -20.35, Y_ARM_BAK, ARM_TOPP - 0.15, ARM_TOPP)])
 hulling = Manifold.batch_hull([box(ARM_X[1] - 0.05, ARM_X[1], -20.35, Y_ARM_BAK, Z_HULL, z_hull_topp),
                                box(HULL_UT - 0.01, HULL_UT, -20.35, Y_ARM_BAK, Z_HULL + 1.0, z_hull_topp)])
 r2 = 2 ** 0.5

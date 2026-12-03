@@ -17,7 +17,8 @@ skålen, så att luckan ligger nedsänkt:
   hålet når aldrig under luckan.
 - Väggarna går rakt ner till marken, så att sargen är en del av lådan och inte buktar ut (Marcus). Sidorna
   är 3 mm och framsidan 5 mm tjockare än i dag, så lådan går 5 mm längre ut från huset utan att luckan
-  ändras. Bokstävernas fickor flyttas ut till den nya framsidan.
+  ändras. Bokstävernas fickor flyttas ut till den nya framsidan, och texten görs 30 % större (Marcus):
+  07c_lennart_bokstaver_stora.stl.
 
 Luckan (version 12), brevlådan (vit) och låset (svart) är oförändrade. Brevlådan skrivs ut tillsammans
 med skålen som förut. Den limmade sargen och sidoskyddet behövs inte med den här skålen.
@@ -31,7 +32,7 @@ Kräver trimesh och manifold3d.
 """
 import base64, json, math, shutil, sys
 import numpy as np, trimesh
-from manifold3d import Manifold, Mesh
+from manifold3d import Manifold, Mesh, OpType
 
 SRC, V12, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 def man(t): return Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
@@ -64,6 +65,10 @@ X_LID_L = -39.3                          # luckans vänstra kant
 Y_LEFT_END = -11.0    # vänster vägg slutar 0,5 mm framför huset
 Y_HINGE = -14.5       # bakom hit står gångjärnsfästet, där går insidan inte in
 Y_RIGHT_END = -24.2   # höger vägg möter brevlådan
+BOKSTAV_SKALA = 1.3   # LENNART-texten 30 % större än i dag (Marcus): 75,9 × 10,9 mm i stället för 58,4 × 8,4
+BOKSTAV_MITT_Z = 12.0 # textens mitt i höjdled, som i dag
+BOKSTAV_SPEL = 0.2    # spel runt bokstäverna i fickorna
+BOKSTAV_DJUP = 1.5    # fickans djup. Bokstäverna är 2 mm och sticker ut 0,8 mm, som i dag.
 
 # ---------------- väggen ----------------
 # Väggarna går rakt ner till marken, så att sargen blir en del av lådan och inte en kant som buktar ut.
@@ -90,8 +95,19 @@ wall = wall - box(X_R, X_R + 10, Y_RIGHT_END, 10, -10, 100)            # brevlå
 
 bowl_old = man(ptri("skal"))
 white = man(ptri("skal_vit")); black = man(ptri("brevlada_las"))
-# fickorna för bokstäverna flyttas ut till den nya framsidan (samma form och spel som i dag)
-pockets = box(-31, 31, Y_F - 0.01, Y_F + 3, 5, 19) - bowl_old
+# Bokstäverna förstoras i bredd och höjd (inte i tjocklek) och limmas i fickor på den nya framsidan.
+def stora_bokstaver(t):
+    t = t.copy(); v = t.vertices.copy()
+    v[:, 0] *= BOKSTAV_SKALA; v[:, 2] = BOKSTAV_MITT_Z + (v[:, 2] - BOKSTAV_MITT_Z) * BOKSTAV_SKALA
+    v[:, 1] -= T_FRONT; t.vertices = v; return t
+letters = man(stora_bokstaver(ptri("bokstaver")))
+y_face = Y_F - T_FRONT
+lb = letters.bounding_box()
+# fickan = bokstäverna, förskjutna BOKSTAV_SPEL åt alla håll i framsidans plan, från ytan BOKSTAV_DJUP in
+deep = letters.translate([0, (y_face + BOKSTAV_DJUP) - lb[4], 0])
+pockets = Manifold.batch_boolean([m.translate([dx, 0, dz]) for m in (letters, deep)
+                                  for dx, dz in [(0, 0)] + [(BOKSTAV_SPEL * np.cos(a), BOKSTAV_SPEL * np.sin(a))
+                                                           for a in np.arange(8) * np.pi / 4]], OpType.Add)
 # Den gamla skålens utsida har panelspår och bokstavsfickor. Under den nya väggen skulle de bli slutna hålrum,
 # så de fylls igen, och spåren görs i stället på lådans nya utsida (samma mått: 0,9 mm breda, 0,6 mm djupa,
 # var 10:e mm, med en slät list nertill och upptill).
@@ -102,7 +118,7 @@ g_z1 = Z_TOP - G_TOPBAND
 grooves = [box(x - G_W / 2, x + G_W / 2, Y_F - T_FRONT - 1, Y_F - T_FRONT + G_D, G_Z0, g_z1) for x in (-35, -25, -15, -5, 5, 15, 25, 35)] \
         + [box(X_L - T - 1, X_L - T + G_D, y - G_W / 2, y + G_W / 2, G_Z0, g_z1) for y in (-41, -31, -21)] \
         + [box(X_R + T - G_D, X_R + T + 1, y - G_W / 2, y + G_W / 2, G_Z0, g_z1) for y in (-41, -31)]
-red = (bowl_old + wall + fill) - white - black - pockets.translate([0, -T_FRONT, 0])
+red = (bowl_old + wall + fill) - white - black - pockets
 for g in grooves: red = red - g
 # gräsmattans strån under de nya väggarna (som mest 0,7 mm) får små urtag i undersidan, så att lådan står plant
 red = red - man(ptri("grasmatta"))
@@ -123,6 +139,10 @@ red_t.export(f"{OUT}/07_skal_med_sarg_hus.stl")
 p = red_t.copy(); p.apply_translation(TO_PRINT); p.export(f"{OUT}/07_farstukvist_rod_sarg.stl")
 for n in ("07_farstukvist_vit", "07_farstukvist_svart"):
     shutil.copy(f"{SRC}/stl/{n}.stl", f"{OUT}/{n}.stl")
+# bokstäverna i utskriftsläge: utskriftens x och y är husets x och z, med textens mitt i origo
+bp = trimesh.load(f"{SRC}/stl/07c_lennart_bokstaver.stl"); bp.vertices[:, :2] *= BOKSTAV_SKALA
+bp.export(f"{OUT}/07c_lennart_bokstaver_stora.stl")
+print(f"bokstäverna: {np.round(bp.extents, 1).tolist()} mm (i dag {np.round(trimesh.load(f'{SRC}/stl/07c_lennart_bokstaver.stl').extents, 1).tolist()})")
 # utskriftsläget ska stämma med originalets: röd originalskål flyttad ska ligga på 07_farstukvist_rod.stl
 orig = trimesh.load(f"{SRC}/stl/07_farstukvist_rod.stl")
 moved = ptri("skal"); moved.apply_translation(TO_PRINT)
@@ -135,7 +155,7 @@ print(f"röd skål: tät {red_t.is_watertight}, volym {red.volume() / 1000:.1f} 
 for n in parts:
     if n.startswith("lucka") or n in ("skal",): continue
     t = ptri(n)
-    if n == "bokstaver": t.apply_translation([0, -T_FRONT, 0])          # bokstäverna limmas i de nya fickorna
+    if n == "bokstaver": t = stora_bokstaver(t)                           # de större bokstäverna i de nya fickorna
     lo, hi = t.bounds
     if hi[0] < -60 or lo[0] > 80 or hi[1] < -60 or lo[1] > 5 or hi[2] < -1 or lo[2] > 50: continue
     vol = (red ^ man(t)).volume()
