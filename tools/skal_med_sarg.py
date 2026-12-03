@@ -19,7 +19,8 @@ skålen, så att luckan ligger nedsänkt:
   är 3 mm och framsidan 5 mm tjockare än i dag, så lådan går 5 mm längre ut från huset utan att luckan
   ändras. Bokstävernas fickor flyttas ut till den nya framsidan, och texten görs 15 % större och flyttas upp 3 mm (Marcus):
   07c_lennart_bokstaver_stora.stl.
-- Hålet vid gångjärnet, där luckans urtag för distansringen gick rakt ner till botten, fylls igen (Marcus).
+- Hålet vid gångjärnet, där luckans urtag för distansringen gick rakt ner till botten, täcks med ett lock
+  upptill med sned undersida (Marcus).
 
 Luckan (version 12), brevlådan (vit) och låset (svart) är oförändrade. Brevlådan skrivs ut tillsammans
 med skålen som förut. Den limmade sargen och sidoskyddet behövs inte med den här skålen.
@@ -123,7 +124,7 @@ grooves = [box(x - G_W / 2, x + G_W / 2, Y_F - T_FRONT - 1, Y_F - T_FRONT + G_D,
 red = (bowl_old + wall + fill) - white - black - pockets
 for g in grooves: red = red - g
 # Hörnet vid gångjärnet: luckan har ett urtag för distansringen (x -37..-33,6), och framför och bakom ringen
-# gick det ett hål rakt ner till skålens botten (Marcus). Det fylls från skålen upp till luckans ovansida,
+# gick det ett hål rakt ner till skålens botten (Marcus). Det täcks från skålen upp till luckans ovansida,
 # med SPEL mot luckan i alla lägen 0–100°, mot ringen och mot det vita fästet.
 Z_HORN = 31.3
 lid_m = man(lid_parts[0]) + man(lid_parts[1])
@@ -134,6 +135,9 @@ grow = Manifold.batch_boolean([sweep_lid.translate(d) for d in
 horn = box(X_L, -30.5, -19.0, -2.5, 3.0, Z_HORN) - grow - white \
      - Manifold.cylinder(6.0, 3.4 + SPEL, 3.4 + SPEL, 64).rotate([0, 90, 0]).translate([-39.5, H[0], H[1]]) \
      - man(ptri("distansring")) - man(ptri("kropp")) - man(ptri("kropp_vit"))
+# bara ett lock upptill, inte en pelare ner till botten (Marcus): undersidan lutar 45° från skålens vägg
+# (x -37, z 25) upp till (x -33, z 29), så att den skrivs ut utan stöd och skålen inte blir mindre
+horn = horn.trim_by_plane([-1 / 2 ** 0.5, 0, 1 / 2 ** 0.5], 62.0 / 2 ** 0.5)
 red = red + horn
 red = max(red.decompose(), key=lambda m: m.volume())   # små lösa bitar mellan luckans banor tas bort
 # gräsmattans strån under de nya väggarna (som mest 0,7 mm) får små urtag i undersidan, så att lådan står plant
