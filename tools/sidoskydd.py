@@ -5,8 +5,9 @@ skyddet skruvas utanpå skålens vänstervägg med två M3-skruvar och muttrar p
 och fyller resten av vänstersidan runt den limmade sargen, utan att gå över den:
 
 - Nedre delen under sargen, från skålens framkant till strax före gångjärnsfästet.
-- Bakre delen i full höjd bakom sargens ände, som en fortsättning av sargen bredvid luckans kant,
-  med samma springa (0,7 mm). Luckan rörs aldrig. Den är 1,5 mm tjockare än sargen, så sargens
+- Övre delen i full höjd bakom sargens ände, 24 mm bred, som en fortsättning av sargen bredvid
+  luckans kant, med samma springa (0,7 mm). Den täcker även den bit av sargen som Lennart bitit bort.
+  Sargens limmade modell kortas därför i kontrollerna till det som finns kvar. Luckan rörs aldrig. Den är 1,5 mm tjockare än sargen, så sargens
   bitna ände ligger skyddad bakom kanten.
 - Försänkta hål för M3, så att inget skruvhuvud sticker ut. Skyddet används som borrmall för hålen i skålen.
 - Rundade kanter.
@@ -45,7 +46,9 @@ TO_HOUSE = [2.0, -25.8, 28.2]       # luckans utskriftsläge -> husets koordinat
 X_BOWL, THICK = -40.0, 3.5         # skyddet ligger an mot skålen och är 3,5 mm (1,5 mm tjockare än sargen)
 X_OUT = X_BOWL - THICK
 Y_FRONT, Y_BACK = -46.0, -15.0     # skålens framkant, och 1 mm före gångjärnsfästet (y -14)
-SARG_END, SARG_BOT = -24.7, 19.0   # sargens bakre ände och underkant
+SARG_BOT = 19.0                    # sargens underkant
+UPPER_W = 24.0                     # övre delens bredd. Lennart har bitit bort sargens bakre ände, så den kan vara 24 mm (Marcus 2026-12-03)
+UPPER_FRONT = Y_BACK - UPPER_W     # y -39: övre delens framkant. Sargen ska sluta minst 0,3 mm framför (oritad modell: y -24,7)
 Z_BOT, Z_TOP = 4.0, 33.6           # en bit ovanför gräset, och lika högt som sargen
 CLR = 0.3                          # spel mot sargen
 R = 1.2                            # rundning
@@ -53,11 +56,11 @@ HOLES = [(-37.0, 12.0), (-19.5, 20.0)]   # (y, z). Två räcker (Marcus 2026-12-
 HOLE_D, HEAD_D = 3.4, 6.4          # M3 genom, och försänkningen för ett försänkt huvud (DIN 7991, 90°)
 
 lower = rbox(X_OUT, X_BOWL, Y_FRONT, Y_BACK, Z_BOT, SARG_BOT - CLR, R)
-back = rbox(X_OUT, X_BOWL, SARG_END + CLR, Y_BACK, Z_BOT, Z_TOP, R)
+back = rbox(X_OUT, X_BOWL, UPPER_FRONT, Y_BACK, Z_BOT, Z_TOP, R)
 cover = lower + back
 # den inre sidan mot skålen ska ligga plant an, så rundningarna där fylls ut
 cover = cover + box(X_BOWL - R, X_BOWL, Y_FRONT + R, Y_BACK - R, Z_BOT + R, SARG_BOT - CLR - R) \
-              + box(X_BOWL - R, X_BOWL, SARG_END + CLR + R, Y_BACK - R, Z_BOT + R, Z_TOP - R)
+              + box(X_BOWL - R, X_BOWL, UPPER_FRONT + R, Y_BACK - R, Z_BOT + R, Z_TOP - R)
 # hål med försänkning från utsidan
 for y, z in HOLES:
     hole = Manifold.cylinder(20, HOLE_D / 2, HOLE_D / 2, 48).rotate([0, 90, 0]).translate([X_OUT - 5, y, z])
@@ -77,6 +80,8 @@ for p in parts:
     m = man(t)
     if m.status().name == "NoError" and not m.is_empty(): others[p["name"]] = m
 sarg = man(trimesh.load(f"{V12}/08d_sarg.stl")).translate([0, 0, 19.0])     # hörnen slås ihop, som i ett skivningsprogram
+assert not sarg.is_empty(), "sargen gick inte att läsa in"
+sarg = sarg ^ box(-100, 100, -100, UPPER_FRONT - CLR, -100, 100)            # det som finns kvar efter Lennarts bett
 lid = (man(trimesh.load(f"{V12}/08_lucka_svart_v12.stl")) + man(trimesh.load(f"{V12}/08_lucka_vit_v12.stl"))).translate(TO_HOUSE)
 assert not sarg.is_empty() and not lid.is_empty(), "sargen eller luckan gick inte att läsa in"
 print(f"inläst: sarg {sarg.volume():.0f} mm³, lucka {lid.volume():.0f} mm³")
