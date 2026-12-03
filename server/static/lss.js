@@ -435,10 +435,13 @@
     let autoSwapped = false, userChose = false, cam2Quiet = 0, cam2Motion = false;
     const TV_UA = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT[A-Z]|Android TV|GoogleTV|Roku|VIDAA|NETTV|Viera|AQUOS|DTV/i;
     let oneVideo = TV_UA.test(navigator.userAgent);
+    // Bara ett eget val med ?envideo= sparas (lennart-envideo2). Det gamla värdet (lennart-envideo) sattes också
+    // av sig självt när livebilden frös, till exempel när stationens uppladdning låg efter, och tas bort (2026-12-03).
     try {
+      localStorage.removeItem("lennart-envideo");
       const forced = new URLSearchParams(location.search).get("envideo");
-      if (forced === "1" || forced === "0") localStorage.setItem("lennart-envideo", forced);
-      const saved = localStorage.getItem("lennart-envideo");
+      if (forced === "1" || forced === "0") localStorage.setItem("lennart-envideo2", forced);
+      const saved = localStorage.getItem("lennart-envideo2");
       if (saved === "1" || saved === "0") oneVideo = saved === "1";
     } catch (e) { /* utan lagring: gissningen ovan gäller */ }
     let still = null, stillTimer = null, stillAt = 0;
@@ -449,6 +452,8 @@
       $("camlabel").textContent = on ? `${L.cam2}${auto ? ` · ${L.auto}` : ""}` : L.cam1;
       if (oneVideo) {
         pipLabel.textContent = on ? "CAM 01" : "CAM 02";
+        // Den gamla stillbilden är från den andra kameran: göm den lilla bilden tills rätt kameras bild finns.
+        if (changed) pip.hidden = true;
         if (changed && watching && mode) { showMsg(L.waking, ""); startMain(); }
         if (pipOn) stillLoad();
       }
@@ -456,8 +461,12 @@
     function stillLoad() {
       // Den nya bilden laddas vid sidan av och byts in först när den är klar, så att det inte blinkar.
       const next = new Image();
-      next.onload = () => { if (!pipOn || !oneVideo) return; still.src = next.src; stillAt = Date.now(); if (!pipClosed) pip.hidden = false; };
-      next.src = `${swapped ? "/hls/still.jpg" : "/cam2/still.jpg"}?t=${Date.now()}`;
+      const forSwap = swapped;
+      next.onload = () => { if (!pipOn || !oneVideo || forSwap !== swapped) return; still.src = next.src; stillAt = Date.now(); if (!pipClosed) pip.hidden = false; };
+      // Ingen bild från den kameran just nu (till exempel 404 när kamera 1 inte sänder): göm hellre den lilla bilden
+      // än visar en gammal bild från fel kamera.
+      next.onerror = () => { if (forSwap === swapped && Date.now() - stillAt > 6000) pip.hidden = true; };
+      next.src = `${forSwap ? "/hls/still.jpg" : "/cam2/still.jpg"}?t=${Date.now()}`;
     }
     function pipStop() {
       pipOn = false;
@@ -508,10 +517,12 @@
       if (oneVideo || !pipOn || !watching || mode !== "hls" || document.hidden || swapped) { stuck = 0; return; }
       const mainMoved = video.currentTime !== lastMain, pipMoved = pipVideo.currentTime !== lastPip;
       lastMain = video.currentTime; lastPip = pipVideo.currentTime;
-      stuck = !mainMoved && pipMoved && pipVideo.currentTime > 0 ? stuck + 1 : 0;
+      // Fryser huvudbilden medan kamera 2 rullar, och stationen samtidigt skickar färsk video, är det webbläsaren som
+      // inte klarar två videor. Ligger stationens video efter (som 2026-12-03) är det inte webbläsarens fel.
+      const fresh = live.hls && live.hls.available && live.hls.age_s != null && live.hls.age_s <= 6;
+      stuck = !mainMoved && pipMoved && pipVideo.currentTime > 0 && fresh ? stuck + 1 : 0;
       if (stuck < 3) return;
-      oneVideo = true; stuck = 0;
-      try { localStorage.setItem("lennart-envideo", "1"); } catch (e) { /* gäller bara den här gången */ }
+      oneVideo = true; stuck = 0;          // bara den här sidvisningen, sparas inte (2026-12-03)
       pipStop(); showMsg(L.waking, ""); startMain(); pipUpdate();
     }, 2000);
     // ---------- kamera 1 och 2 i takt ----------

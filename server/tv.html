@@ -146,8 +146,9 @@
   let oneVideo = TV_UA.test(navigator.userAgent), still = null, stillTimer = null, stillAt = 0, liveAt = 0;
   try {
     const forced = new URLSearchParams(location.search).get("envideo");
-    if (forced === "1" || forced === "0") localStorage.setItem("lennart-envideo", forced);
-    const saved = localStorage.getItem("lennart-envideo");
+    localStorage.removeItem("lennart-envideo");      // gamla värdet kunde ha satts av sig självt (2026-12-03)
+    if (forced === "1" || forced === "0") localStorage.setItem("lennart-envideo2", forced);
+    const saved = localStorage.getItem("lennart-envideo2");
     if (saved === "1" || saved === "0") oneVideo = saved === "1";
   } catch (e) {}
   function setSwap(on) {
@@ -156,14 +157,17 @@
     $("camname").textContent = on ? "CAM 02 · ANNAN VINKEL" : "CAM 01 · UTEPLATSEN";
     if (oneVideo) {
       pip.querySelector(".lbl").textContent = on ? "CAM 01" : "CAM 02";
+      if (changed) pip.hidden = true;     // ingen gammal bild från fel kamera (2026-12-03)
       if (changed && mode) { $("msg").hidden = false; startMain(); }
       if (pipOn) stillLoad();
     }
   }
   function stillLoad() {
     const next = new Image();
-    next.onload = () => { if (pipOn && oneVideo) { still.src = next.src; stillAt = Date.now(); pip.hidden = false; } };
-    next.src = `${swapped ? "/hls/still.jpg" : "/cam2/still.jpg"}?t=${Date.now()}`;
+    const forSwap = swapped;
+    next.onload = () => { if (pipOn && oneVideo && forSwap === swapped) { still.src = next.src; stillAt = Date.now(); pip.hidden = false; } };
+    next.onerror = () => { if (forSwap === swapped && Date.now() - stillAt > 6000) pip.hidden = true; };
+    next.src = `${forSwap ? "/hls/still.jpg" : "/cam2/still.jpg"}?t=${Date.now()}`;
   }
   function pipStop() {
     pipOn = false; if (pipPlayer) { pipPlayer.destroy(); pipPlayer = null; }
@@ -205,10 +209,10 @@
     if (oneVideo || !pipOn || mode !== "hls" || swapped) { stuck = 0; return; }
     const mainMoved = video.currentTime !== lastMain, pipMoved = pipVideo.currentTime !== lastPip;
     lastMain = video.currentTime; lastPip = pipVideo.currentTime;
-    stuck = !mainMoved && pipMoved && pipVideo.currentTime > 0 ? stuck + 1 : 0;
+    const fresh = live.hls && live.hls.available && live.hls.age_s != null && live.hls.age_s <= 6;   // stationen skickar färsk video
+    stuck = !mainMoved && pipMoved && pipVideo.currentTime > 0 && fresh ? stuck + 1 : 0;
     if (stuck < 3) return;
-    oneVideo = true; stuck = 0;
-    try { localStorage.setItem("lennart-envideo", "1"); } catch (e) {}
+    oneVideo = true; stuck = 0;           // bara den här visningen, sparas inte (2026-12-03)
     pipStop(); startMain(); pipTick();
   }, 2000);
   setInterval(() => {
