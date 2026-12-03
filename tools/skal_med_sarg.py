@@ -60,6 +60,7 @@ Z_TOP = 39.0          # väggens topp (luckans kant är 31,5 fram och högst 32,
 T = 3.0               # sidoväggarnas tjocklek utanför skålen
 T_FRONT = 5.0         # framväggens tjocklek: lådan går 5 mm längre ut från huset, med samma lucka (Marcus 2026-12-03)
 R = 1.4               # rundning av ytterkanterna
+TOPP_LUTNING = 18.0   # grader: väggens topp lutar nedåt utåt från springan, så att en tass glider bort från luckan (Marcus)
 SPEL = 0.4            # spel mot luckans bana fram och mot luckans vänstra kant
 Z_RIM = 28.0          # skålens kant, springans botten
 X_L, X_R, Y_F = -40.0, 40.0, -46.0      # skålens utsidor
@@ -142,6 +143,14 @@ red = red + horn
 red = max(red.decompose(), key=lambda m: m.volume())   # små lösa bitar mellan luckans banor tas bort
 # gräsmattans strån under de nya väggarna (som mest 0,7 mm) får små urtag i undersidan, så att lådan står plant
 red = red - man(ptri("grasmatta"))
+# Toppen lutar utåt: innerkanten mot springan står kvar på Z_TOP, ytterkanten blir lägre. Tre plan (fram,
+# vänster, höger) som möts som ett valmat tak i hörnen. Inget i skålen är högre än Z_TOP, så planen tar bara väggen.
+k = math.tan(math.radians(TOPP_LUTNING))
+# plan: z + k * (avstånd utåt från innerkanten) <= Z_TOP, skrivet som n · p >= d (det trim_by_plane behåller)
+for n_, d in (((0, k, -1), k * -45.5 - Z_TOP),      # framsidan, innerkant y -45,5
+              ((k, 0, -1), k * -39.7 - Z_TOP),      # vänster, innerkant x -39,7
+              ((-k, 0, -1), -k * 40.0 - Z_TOP)):    # höger, innerkant x 40,0
+    ln = float(np.linalg.norm(n_)); red = red.trim_by_plane([c / ln for c in n_], d / ln)
 # dränering: lodräta hål, Ø 1,6, från springans botten rakt ner genom väggen till undersidan, och en ränna
 # i undersidan ut till väggens utsida. Hålen ligger framför luckans kant, så en klo i hålet når aldrig under luckan.
 DRAIN_R = 0.8
@@ -195,7 +204,9 @@ def topz(m, xs, ys):
 lf = topz(lt, np.arange(-36, 37, 2), np.arange(-45.3, -41, 0.3))
 ll = topz(lt, np.arange(-39.3, -36, 0.3), np.arange(-44, -15, 1))
 lr = topz(lt, np.arange(36, 39.6, 0.3), np.arange(-44, -29, 1))
-print(f"väggen står över luckans kant: fram {Z_TOP - lf:.1f} mm, vänster {Z_TOP - ll:.1f} mm, höger {Z_TOP - lr:.1f} mm")
+# väggens höjd vid innerkanten (toppen lutar utåt därifrån)
+tf = topz(red_t, np.arange(-30, 31, 5), [-45.85]); tl = topz(red_t, [-40.05], np.arange(-44, -16, 4)); tr = topz(red_t, [40.35], np.arange(-44, -26, 4))
+print(f"väggen står över luckans kant: fram {tf - lf:.1f} mm, vänster {tl - ll:.1f} mm, höger {tr - lr:.1f} mm (innerkanten)")
 # springan fram: avståndet från luckans framkant till väggens insida, på några höjder
 sec = red_t.section(plane_origin=[0, 0, 0], plane_normal=[1, 0, 0]).vertices
 for z in (28.5, 30.0, 32.0, 35.0, 38.0):
