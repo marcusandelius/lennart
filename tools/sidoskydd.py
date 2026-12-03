@@ -1,15 +1,15 @@
 """Sidoskydd för skålens vänstersida (2026-12-03).
 
 Lennart bet av sargens bakre ände på vänster sida och kom åt luckans kant där sargen slutar. Det här
-skyddet skruvas utanpå skålens vänstervägg med tre M3-skruvar och muttrar på insidan. Det går
-från sargens framkant bak till strax före gångjärnsfästet, och lika högt som sargen:
+skyddet skruvas utanpå skålens vänstervägg med tre M3-skruvar och muttrar på insidan. Det är L-format
+och fyller resten av vänstersidan runt den limmade sargen, utan att gå över den:
 
-- Där sargen sitter har skyddet ett urtag på insidan, så att det går utanpå sargen.
-- Bakom sargen går skyddet ända in till skålen och fortsätter som vägg bredvid luckans kant,
-  med samma springa som sargen (0,7 mm). Luckan rörs aldrig.
+- Nedre delen under sargen, från skålens framkant till strax före gångjärnsfästet.
+- Bakre delen i full höjd bakom sargens ände, som en fortsättning av sargen bredvid luckans kant,
+  med samma springa (0,7 mm). Luckan rörs aldrig. Den är 1,5 mm tjockare än sargen, så sargens
+  bitna ände ligger skyddad bakom kanten.
 - Försänkta hål för M3, så att inget skruvhuvud sticker ut. Skyddet används som borrmall för hålen i skålen.
-- Slits för regnvattnet mitt för sargens slits på vänster sida.
-- Rundade kanter överallt.
+- Rundade kanter.
 
 Kontroller: skyddet krockar inte med husets delar, sargen eller luckan när den öppnas 0–100°,
 och skruvarna med muttrar har fri plats på skålens insida.
@@ -39,20 +39,25 @@ def rbox(x0, x1, y0, y1, z0, z1, r):
 
 TO_HOUSE = [2.0, -25.8, 28.2]       # luckans utskriftsläge -> husets koordinater
 # Husets koordinater (mm): skålen x -40..40, y -46..0, z 0..28. Sargen x -42..-40 (vänster sida), y -48..-24.7, z 19..33.6.
-X_OUT, X_BOWL, X_SARG = -45.0, -40.0, -42.0
-Y_FRONT, Y_BACK = -48.5, -15.0     # framför sargens framsida, och 1 mm före gångjärnsfästet (y -14)
+# Skyddet går inte över sargen (Marcus, 2026-12-03): det är L-format och fyller resten av vänstersidan,
+#  - nedre delen under sargen, från skålens framkant till strax före gångjärnsfästet,
+#  - bakre delen i full höjd bakom sargens ände, som en fortsättning av sargen bredvid luckans kant.
+X_BOWL, THICK = -40.0, 3.5         # skyddet ligger an mot skålen och är 3,5 mm (1,5 mm tjockare än sargen)
+X_OUT = X_BOWL - THICK
+Y_FRONT, Y_BACK = -46.0, -15.0     # skålens framkant, och 1 mm före gångjärnsfästet (y -14)
+SARG_END, SARG_BOT = -24.7, 19.0   # sargens bakre ände och underkant
 Z_BOT, Z_TOP = 4.0, 33.6           # en bit ovanför gräset, och lika högt som sargen
-CLR = 0.25                         # spel mot sargen
+CLR = 0.3                          # spel mot sargen
+R = 1.2                            # rundning
 HOLES = [(-37.0, 13.0), (-28.0, 13.0), (-19.5, 13.0)]   # (y, z) för skruvarna. Främre hörnet är tjockare på insidan: inte framför y -38
 HOLE_D, HEAD_D = 3.4, 6.4          # M3 genom, och försänkningen för ett försänkt huvud (DIN 7991, 90°)
 
-cover = rbox(X_OUT, X_BOWL, Y_FRONT, Y_BACK, Z_BOT, Z_TOP, 1.5)
-# den inre kanten mot skålen ska vara skarp (den ligger an), så de inre rundningarna fylls ut
-cover = cover + box(X_BOWL - 1.5, X_BOWL, Y_FRONT + 1.5, Y_BACK - 1.5, Z_BOT + 1.5, Z_TOP - 1.5)
-# urtag för sargen (öppet uppåt och framåt)
-cover = cover - box(X_SARG - CLR, X_BOWL + 0.5, Y_FRONT - 1, -24.7 + CLR, 19.0 - CLR, Z_TOP + 1)
-# slits för regnvattnet mitt för sargens slits (x -41, y -42.8..-41.2, z 27.9..29.6)
-cover = cover - box(X_OUT - 1, X_SARG, -42.8, -41.2, 27.9, 29.6)
+lower = rbox(X_OUT, X_BOWL, Y_FRONT, Y_BACK, Z_BOT, SARG_BOT - CLR, R)
+back = rbox(X_OUT, X_BOWL, SARG_END + CLR, Y_BACK, Z_BOT, Z_TOP, R)
+cover = lower + back
+# den inre sidan mot skålen ska ligga plant an, så rundningarna där fylls ut
+cover = cover + box(X_BOWL - R, X_BOWL, Y_FRONT + R, Y_BACK - R, Z_BOT + R, SARG_BOT - CLR - R) \
+              + box(X_BOWL - R, X_BOWL, SARG_END + CLR + R, Y_BACK - R, Z_BOT + R, Z_TOP - R)
 # hål med försänkning från utsidan
 for y, z in HOLES:
     hole = Manifold.cylinder(20, HOLE_D / 2, HOLE_D / 2, 48).rotate([0, 90, 0]).translate([X_OUT - 5, y, z])
