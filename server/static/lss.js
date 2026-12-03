@@ -601,7 +601,8 @@
       startMain();
     }
     function note() {
-      $("livenote").textContent = live.enabled && stationOnline && mode === "mjpeg" ? L.note_mjpeg : "";
+      // Texten om enskilda bilder under livebilden togs bort 2026-12-03 (Marcus). Raden finns kvar, tom.
+      $("livenote").textContent = "";
     }
     function showStats() {
       const st = live.stats || {};
