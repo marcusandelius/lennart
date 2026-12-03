@@ -17,8 +17,9 @@ skålen, så att luckan ligger nedsänkt:
   hålet når aldrig under luckan.
 - Väggarna går rakt ner till marken, så att sargen är en del av lådan och inte buktar ut (Marcus). Sidorna
   är 3 mm och framsidan 5 mm tjockare än i dag, så lådan går 5 mm längre ut från huset utan att luckan
-  ändras. Bokstävernas fickor flyttas ut till den nya framsidan, och texten görs 30 % större (Marcus):
+  ändras. Bokstävernas fickor flyttas ut till den nya framsidan, och texten görs 15 % större och flyttas upp 3 mm (Marcus):
   07c_lennart_bokstaver_stora.stl.
+- Hålet vid gångjärnet, där luckans urtag för distansringen gick rakt ner till botten, fylls igen (Marcus).
 
 Luckan (version 12), brevlådan (vit) och låset (svart) är oförändrade. Brevlådan skrivs ut tillsammans
 med skålen som förut. Den limmade sargen och sidoskyddet behövs inte med den här skålen.
@@ -65,10 +66,10 @@ X_LID_L = -39.3                          # luckans vänstra kant
 Y_LEFT_END = -11.0    # vänster vägg slutar 0,5 mm framför huset
 Y_HINGE = -14.5       # bakom hit står gångjärnsfästet, där går insidan inte in
 Y_RIGHT_END = -24.2   # höger vägg möter brevlådan
-BOKSTAV_SKALA = 1.3   # LENNART-texten 30 % större än i dag (Marcus): 75,9 × 10,9 mm i stället för 58,4 × 8,4
-BOKSTAV_MITT_Z = 12.0 # textens mitt i höjdled, som i dag
-BOKSTAV_SPEL = 0.2    # spel runt bokstäverna i fickorna
-BOKSTAV_DJUP = 1.5    # fickans djup. Bokstäverna är 2 mm och sticker ut 0,8 mm, som i dag.
+BOKSTAV_SKALA = 1.15  # LENNART-texten 15 % större än i dag (Marcus): 67,2 × 9,7 mm i stället för 58,4 × 8,4
+BOKSTAV_MITT_Z = 15.0 # textens mitt i höjdled, 3 mm högre än i dag (Marcus)
+BOKSTAV_SPEL = 0.2    # spel runt bokstävernas tappar i hålen
+BOKSTAV_DJUP = 1.5    # hålens djup. Tapparna är 1,2 mm, bokstäverna sticker ut 0,8 mm, som i dag.
 
 # ---------------- väggen ----------------
 # Väggarna går rakt ner till marken, så att sargen blir en del av lådan och inte en kant som buktar ut.
@@ -98,16 +99,17 @@ white = man(ptri("skal_vit")); black = man(ptri("brevlada_las"))
 # Bokstäverna förstoras i bredd och höjd (inte i tjocklek) och limmas i fickor på den nya framsidan.
 def stora_bokstaver(t):
     t = t.copy(); v = t.vertices.copy()
-    v[:, 0] *= BOKSTAV_SKALA; v[:, 2] = BOKSTAV_MITT_Z + (v[:, 2] - BOKSTAV_MITT_Z) * BOKSTAV_SKALA
+    v[:, 0] *= BOKSTAV_SKALA; v[:, 2] = BOKSTAV_MITT_Z + (v[:, 2] - 12.0) * BOKSTAV_SKALA   # i dag är mitten z 12,0
     v[:, 1] -= T_FRONT; t.vertices = v; return t
 letters = man(stora_bokstaver(ptri("bokstaver")))
 y_face = Y_F - T_FRONT
 lb = letters.bounding_box()
-# fickan = bokstäverna, förskjutna BOKSTAV_SPEL åt alla håll i framsidans plan, från ytan BOKSTAV_DJUP in
-deep = letters.translate([0, (y_face + BOKSTAV_DJUP) - lb[4], 0])
-pockets = Manifold.batch_boolean([m.translate([dx, 0, dz]) for m in (letters, deep)
-                                  for dx, dz in [(0, 0)] + [(BOKSTAV_SPEL * np.cos(a), BOKSTAV_SPEL * np.sin(a))
-                                                           for a in np.arange(8) * np.pi / 4]], OpType.Add)
+# Bokstäverna är 0,8 mm tjocka framför framsidan och har tappar baktill som går 1,2 mm in i hål (som i dag).
+# Hålen = tapparna, förskjutna BOKSTAV_SPEL åt alla håll i framsidans plan, BOKSTAV_DJUP djupa.
+tappar = letters ^ box(-100, 100, y_face - 0.01, y_face + 10, -10, 60)
+tappar = tappar + tappar.translate([0, (y_face + BOKSTAV_DJUP) - lb[4], 0])
+pockets = Manifold.batch_boolean([tappar.translate([dx, 0, dz]) for dx, dz in [(0, 0)] +
+                                  [(BOKSTAV_SPEL * np.cos(a), BOKSTAV_SPEL * np.sin(a)) for a in np.arange(8) * np.pi / 4]], OpType.Add)
 # Den gamla skålens utsida har panelspår och bokstavsfickor. Under den nya väggen skulle de bli slutna hålrum,
 # så de fylls igen, och spåren görs i stället på lådans nya utsida (samma mått: 0,9 mm breda, 0,6 mm djupa,
 # var 10:e mm, med en slät list nertill och upptill).
@@ -120,6 +122,20 @@ grooves = [box(x - G_W / 2, x + G_W / 2, Y_F - T_FRONT - 1, Y_F - T_FRONT + G_D,
         + [box(X_R + T - G_D, X_R + T + 1, y - G_W / 2, y + G_W / 2, G_Z0, g_z1) for y in (-41, -31)]
 red = (bowl_old + wall + fill) - white - black - pockets
 for g in grooves: red = red - g
+# Hörnet vid gångjärnet: luckan har ett urtag för distansringen (x -37..-33,6), och framför och bakom ringen
+# gick det ett hål rakt ner till skålens botten (Marcus). Det fylls från skålen upp till luckans ovansida,
+# med SPEL mot luckan i alla lägen 0–100°, mot ringen och mot det vita fästet.
+Z_HORN = 31.3
+lid_m = man(lid_parts[0]) + man(lid_parts[1])
+sweep_lid = Manifold.batch_boolean([lid_m.translate([0, -H[0], -H[1]]).rotate([-a, 0, 0]).translate([0, H[0], H[1]])
+                                    for a in range(0, 101, 1)], OpType.Add)
+grow = Manifold.batch_boolean([sweep_lid.translate(d) for d in
+                               ([SPEL, 0, 0], [-SPEL, 0, 0], [0, SPEL, 0], [0, -SPEL, 0], [0, 0, SPEL], [0, 0, -SPEL])] + [sweep_lid], OpType.Add)
+horn = box(X_L, -30.5, -19.0, -2.5, 3.0, Z_HORN) - grow - white \
+     - Manifold.cylinder(6.0, 3.4 + SPEL, 3.4 + SPEL, 64).rotate([0, 90, 0]).translate([-39.5, H[0], H[1]]) \
+     - man(ptri("distansring")) - man(ptri("kropp")) - man(ptri("kropp_vit"))
+red = red + horn
+red = max(red.decompose(), key=lambda m: m.volume())   # små lösa bitar mellan luckans banor tas bort
 # gräsmattans strån under de nya väggarna (som mest 0,7 mm) får små urtag i undersidan, så att lådan står plant
 red = red - man(ptri("grasmatta"))
 # dränering: lodräta hål, Ø 1,6, från springans botten rakt ner genom väggen till undersidan, och en ränna
