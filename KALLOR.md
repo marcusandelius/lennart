@@ -101,6 +101,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 - **Bambu Lab wiki:** filamentgrupper för munstyckena ("H2D filament config limit") och munstyckenas räckvidd.
 - **Recensioner och specifikationer:** X2D:s byggvolym, 256 × 256 mm, och 235,5 mm med båda munstyckena.
 - **Electrokits produktsidor.**
+- **Luckservot Waveshare WP90** (digitalt mikroservo, kugghjul i metall/kopparlegering, 2,3 kg·cm vid 6 V, 23,3 × 12,1 × 25,5 mm enligt säljaren, ingen IP-klass angiven): köpt av Marcus hos [Electrokit](https://www.electrokit.com/digitalt-mikro-servo-2.3kg-0.1s-metall) och monterat 2026-12-08 i stället för MG90S, som slutade fungera 2026-12-03. Hållarmått och axelhöjd mot MG90S är inte kontrollerade [verifiera].
 - **SweClockers tävlingsvillkor:** https://projekt.sweclockers.com/asus/villkor
 
 ## Lånade resurser (bilder, ljud, typsnitt, 3D-modeller, kodsnuttar)

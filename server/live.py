@@ -78,7 +78,7 @@ DEFAULTS = {
     # Öppna och Stäng inte luckan.
     "lucka_closed_angle": 0,
     "lucka_open_angle": 0,
-    "lucka_hold": True,        # håll luckan stängd: servot behåller signalen i stängt läge (2026-12-01)
+    "lucka_hold": False,       # håll luckan stängd: servot behåller signalen i stängt läge (2026-12-01, av sedan 2026-12-08)
     "lucka_speed": 100,        # luckans fart vid Öppna och Stäng, grader per sekund (65 före 2026-12-01)
     "pick_angle": 0,        # plockläget: hålet längst ner i nöthögen
     "dispense_move_ms": 1500,  # så lång tid vridet tar, från plockläget till utfallet och lika lång tid tillbaka

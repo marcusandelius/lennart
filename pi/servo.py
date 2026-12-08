@@ -93,7 +93,7 @@ class ServoController:
         self.config = {"servo_doser_channel": 0, "servo_lucka_channel": 1,
                        "servo_min_us": 500, "servo_max_us": 2500, "dispense_angle": 119,
                        "pick_angle": 0, "dispense_move_ms": 1500,
-                       "lucka_closed_angle": 0, "lucka_open_angle": 0, "lucka_hold": True,
+                       "lucka_closed_angle": 0, "lucka_open_angle": 0, "lucka_hold": False,
                        "lucka_speed": 100}
         self.on_change = on_change         # anropas efter varje kommando, t.ex. för att rapportera direkt
         self.board: PCA9685 | None = None
