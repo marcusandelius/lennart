@@ -5,7 +5,8 @@ som modellen var för osäker på. Admin pausar klippet där fågeln syns tydlig
 **Lägg in som ACCESS DENIED**. Servern:
 
 1. tar ut bilden vid den tiden ur klippet med ffmpeg;
-2. kör samma modell som stationen (yolov8n-oiv7) med låg gräns och tar den säkraste fågelrutan.
+2. kör samma modell som stationen (yolov8n-oiv7) med låg gräns och tar den säkraste fågelrutan. Hittas ingen
+   fågel provas samma ögonblick i klippets andra vinkel, som då blir ärendets bild.
    Hittar modellen ingen fågel blir det inget ärende, så att varje ärende har en ruta från modellen;
 3. sparar ärendet i loggen (events.add_late) med närbild till Efterlysta. Publikt ser det ut som andra
    nekade besök (Marcus 2026-12-09). Att det lades in i efterhand syns bara i datan ("late");
@@ -50,19 +51,32 @@ def deny_from_clip(clip_id: str, at: float, clips, store, videos, clipdetect) ->
     duration = float(meta.get("duration_s") or 0)
     if at < 0 or (duration and at > duration + 1):
         raise ValueError("Tiden ligger utanför klippet.")
-    photo = _frame(clips.path(clip_id, ".mp4"), at)
-    image = Image.open(io.BytesIO(photo)).convert("RGB")
-    found = clipdetect._model(MODEL).detect(np.asarray(image), conf=FIND_CONF)
-    birds = [d for d in found if d["group"] == "fågel"]
-    if not birds:
-        raise ValueError("Modellen hittar ingen fågel i den här bilden. Pausa där fågeln syns tydligt och försök igen.")
-    bird = max(birds, key=lambda d: d["score"])
     pair = None
     if meta.get("pair") and clips.valid_id(meta["pair"]):
         try:
             pair = clips.meta(meta["pair"])
         except (OSError, ValueError):
             pair = None
+    detector = clipdetect._model(MODEL)
+
+    def look(m: dict, when: float):
+        """Bilden vid when sekunder i klippet m och den säkraste fågeln i den, eller (bild, None)."""
+        image = Image.open(io.BytesIO(_frame(clips.path(m["id"], ".mp4"), when))).convert("RGB")
+        birds = [d for d in detector.detect(np.asarray(image), conf=FIND_CONF) if d["group"] == "fågel"]
+        return image, max(birds, key=lambda d: d["score"], default=None)
+
+    image, bird = look(meta, at)
+    if bird is None and pair and pair.get("id"):
+        # Ingen fågel i den här vinkeln, till exempel en suddig närbild i kamera 1: prova samma ögonblick
+        # i den andra vinkeln (2026-12-09). Den blir då ärendets bild.
+        other_at = _start(meta) + at - _start(pair)
+        if 0 <= other_at <= float(pair.get("duration_s") or 0) + 1:
+            image, bird = look(pair, other_at)
+            if bird is not None:
+                meta, pair, at, clip_id = pair, meta, other_at, pair["id"]
+    if bird is None:
+        raise ValueError("Modellen hittar ingen fågel i den här bilden, inte heller i den andra vinkeln. "
+                         "Pausa där fågeln syns tydligt och försök igen.")
     name = bird["class"]
     if name == "Bird" and "skata" in (meta.get("label"), (pair or {}).get("label")):
         name = "Magpie"
