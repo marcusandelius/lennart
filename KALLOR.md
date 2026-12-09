@@ -27,7 +27,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | shapely | BSD-3-Clause [verifiera] | Analys av lager och överhäng | https://github.com/shapely/shapely |
 | rectpack | Apache-2.0 [verifiera] | Packa delar på byggplattor | https://github.com/secnot/rectpack |
 | matplotlib | Matplotlib-licens (PSF-baserad) [verifiera] | TextPath för text i 3D, t.ex. "LENNART" och toleranstestets etiketter | https://matplotlib.org |
-| Pillow | MIT-CMU (HPND) [verifiera] | Bilder | https://python-pillow.org |
+| Pillow | MIT-CMU (HPND) [verifiera] | Bilder. I Lennartfilmen skalas varje ruta med Pillow. | https://python-pillow.org |
 | playwright med Chromium och SwiftShader | Apache-2.0 [verifiera] | Skärmdumpar och test av sidorna | https://playwright.dev |
 | rembg med modellen isnet-general-use | rembg: MIT [verifiera]. Modellen (DIS/IS-Net): Apache-2.0 [verifiera] | Friläggning av Lennart och 3D-huset inför bildgenereringen. Kördes bara i Claude Codes arbetsmiljö, ligger inte i repot. | https://github.com/danielgatis/rembg |
 | OpenCV (`opencv-python-headless`) | Apache-2.0 [verifiera] | Kantrensning av friläggningarna och retusch av tv-bilden inför bildgenereringen. Kördes bara i Claude Codes arbetsmiljö. | https://opencv.org |
@@ -45,7 +45,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | spidev (py-spidev) | MIT [verifiera] | SPI till skärmen | https://github.com/doceme/py-spidev |
 | gpiozero | BSD-3-Clause [verifiera] | Installerad. Provades för skärmens styrpinnar men valde fel GPIO-krets på Pi 5, så den används inte för skärmen. | https://gpiozero.readthedocs.io |
 | lgpio | Unlicense [verifiera] | Styrpinnarna till skärmen (DC, RST, BL) på Pi 5 | https://abyz.me.uk/lg/py_lgpio.html |
-| ffmpeg | LGPL-2.1 eller senare, GPL-2.0 eller senare när det byggts med GPL-delar som libx264 (Debians paket gör det) [verifiera] | Gör MP4-filer av kamerabilderna vid inspelning på Pi:n. Används även för att skapa testklipp under utvecklingen. | https://ffmpeg.org |
+| ffmpeg | LGPL-2.1 eller senare, GPL-2.0 eller senare när det byggts med GPL-delar som libx264 (Debians paket gör det) [verifiera] | Gör MP4-filer av kamerabilderna vid inspelning på Pi:n. Används även för att skapa testklipp under utvecklingen, och för att avkoda klippen och koda Lennartfilmen (`tools/lennartfilm.py`). | https://ffmpeg.org |
 | x264 (libx264) | GPL-2.0 eller senare [verifiera] | H.264-kodningen i ffmpeg | https://www.videolan.org/developers/x264.html |
 | smbus (python3-smbus, från i2c-tools) eller smbus2 | GPL-2.0 resp. MIT [verifiera] | I2C till servokortet PCA9685 | https://i2c.wiki.kernel.org/index.php/I2C_Tools |
 
@@ -118,6 +118,13 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Två foton av Lennart (inomhus, framifrån och i profil) | Används bara som referens, finns inte i repot | Tagna av Marcus. Datum [verifiera]. Om de togs före 16 okt 2026 ska de även stå i FORE-TAVLINGEN.md. I originalen syns Marcus ben, men bara ekorren frilades och användes. |
 | Foto av tv-vyn med livebilden från uteplatsen | Används bara som referens, finns inte i repot | Taget av Marcus när stationen var live, november 2026 [verifiera datum]. Inga personer syns. |
 
+**I Lennartfilmen (`tools/lennartfilm.py`, 2026-12-09):**
+
+| Resurs | Var | Ursprung |
+|---|---|---|
+| Besöksklippen från kamera 1 och 2 | Hämtas från lennart.cam av skriptet, finns inte i repot | Stationens egna klipp. Besöken 3decdfd6f9138ed1, b0b67570685348fd och 5b07fc064de8fb4d valdes av Marcus, övriga 61 automatiskt (se skriptet). Alla klipp gicks igenom bild för bild (varannan sekund) och klipp där en människa syns någon gång används inte. |
+| Fågelsång: "Birdsong mild sunny day" av stephan (2007-04-17) | Hämtas av skriptet, finns inte i repot | Public domain, från pdsounds.org via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Birdsong_mild_sunny_day.ogg (läst 2026-12-09). Filmen använder de första 30 sekunderna, med mullret under 150 Hz bortfiltrerat. |
+
 ## Hjälp från personer och AI-sessioner
 
 | Vem/vad | Vilken hjälp | Datum |
@@ -129,6 +136,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Claude Code, molnsession | Inspelning vid rörelse på Pi:n, klipparkiv med märkning i adminvyn | 2026-11-18 |
 | Claude Code, molnsession | Felsökning av plockskivan: utfallet och vinkeln analyserade i modellen, plockskiva med hål Ø 28 mm (`tools/plockskiva_hal28.py`), ny standardvinkel | 2026-11-27 |
 | Claude Code, molnsession | Klipp till varje händelse, förbättringar av sajten, vakten två av tre, Ekorrkoll som standard, ny delningsbild och tävlingsbild | 2026-11-29 |
+| Claude Code, molnsession | Lennartfilmen: 30 s video av besöksklippen med båda kamerorna, rutnät med 64 besök och fågelsång (`tools/lennartfilm.py`) | 2026-12-09 |
 | Behörig elektriker | *Planerat: elsäkerheten för utomhusström ska kontrolleras av en behörig person* | [osäkert] |
 
 ## Samtycke för bilder med personer

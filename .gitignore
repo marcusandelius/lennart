@@ -22,3 +22,7 @@ build/
 # System
 .DS_Store
 Thumbs.db
+
+# Lennartfilmen (tools/lennartfilm.py): klipp och färdig video
+film-cache/
+lennartfilm*.mp4
