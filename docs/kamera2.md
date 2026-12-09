@@ -25,11 +25,31 @@ Sidan kommer ihåg kopplingen och kameran. Den startar själv igen när den ladd
 - **Vid egen rörelse** (inställning, på): sidan jämför små bilder (64 × 36 punkter) fyra gånger i sekunden. När andelen ändrade punkter går över **Rörelsegränsen** två gånger i rad börjar ett klipp, och det slutar efter 5 s utan rörelse (högst 120 s).
 - Tiderna i bufferten är serverns klocka när en bit blev klar, alltså lite efter att bilden togs. Därför marginalerna.
 
+## Klippbiblioteket rensas efter 48 timmar (2026-12-09)
+
+Klipp i klippbiblioteket raderas 48 timmar efter inspelningen (`clips.prune_old`, körs var 30:e minut). Undantaget är klipp som sparats med **Spara klipp** i klippets spelare. Ett sparat klipp sparar också sin andra vinkel. Filtret **Sparade** visar dem. Märkta klipp raderas också om de inte sparats, så spara de klipp som ska användas för att testa igenkänningen.
+
+Första gången rensningen finns på servern börjar den först efter 24 timmar, så att det finns tid att spara (`.rensning-fran` i klippmappen, visas överst på sidan).
+
+Loggen på lennart.cam rörs inte. Dess klipp och bilder är egna kopior i `/data/events`.
+
+## Lägg in ett nekat besök i efterhand (2026-12-09)
+
+Har vakten missat en fågel går det att lägga in besöket i loggen i efterhand. Pausa klippet där fågeln syns tydligt och tryck **Lägg in som ACCESS DENIED** (`server/efterhand.py`). Servern gör då följande:
+
+- tar ut bilden och kör samma modell som stationen med låg gräns (5 %) och tar den säkraste fågelrutan. Hittar modellen ingen fågel blir det inget ärende;
+- sätter arten till modellens. Säger modellen bara "fågel" och klippet är märkt Skata blir det en skata;
+- lägger in ärendet i tidsordning (ärendenumren för nekade räknas om) med rapporttexten för ärenden i efterhand, märkt "i efterhand" i loggen;
+- kopierar klippen från båda vinklarna till loggen;
+- gör en närbild till affischen under Efterlysta.
+
+Samma klipp kan bara läggas in en gång. Ärendet tas bort som andra händelser i adminvyn.
+
 ## Begränsningar
 
 - En kamera 2 i taget.
 - Mobiler fungerar sämre: de stänger av kameran när skärmen släcks eller fliken hamnar i bakgrunden.
-- Kamera 2 har ingen igenkänning av djur och inga AI-rutor. **[Juridik/GDPR: kamera 2 publikt behöver granskas av Marcus]**
+- Kamera 2 har inga AI-rutor i bilden. Servern bedömer ändå bilden: Lennart (släpps in) och sedan 2026-12-09 även fåglar och andra djur (nekas), se `docs/igenkanning.md`. **[Juridik/GDPR: kamera 2 publikt behöver granskas av Marcus]**
 
 ## Rörelse och automatiskt byte
 
