@@ -280,6 +280,10 @@ def main() -> int:
                 # Servern såg Lennart i kamera 2 (server/cam2.py). Kommer ungefär en gång i sekunden, så det loggas inte.
                 guard.cam2_look(cmd.get("squirrel", 0))
                 continue
+            if action == "cam2_other":
+                # Servern såg en fågel eller ett annat djur i kamera 2 (sedan 2026-12-09). Loggas inte heller.
+                guard.cam2_other(cmd)
+                continue
             print(f"Kommando från lennart.cam: {wifi.masked(cmd)}", flush=True)  # aldrig wifilösenord i loggen
             if action == "display_restart":
                 display_requests["restart"] = True

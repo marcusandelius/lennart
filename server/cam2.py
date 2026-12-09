@@ -15,7 +15,9 @@ att bilden togs. Därför tas några sekunder extra med före och efter.
 Igenkänning (inställningen cam2_recog, sedan 2026-11-29): modellen som letar människor att sudda
 bedömer också om Lennart syns, med samma metod och trösklar som stationen (detect.judge). Varje titt
 där en ekorre syns skickas till stationen som ett kommando (cam2_look), och vakten räknar den som en
-titt (pi/guard.py). Kamera 2 kan bara hjälpa Lennart in: ACCESS DENIED avgörs av kamera 1.
+titt (pi/guard.py). Sedan 2026-12-09 kan kamera 2 också neka: en titt där modellen är säker nog på en
+fågel eller ett annat djur (samma regel som stationen, guard_other_pct) skickas som kommandot cam2_other,
+och vakten räknar den som en nekad titt. Skator som bara syntes från kamera 2 släpptes förut förbi.
 """
 
 import hashlib
@@ -62,7 +64,7 @@ def iso(t: float) -> str:
 
 
 class Cam2:
-    def __init__(self, data_dir: str, clips, get_detector=None, get_checker=None, on_squirrel=None) -> None:
+    def __init__(self, data_dir: str, clips, get_detector=None, get_checker=None, on_squirrel=None, on_other=None) -> None:
         self.dir = Path(data_dir) / "cam2"
         self.hls = self.dir / "hls"
         self.clips = clips
@@ -89,6 +91,8 @@ class Cam2:
         self.get_detector = get_detector   # ger modellen (samma som klipptestet), för suddningen
         self.get_checker = get_checker     # ger ekorrkollen (MobileNetV2), för metoden ekorrkoll
         self.on_squirrel = on_squirrel     # anropas med {"squirrel": poäng, "t": tid} när Lennart syns
+        self.on_other = on_other           # anropas med {"group", "class", "other": poäng, "t"} när ett annat djur syns
+        self.other_seen: deque = deque(maxlen=120)   # tider då ett annat djur setts, för adminvyn
         self.blur = False              # suddar den pågående omkodningen människor?
         self.recog = False             # letar modellen efter Lennart i den pågående strömmen?
         self.recog_cfg: dict = {}      # metod och trösklar från adminvyn, samma som stationens
@@ -256,6 +260,16 @@ class Cam2:
                 self.on_squirrel({"squirrel": round(float(j["squirrel"]), 3), "t": round(started, 3)})
             except Exception as e:
                 print(f"Kamera 2: omdömet kunde inte skickas till stationen: {type(e).__name__}: {e}", flush=True)
+        elif j["other_ok"] and self.on_other is not None:
+            # Fågel eller annat djur, säkert nog och ingen människa i bild: vakten räknar det som en nekad titt.
+            group = j["other_group"]
+            best = max((d for d in found if d["group"] == group), key=lambda d: d["score"], default=None)
+            self.other_seen.append(started)
+            try:
+                self.on_other({"group": group, "class": best["class"] if best else ("Bird" if group == "fågel" else "Animal"),
+                               "other": round(float(j["other"]), 3), "t": round(started, 3)})
+            except Exception as e:
+                print(f"Kamera 2: omdömet kunde inte skickas till stationen: {type(e).__name__}: {e}", flush=True)
 
     def _pixelate(self, frame, np) -> bytes:
         now = time.time()
@@ -310,6 +324,9 @@ class Cam2:
                 parts.append(f"människor i {recent} bilder senaste minuten")
             if self.recog:
                 parts.append(f"Lennart sedd i {sum(1 for t in self.squirrel_seen if started - t < 60)} bilder senaste minuten")
+                others = sum(1 for t in self.other_seen if started - t < 60)
+                if others:
+                    parts.append(f"annat djur i {others}")
             self.blur_info = " · ".join(parts)
             time.sleep(max(0.0, LOOK_EVERY_S - took))
 

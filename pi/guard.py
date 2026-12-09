@@ -12,7 +12,9 @@ VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungef
 
 **Kamera 2** (sedan 2026-11-29): servern bedömer kamera 2:s bild med samma metod (server/cam2.py) och
 skickar varje titt där Lennart syns hit (cam2_look). En sådan titt räknas som en ekorretitt, men bara en
-gång och bara några sekunder. Kamera 2 kan aldrig ge ACCESS DENIED.
+gång och bara några sekunder. Sedan 2026-12-09 kan kamera 2 också neka (Marcus beslut): ser servern en
+fågel eller ett annat djur där (cam2_other) räknas det som en nekad titt på samma sätt, men bara när kamera 1
+inte själv ser en ekorre eller ett annat djur. Skator som bara syntes från kamera 2 släpptes förut förbi.
 
 Två av tre gör att en enstaka felbedömning inte räcker, men en enstaka missad titt mitt i ett
 besök stoppar inte heller beslutet (sedan 2026-11-29, förut två gånger i rad). Spärrtiden och dygnets
@@ -56,6 +58,8 @@ class Guard:
         self.recent: deque = deque(maxlen=WINDOW)   # de senaste tittarna: "ekorre", "nekad" eller None
         self.cam2_votes: deque = deque(maxlen=10)   # (monotonic, poäng) för tittar från kamera 2 som inte räknats än
         self.cam2_used = 0                          # tittar från kamera 2 som räknats, för adminvyn
+        self.cam2_others: deque = deque(maxlen=10)  # (monotonic, {"group", "class", "other"}) annat djur i kamera 2
+        self.cam2_other_used = 0                    # nekade tittar från kamera 2 som räknats, för adminvyn
         self.last_sq: tuple | None = None           # (monotonic, fyndet, (fynd, bild, tid)) senaste ekorren i kamera 1
         self.busy_until = 0.0         # under en pågående visning tittar vakten inte
         self.last_feed = -1e9
@@ -83,6 +87,22 @@ class Guard:
         except (TypeError, ValueError):
             pass
 
+    def cam2_other(self, cmd: dict) -> None:
+        """Servern såg en fågel eller ett annat djur i kamera 2 (kommandot cam2_other)."""
+        try:
+            group = cmd.get("group") if cmd.get("group") in ("fågel", "annat djur") else "annat djur"
+            name = str(cmd.get("class") or "Animal")[:60]
+            self.cam2_others.append((time.monotonic(), {"group": group, "class": name, "other": float(cmd.get("other", 0))}))
+        except (TypeError, ValueError):
+            pass
+
+    def _cam2_other_vote(self) -> dict | None:
+        """Ta en nekad titt från kamera 2 som inte räknats än och är färsk nog, eller None."""
+        now = time.monotonic()
+        while self.cam2_others and now - self.cam2_others[0][0] > CAM2_HOLD_S:
+            self.cam2_others.popleft()
+        return self.cam2_others.popleft()[1] if self.cam2_others else None
+
     def _cam2_vote(self) -> float | None:
         """Ta en titt från kamera 2 som inte räknats än och är färsk nog, eller None."""
         now = time.monotonic()
@@ -107,6 +127,8 @@ class Guard:
             parts.append(f"{self.seconds_per_look:.1f} s per bild")
         if self.cam2_used:
             parts.append(f"tittar från kamera 2: {self.cam2_used}")
+        if self.cam2_other_used:
+            parts.append(f"nekade tittar från kamera 2: {self.cam2_other_used}")
         parts.append(f"nötter i dag {self.fed_today} av {self.device.get('guard_max_per_day', 20)}")
         if self.last_event:
             parts.append(f"senast: {self.last_event}")
@@ -248,6 +270,7 @@ class Guard:
                 # Bara rutor: under en pågående visning, eller när skärmläget inte är Igenkänning.
                 self.recent.clear()
                 self.cam2_votes.clear()
+                self.cam2_others.clear()
                 time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
                 continue
             from detect import judge
@@ -280,6 +303,16 @@ class Guard:
                     squirrel_ok, via_cam2 = True, True
                     squirrel = max(squirrel, cam2_score)
                     self.cam2_used += 1
+            # Kamera 2: såg servern en fågel eller ett annat djur räknas det som en nekad titt, men bara när kamera 1
+            # varken ser en ekorre eller ett annat djur själv (2026-12-09).
+            cam2_other = None
+            if not squirrel_ok and not other_ok:
+                cam2_other = self._cam2_other_vote()
+                if cam2_other is not None:
+                    other_ok, other_group, other = True, cam2_other["group"], cam2_other["other"]
+                    self.cam2_other_used += 1
+            elif squirrel_ok:
+                self.cam2_others.clear()      # Lennart är här: gamla nekade tittar från kamera 2 ska inte räknas
             self.recent.append("ekorre" if squirrel_ok else "nekad" if other_ok else None)
             if self.recent.count("ekorre") >= CONFIRM:
                 self.recent.clear()
@@ -295,7 +328,12 @@ class Guard:
                 self._granted(squirrel, item, used)
             elif self.recent.count("nekad") >= CONFIRM:
                 self.recent.clear()
-                self._denied(other_group, other, best_item.get(other_group), (found, frame, frame_t))
+                self.cam2_others.clear()
+                item = best_item.get(other_group)
+                if item is None and cam2_other is not None:
+                    # Bara kamera 2 såg djuret. Kamera 1:s bild används i loggen, utan ruta, märkt "CAM 02".
+                    item = {"class": cam2_other["class"], "group": other_group, "score": other, "box": [0, 0, 1, 1], "via": "cam2"}
+                self._denied(other_group, other, item, (found, frame, frame_t))
             spare = INTERVAL_S - (time.monotonic() - started)
             if spare > 0:
                 time.sleep(spare)

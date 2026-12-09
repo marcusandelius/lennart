@@ -158,11 +158,12 @@ hls = HlsRelay()
 still1, still2 = StillCache(), StillCache()   # stillbilder för skärmar med en videoavkodare (server/stills.py)
 sightings = SightingStore()
 clipdetect = ClipDetector(DATA_DIR, clips.path)
-# Kamera 2: samma modell som klipptestet, för suddningen och för igenkänningen av Lennart. Ser den
-# Lennart skickas det till stationen som ett kommando, som vakten räknar som en titt (pi/guard.py).
+# Kamera 2: samma modell som klipptestet, för suddningen och för igenkänningen. Ser den Lennart, eller en
+# fågel eller ett annat djur, skickas det till stationen som ett kommando, som vakten räknar som en titt (pi/guard.py).
 cam2 = Cam2(DATA_DIR, clips, get_detector=lambda: clipdetect._model("yolov8n-oiv7"),
             get_checker=lambda: clipdetect._checker(),
-            on_squirrel=lambda look: relay.add_command({"action": "cam2_look", **look}))
+            on_squirrel=lambda look: relay.add_command({"action": "cam2_look", **look}),
+            on_other=lambda look: relay.add_command({"action": "cam2_other", **look}))
 cam2.configure(settings.values)
 _fixed = clips.fix_cam2_lag(CAM2_LAG_S)
 if _fixed:
