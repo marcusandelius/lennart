@@ -141,22 +141,26 @@ STRINGS = {
         "d_lucka": "Incident: luckan", "d_lucka_tag": "UNDER PRÖVNING", "d_lucka_more": "Läs om incidenten", "js_incident": "INCIDENT", "js_notice_more": "Se mer",
         "d_lucka_lead": "Lennart har kommit på att han inte behöver vänta på ACCESS GRANTED. Ibland bänder han upp luckan själv.",
         "d_lucka_before": "FÖRE", "d_lucka_after": "EFTER",
-        "d_lucka_before_v": "Version 9", "d_lucka_after_v": "Version 12 med sarg",
+        "d_lucka_before_v": "Luckan version 9", "d_lucka_after_v": "Försök 3: ny låda med inbyggd sarg",
         "d_lucka_before_alt": "Den gamla luckan i 3D: svart lucka med en vit list runt framkanten som sticker ut framför den röda skålen.",
-        "d_lucka_after_alt": "Den nya luckan i 3D: slät svart lucka som ligger nedsänkt bakom en röd sarg runt skålen.",
+        "d_lucka_after_alt": "Den nya lådan i 3D: den svarta luckan ligger nedsänkt i den röda lådan, vars vägg går runt hela luckan och lutar utåt upptill.",
         "d_lucka_before_cut": "Snitt genom framkanten: klon hakar under listen.",
-        "d_lucka_after_cut": "Snitt genom framkanten: klon tar stopp mot skålens kant.",
-        "d_lucka_l_list": "LISTEN", "d_lucka_l_lid": "LUCKAN", "d_lucka_l_bowl": "SKÅLEN", "d_lucka_l_band": "SARGEN",
-        "d_lucka_l_stop": "STOPP", "d_lucka_l_gap": "0,7 mm",
+        "d_lucka_after_cut": "Snitt genom framkanten: väggen står högt över luckan, och klon tar stopp mot skålen under luckans kant.",
+        "d_lucka_l_list": "LISTEN", "d_lucka_l_lid": "LUCKAN", "d_lucka_l_bowl": "SKÅLEN", "d_lucka_l_wall": "VÄGGEN",
+        "d_lucka_l_stop": "STOPP", "d_lucka_l_gap": "0,4 mm",
         "d_lucka_problem": "Problemet",
         "d_lucka_problem_text": "Den gamla luckan hade en vit list runt framkanten som stack ut 1,6 mm framför skålen. Där fick Lennart in klorna eller tänderna underifrån och kunde bända upp luckan. Att låta servot hålla emot hela tiden räckte inte. Han fick upp den ändå.",
-        "d_lucka_fix": "Lösningen",
-        "d_lucka_s1_t": "Ingen list", "d_lucka_s1": "Den nya luckan har inget att ta tag i. Framkanten är en rundad nos på 1 mm, ovansidan en mjuk kurva och kortsidorna är rundade.",
-        "d_lucka_s2_t": "Sargen", "d_lucka_s2": "En 2 mm tunn sarg limmas runt skålen och går 1,5 mm högre än luckan. Luckan ligger nedsänkt bakom den, med en springa på 0,7 mm.",
-        "d_lucka_s3_t": "Kanten tar stopp", "d_lucka_s3": "Klor och tänder som letar sig ner i springan tar stopp mot skålens kant och kommer aldrig in under luckan.",
-        "d_lucka_s4_t": "Regnet", "d_lucka_s4": "Sargen bildar en liten ränna. Små hål i höjd med kanten släpper ut vattnet, så att luckan inte fryser fast.",
-        "d_lucka_check": "Kontrollerat i 3D-modellen: luckan går att öppna hela vägen utan att ta i sargen. Servot håller fortfarande emot.",
-        "d_lucka_status": "Status", "d_lucka_status_text": "Den nya luckan och sargen är utskrivna och sitter på huset. Inte provad mot Lennart än, men förhoppningarna är goda inför hans nästa besök.",
+        "d_lucka_try2": "Försök 2: limmad sarg",
+        "d_lucka_try2_text": "Först fick luckan en ny form utan list, och en tunn sarg limmades runt skålen, 1,5 mm högre än luckan. Det räckte inte. Lennart bet av sargens bakre ände på vänster sida och kom åt luckans kant där sargen slutade, och han fick fortfarande tag i luckan längs långsidan.",
+        "d_lucka_fix": "Försök 3: ny låda",
+        "d_lucka_s1_t": "Sargen är en del av lådan", "d_lucka_s1": "Väggen skrivs ut i ett stycke med skålen och går runt hela luckan, ända bak till huset och fram till brevlådan. Det finns ingen lös ände att bita i.",
+        "d_lucka_s2_t": "Högre och tätare", "d_lucka_s2": "Väggen står cirka 7 mm över luckan, mot 1,5–2 mm förut, och springan mot luckan är 0,4 mm i stället för 0,7. Toppen lutar utåt, så det finns ingen kant att sätta klorna mot.",
+        "d_lucka_s3_t": "Ingen list", "d_lucka_s3": "Luckan har inget att ta tag i. Framkanten är en rundad nos på 1 mm, ovansidan en mjuk kurva och kortsidorna är rundade.",
+        "d_lucka_s4_t": "Regnet", "d_lucka_s4": "Små hål framför luckans kant och en ränna i botten leder ut regnvattnet, så att luckan inte fryser fast.",
+        "d_lucka_s5_t": "Brevlådan", "d_lucka_s5": "Brevlådans tak lossnade lätt. Nu sitter det fast med en snäpphake, och servot har fått ett större hål.",
+        "d_lucka_s6_t": "Nytt servo", "d_lucka_s6": "Luckservot slutade fungera och har bytts mot ett starkare med kugghjul i metall. Det släpps efter varje rörelse i stället för att stå och hålla emot hela tiden.",
+        "d_lucka_check": "Kontrollerat i 3D-modellen: luckan går att öppna hela vägen utan att ta i väggen, och inget krockar med huset eller brevlådan.",
+        "d_lucka_status": "Status", "d_lucka_status_text": "Den nya lådan och servot sitter på huset sedan 8 december. Inte provade mot Lennart än, men vi håller tummarna inför hans nästa besök.",
         "d_hw": "Hårdvara",
         "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ skärm (ST7789, 320 × 240)|PCA9685 servokort|MG90S-servo för luckan|360°-servo för plockskivan|3D-utskrivet falurött hus i PETG",
         "d_sw": "Programvara",
@@ -309,22 +313,26 @@ STRINGS = {
         "d_lucka": "Incident: the hatch", "d_lucka_tag": "UNDER TEST", "d_lucka_more": "Read about the incident", "js_incident": "INCIDENT", "js_notice_more": "See more",
         "d_lucka_lead": "Lennart has worked out that he doesn't need to wait for ACCESS GRANTED. Sometimes he prises the hatch open himself.",
         "d_lucka_before": "BEFORE", "d_lucka_after": "AFTER",
-        "d_lucka_before_v": "Version 9", "d_lucka_after_v": "Version 12 with surround",
+        "d_lucka_before_v": "Hatch version 9", "d_lucka_after_v": "Attempt 3: new box with built-in surround",
         "d_lucka_before_alt": "The old hatch in 3D: a black hatch with a white trim round the front edge that sticks out in front of the red bowl.",
-        "d_lucka_after_alt": "The new hatch in 3D: a smooth black hatch sitting recessed behind a red surround on the bowl.",
+        "d_lucka_after_alt": "The new box in 3D: the black hatch sits recessed in the red box, whose wall runs all the way round the hatch and slopes outwards at the top.",
         "d_lucka_before_cut": "Section through the front edge: the claw hooks under the trim.",
-        "d_lucka_after_cut": "Section through the front edge: the claw stops at the edge of the bowl.",
-        "d_lucka_l_list": "TRIM", "d_lucka_l_lid": "HATCH", "d_lucka_l_bowl": "BOWL", "d_lucka_l_band": "SURROUND",
-        "d_lucka_l_stop": "STOP", "d_lucka_l_gap": "0.7 mm",
+        "d_lucka_after_cut": "Section through the front edge: the wall stands high above the hatch, and the claw stops at the bowl below the hatch edge.",
+        "d_lucka_l_list": "TRIM", "d_lucka_l_lid": "HATCH", "d_lucka_l_bowl": "BOWL", "d_lucka_l_wall": "WALL",
+        "d_lucka_l_stop": "STOP", "d_lucka_l_gap": "0.4 mm",
         "d_lucka_problem": "The problem",
         "d_lucka_problem_text": "The old hatch had a white trim round its front edge that stuck out 1.6 mm in front of the bowl. Lennart could get his claws or teeth under it and prise the hatch open. Having the servo hold it shut all the time wasn't enough. He still got it open.",
-        "d_lucka_fix": "The fix",
-        "d_lucka_s1_t": "No trim", "d_lucka_s1": "The new hatch has nothing to grab. The front edge is a 1 mm rounded nose, the top is a gentle curve and the short sides are rounded.",
-        "d_lucka_s2_t": "The surround", "d_lucka_s2": "A thin 2 mm surround is glued round the bowl and rises 1.5 mm above the hatch. The hatch sits recessed behind it, with a 0.7 mm gap.",
-        "d_lucka_s3_t": "The edge stops it", "d_lucka_s3": "Claws and teeth that find their way into the gap stop at the edge of the bowl and never get under the hatch.",
-        "d_lucka_s4_t": "The rain", "d_lucka_s4": "The surround forms a small channel. Small holes level with the edge let the water out, so the hatch doesn't freeze shut.",
-        "d_lucka_check": "Checked in the 3D model: the hatch opens all the way without touching the surround. The servo still holds it shut.",
-        "d_lucka_status": "Status", "d_lucka_status_text": "The new hatch and surround are printed and fitted to the house. Not yet tested on Lennart, but hopes are high for his next visit.",
+        "d_lucka_try2": "Attempt 2: a glued-on surround",
+        "d_lucka_try2_text": "First the hatch got a new shape without the trim, and a thin surround was glued round the bowl, 1.5 mm higher than the hatch. It wasn't enough. Lennart bit off the back end of the surround on the left and got at the hatch edge where the surround ended, and he could still grab the hatch along the long side.",
+        "d_lucka_fix": "Attempt 3: a new box",
+        "d_lucka_s1_t": "The surround is part of the box", "d_lucka_s1": "The wall is printed in one piece with the bowl and runs all the way round the hatch, back to the house and forward to the mailbox. There is no loose end to bite.",
+        "d_lucka_s2_t": "Higher and tighter", "d_lucka_s2": "The wall stands about 7 mm above the hatch, against 1.5–2 mm before, and the gap to the hatch is 0.4 mm instead of 0.7. The top slopes outwards, so there is no edge to set claws against.",
+        "d_lucka_s3_t": "No trim", "d_lucka_s3": "The hatch has nothing to grab. The front edge is a 1 mm rounded nose, the top is a gentle curve and the short sides are rounded.",
+        "d_lucka_s4_t": "The rain", "d_lucka_s4": "Small holes in front of the hatch edge and a channel in the bottom let the rainwater out, so the hatch doesn't freeze shut.",
+        "d_lucka_s5_t": "The mailbox", "d_lucka_s5": "The mailbox roof came off easily. Now it is held by a snap hook, and the servo has a larger hole.",
+        "d_lucka_s6_t": "New servo", "d_lucka_s6": "The hatch servo stopped working and has been replaced with a stronger one with metal gears. It is released after every move instead of holding against the hatch all the time.",
+        "d_lucka_check": "Checked in the 3D model: the hatch opens all the way without touching the wall, and nothing collides with the house or the mailbox.",
+        "d_lucka_status": "Status", "d_lucka_status_text": "The new box and servo have been on the house since 8 December. Not yet tested on Lennart, but fingers crossed for his next visit.",
         "d_hw": "Hardware",
         "d_hw_list": "Raspberry Pi 5|Raspberry Pi Camera Module 3 Wide|Waveshare 2″ screen (ST7789, 320 × 240)|PCA9685 servo board|MG90S servo for the hatch|360° servo for the pick disc|3D-printed house in Falu red, PETG",
         "d_sw": "Software",
@@ -564,7 +572,7 @@ def case_values(e: dict, lang: str, older: str | None = None, newer: str | None 
 def lucka_section(lang: str) -> str:
     """Incidenten med luckan, under rapporten för besöket där Lennart bänder upp den (events.INCIDENT_EVENT):
     problemet, före och efter i 3D, snitten och lösningen. Klippet visas redan överst på rapporten."""
-    from lucka_snitt import SKAL, GAMMAL, GAMMAL_LIST, NY, SARG
+    from lucka_snitt import SKAL, GAMMAL, GAMMAL_LIST, SKAL3, LUCKA3
     s = STRINGS[lang]; e = lambda k: html.escape(s[k])
 
     def lbl(x, y, text, x2=None, y2=None, cls=""):
@@ -572,37 +580,41 @@ def lucka_section(lang: str) -> str:
         return f'{line}<text x="{x}" y="{y}" class="ls-t {cls}">{html.escape(text)}</text>'
 
     def svg(after: bool) -> str:
-        # Utsnittet: y från -53 mm (vänster, framför huset) och z ner från 37 mm, 10 enheter per mm.
-        # Skålens framsida är x 70, kanten y 90, luckans undersida y 88.
-        g = [f'<path class="ls-skal" d="{SKAL}"/>']
+        # Utsnittet: y från -53 mm (vänster, framför huset), 10 enheter per mm. Före: z ner från 37 mm, skålens
+        # framsida x 70 och kant y 90. Efter (nya lådan, 2026-12-09): z ner från 41 mm, eftersom väggen står högre.
+        # Framsidan är x 20, väggens topp y 21, luckans nos x 77 och skålens kant under nosen y 130.
         if after:
-            g += [f'<path class="ls-lucka" d="{NY}"/>', f'<path class="ls-sarg" d="{SARG}"/>',
-                  '<path class="ls-claw" d="M73.5,8 L73.5,80" marker-end="url(#lsarrow)"/>',
-                  '<path class="ls-stop" d="M66,89 L81,89"/>',
-                  lbl(118, 34, s["d_lucka_l_gap"], 77, 50),
-                  lbl(4, 16, s["d_lucka_l_band"], 56, 40),
-                  lbl(108, 128, s["d_lucka_l_stop"], 76, 92, "ls-bad")]
+            g = [f'<path class="ls-skal" d="{SKAL3}"/>', f'<path class="ls-lucka" d="{LUCKA3}"/>',
+                 '<path class="ls-claw" d="M75.5,4 L75.5,112" marker-end="url(#lsarrow)"/>',
+                 '<path class="ls-stop" d="M68,130 L86,130"/>',
+                 lbl(96, 14, s["d_lucka_l_wall"], 72, 28),
+                 lbl(118, 64, s["d_lucka_l_gap"], 77, 74),
+                 lbl(140, 116, s["d_lucka_l_lid"], cls="ls-on"),
+                 lbl(108, 150, s["d_lucka_l_stop"], 84, 134, "ls-bad"),
+                 lbl(108, 178, s["d_lucka_l_bowl"], 98, 172)]
         else:
-            g += [f'<path class="ls-lucka" d="{GAMMAL}"/>', f'<path class="ls-list" d="{GAMMAL_LIST}"/>',
-                  '<path class="ls-claw" d="M34,205 C40,150 48,110 58,96 C61,92 63,92 64,96" marker-end="url(#lsarrow)"/>',
-                  lbl(4, 16, s["d_lucka_l_list"], 58, 40)]
-        g += [lbl(150, 76, s["d_lucka_l_lid"], cls="ls-on"), lbl(108, 160, s["d_lucka_l_bowl"], 99, 150)]
+            g = [f'<path class="ls-skal" d="{SKAL}"/>', f'<path class="ls-lucka" d="{GAMMAL}"/>',
+                 f'<path class="ls-list" d="{GAMMAL_LIST}"/>',
+                 '<path class="ls-claw" d="M34,205 C40,150 48,110 58,96 C61,92 63,92 64,96" marker-end="url(#lsarrow)"/>',
+                 lbl(4, 16, s["d_lucka_l_list"], 58, 40),
+                 lbl(150, 76, s["d_lucka_l_lid"], cls="ls-on"), lbl(108, 160, s["d_lucka_l_bowl"], 99, 150)]
         return ('<svg class="lucka-cut" viewBox="0 0 230 220" aria-hidden="true"><defs><marker id="lsarrow" viewBox="0 0 10 10" '
                 'refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" '
                 'class="ls-head"/></marker></defs>' + "".join(g) + "</svg>")
 
     def fig(after: bool) -> str:
         k = "after" if after else "before"
-        img = "efter" if after else "fore"
+        img = "ny" if after else "fore"   # efter.jpg (version 12 med limmad sarg) visas inte sedan 2026-12-09
         return (f'<figure class="lucka-fig {k}"><figcaption><b>{e("d_lucka_" + k)}</b> {e("d_lucka_" + k + "_v")}</figcaption>'
                 f'<img src="/static/lucka/{img}.jpg" width="1050" height="675" alt="{e("d_lucka_" + k + "_alt")}" loading="lazy">'
                 f'<div class="lucka-cutbox">{svg(after)}<p>{e("d_lucka_" + k + "_cut")}</p></div></figure>')
 
-    steps = "".join(f'<li><b>{e(f"d_lucka_s{i}_t")}</b>{e(f"d_lucka_s{i}")}</li>' for i in range(1, 5))
+    steps = "".join(f'<li><b>{e(f"d_lucka_s{i}_t")}</b>{e(f"d_lucka_s{i}")}</li>' for i in range(1, 7))
     return (f'<section class="panel wide lucka" id="luckan" aria-labelledby="dLucka">'
             f'<h2 id="dLucka">{e("d_lucka")} <span class="lucka-tag">{e("d_lucka_tag")}</span></h2>'
             f'<p class="lucka-lead">{e("d_lucka_lead")}</p>'
-            f'<div class="lucka-problem"><h3 class="label">{e("d_lucka_problem")}</h3><p>{e("d_lucka_problem_text")}</p></div>'
+            f'<div class="lucka-problem"><h3 class="label">{e("d_lucka_problem")}</h3><p>{e("d_lucka_problem_text")}</p>'
+            f'<h3 class="label">{e("d_lucka_try2")}</h3><p>{e("d_lucka_try2_text")}</p></div>'
             f'<div class="lucka-duo">{fig(False)}{fig(True)}</div>'
             f'<h3 class="label lucka-fixh">{e("d_lucka_fix")}</h3><ol class="steps">{steps}</ol>'
             f'<p class="lucka-check">{e("d_lucka_check")}</p>'

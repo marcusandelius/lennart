@@ -677,6 +677,8 @@ a.trailer:hover { border-color:var(--green); }
 .ls-t.ls-on { fill:#AEB5BE; }
 .ls-t.ls-bad { fill:var(--amber); }
 .lucka-fixh { color:var(--green); }
+/* Försök 3 har sex delar: tre i bredd på datorn i stället för fyra plus två (2026-12-09). */
+@media (min-width:900px) { .lucka .steps { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
 .lucka-check { margin:.9rem 0 0; color:var(--dim); }
 .lucka-status { margin:.6rem 0 0; padding:.6rem .8rem; border:1px dashed var(--amber-line); border-radius:8px; background:var(--amber-bg); }
 .lucka-status .label { color:var(--amber); margin-right:.5rem; }

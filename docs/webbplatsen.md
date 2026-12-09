@@ -192,7 +192,7 @@ Kamera 1 och 2 spelas som två separata HLS-strömmar, och varje ström ligger o
 
 Besöket där Lennart bänder upp luckan, `/logg/63bbc6295d8ce50f`, är märkt som incident (`INCIDENT_EVENT` i `server/events.py`, sedan 2026-12-01). Det låg först på Om Lennart, men flyttades samma dag till besöket (Marcus).
 
-- **Rapporten:** under rapporten finns avsnittet "Incident: luckan": problemet med listen, före och efter i 3D (`server/static/lucka/fore.jpg` och `efter.jpg`), ett snitt genom framkanten före och efter, och de fyra delarna i lösningen (`webbplats.lucka_section`). Snitten är riktiga snitt ur 3D-filerna och skapas med `tools/lucka_snitt.py` till `server/lucka_snitt.py`.
+- **Rapporten:** under rapporten finns avsnittet "Incident: luckan": problemet med listen, försök 2 med den limmade sargen, före och efter i 3D (`server/static/lucka/fore.jpg` och `ny.jpg`, nya lådan sedan 2026-12-09), ett snitt genom framkanten före och efter, och de sex delarna i försök 3 (`webbplats.lucka_section`). `efter.jpg` (version 12 med limmad sarg) används inte längre. Snitten är riktiga snitt ur 3D-filerna och skapas med `tools/lucka_snitt.py` till `server/lucka_snitt.py`.
 - **Rapporten är kortad:** faktarutan, rapporttexten och raden om konfidentiellt döljs, så att avsnittet om luckan kommer direkt efter klippet. Dela och de andra knapparna ligger längst ner (`caseclass` i `webbplats.case_values`, `.case.incident` i `lss.css`).
 - **Spelaren** på rapporten börjar med kamera 2, som ser luckan från sidan, och kamera 1 i hörnet. Ändra kameravinkel byter som vanligt (`data-firstcam` på `.case`).
 - **Loggen:** kortet har en gul ram och märket INCIDENT, och raden i listorna en gul kant och märket INCIDENT (`incident` i `/api/events`).
