@@ -68,7 +68,7 @@
       + `<span class="cardimg">${img}${box}${stamp}${inc}`
       + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
       // Har besöket fått ett namn står det överst, och vem det var flyttar ner till raden under (2026-12-01).
-      + `<span class="cardmeta"><b>${esc(e.title || who)}</b><small>${e.title ? `${esc(who)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}${e.late ? ` · ${esc(L.late)}` : ""}</small></span></a></li>`;
+      + `<span class="cardmeta"><b>${esc(e.title || who)}</b><small>${e.title ? `${esc(who)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
   }
   function eventText(e) {
     if (e.kind === "denied") return fmt(L.ev_denied, { who: e.who[lang], no: no4(e.no) });

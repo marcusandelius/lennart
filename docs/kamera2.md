@@ -46,7 +46,7 @@ Har vakten missat en fågel går det att lägga in besöket i loggen i efterhand
 
 - tar ut bilden och kör samma modell som stationen med låg gräns (5 %) och tar den säkraste fågelrutan. Hittar modellen ingen fågel blir det inget ärende;
 - sätter arten till modellens. Säger modellen bara "fågel" och klippet är märkt Skata blir det en skata;
-- lägger in ärendet i tidsordning (ärendenumren för nekade räknas om) med rapporttexten för ärenden i efterhand, märkt "i efterhand" i loggen;
+- lägger in ärendet i tidsordning (ärendenumren för nekade räknas om). Publikt ser det ut som andra nekade besök, med samma rapporttexter (Marcus 2026-12-09). Att det lades in i efterhand sparas bara i datan (`late`);
 - kopierar klippen från båda vinklarna till loggen;
 - gör en närbild till affischen under Efterlysta.
 

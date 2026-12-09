@@ -7,7 +7,8 @@ som modellen var för osäker på. Admin pausar klippet där fågeln syns tydlig
 1. tar ut bilden vid den tiden ur klippet med ffmpeg;
 2. kör samma modell som stationen (yolov8n-oiv7) med låg gräns och tar den säkraste fågelrutan.
    Hittar modellen ingen fågel blir det inget ärende, så att varje ärende har en ruta från modellen;
-3. sparar ärendet i loggen (events.add_late), märkt som inlagt i efterhand, med närbild till Efterlysta;
+3. sparar ärendet i loggen (events.add_late) med närbild till Efterlysta. Publikt ser det ut som andra
+   nekade besök (Marcus 2026-12-09). Att det lades in i efterhand syns bara i datan ("late");
 4. kopierar klippen (båda vinklarna om klippet har ett par) till loggens egen mapp. Loggen har sina egna
    kopior, så de finns kvar när klippbiblioteket rensas.
 

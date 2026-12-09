@@ -119,7 +119,6 @@ REPORTS = {
         "cooldown": "Kl. {time} identifierades Lennart, bara en kort stund efter förra nöten. Han släpptes in, men spärrtiden gäller även honom. Ingen ny nöt.",
         "daylimit": "Kl. {time} identifierades Lennart. Dagens nötter är slut. ACCESS GRANTED, men ingen nöt. Ett hårt men rättvist beslut.",
         "no_dispense": "Kl. {time} identifierades Lennart. Utmatningen var inte inställd, så ingen nöt kom ut. Teknikavdelningen är underrättad.",
-        "late": "Kl. {time} besökte {a} stationen utan behörighet. Vakten missade besökaren i stunden, så ärendet registrerades i efterhand när kamerornas klipp gicks igenom. Luckan förblev stängd, och inga nötter lämnade förrådet.",
     },
     "en": {
         "denied": [
@@ -132,7 +131,6 @@ REPORTS = {
         "cooldown": "At {time}, Lennart was identified, shortly after his last nut. He was let in, but the cooldown applies to him too. No new nut.",
         "daylimit": "At {time}, Lennart was identified. Today's nuts are gone. ACCESS GRANTED, but no nut. Harsh but fair.",
         "no_dispense": "At {time}, Lennart was identified. The dispenser was not set up, so no nut came out. Engineering has been notified.",
-        "late": "At {time}, {a} visited the station without clearance. The guard missed the visitor at the time, so the case was filed afterwards when the camera clips were reviewed. The hatch stayed shut, and no nuts left the vault.",
     },
 }
 
@@ -140,8 +138,6 @@ REPORTS = {
 def report(e: dict, lang: str) -> str:
     texts = REPORTS[lang]
     values = {"time": clock(e["t"], lang), "pct": round(e["score"] * 100), "a": a_name(e, lang)}
-    if e["kind"] == "denied" and e.get("late"):
-        return texts["late"].format(**values)
     if e["kind"] == "denied":
         variants = texts["denied"]
         return variants[int(e["id"][:8], 16) % len(variants)].format(**values)
@@ -485,7 +481,6 @@ class EventStore:
                 "title": e.get("title", ""),
                 "featured": bool(e.get("featured")),
                 "incident": e["id"] == INCIDENT_EVENT,
-                "late": bool(e.get("late")),
                 # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
                 "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"],
                                  **({"pip": f"/media/e/{e['id']}-{cam}s.mp4"} if v.get("small") else {})}
