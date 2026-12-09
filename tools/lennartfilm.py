@@ -1,35 +1,39 @@
 #!/usr/bin/env python3
-"""Lennartfilmen: en kort film (ca 30 s) där Lennart hämtar nötter i luckan på matstationen.
+"""Lennartfilmen: korta filmer där Lennart hämtar nötter i luckan på matstationen.
 
-Filmen görs helt av besöksklippen på lennart.cam, utan intro och utan text:
+Filmerna görs helt av besöksklippen på lennart.cam, utan intro och utan text. Båda är 16:9 och 30 s:
 
-1. **Helskärm (början).** Ett besök från kamera 2 fyller bilden, och kamera 1 (inifrån huset) syns
-   som en liten bild uppe till höger. Båda vinklarna går i takt.
-2. **Rutnätet.** Bilden zoomar mjukt ut i en enda rörelse: besöket blir en ruta bland 4, 16 och till
-   sist 64 besök från olika dagar, som alla spelas samtidigt. Varje ruta är ett eget besök.
-3. **Helskärm (slutet).** Kameran zoomar in på besöket "Lennart (2 nötter)", som avslutar filmen i
-   helskärm med kamera 1 som liten bild igen. Lennart tar två nötter och hoppar iväg.
+- **tavling** (16:9, 30 s, till bidraget): besöket b0b67570 i helskärm, med kamera 1 som liten bild
+  uppe till höger. Bilden zoomar mjukt ut till ett rutnät med 64 besök från olika dagar och sedan in
+  på "Lennart (2 nötter)", som avslutar i helskärm innan bilden tonar till svart.
+- **reddit**: börjar direkt med "Lennart (2 nötter)", där skärmen visar ACCESS GRANTED och luckan
+  öppnas drygt en sekund efter att han landat. Kameran åker sakta in mot skärmen och luckan och
+  tillbaka, zoomar ut till rutnätet och sedan in på en annan ruta med samma besök, tidsförskjutet,
+  precis innan han hoppar upp. Sista bilden går därför direkt över i
+  den första, så att filmen loopar utan skarv (Reddit spelar videor i loop). Ljudet tonas ihop på
+  samma sätt.
 
 **Färgbehandling.** Kamerorna ställer själva in vitbalansen, så färgen skiftar mellan besöken och
 ibland mitt i ett klipp (blåare när ekorren kommer). Därför mäts väggens färg bakom huset i varje
-bild, jämnas ut över ungefär en sekund och ställs om till samma varma ton i alla klipp. Sedan får
-bilden en mjuk S-kurva (mer kontrast), lite mer färgmättnad och, i helskärm, en svag vinjett.
+bild och ställs om till samma varma ton i alla klipp. Sedan får bilden en mjuk S-kurva (mer
+kontrast), lite mer färgmättnad och, i helskärm, en svag vinjett.
 
-Ljudet är fågelsång (public domain, se KALLOR.md), normaliserat till −16 LUFS, som är vanligt för
-video på webben. Klippen har inget eget ljud.
+Ljudet är fågelsång (public domain, se KALLOR.md) med mjukare diskant, på en lugn nivå (−24 LUFS).
+Klippen har inget eget ljud.
 
 Användning (kräver Python 3.10+, numpy, Pillow och ffmpeg):
 
-    python3 tools/lennartfilm.py --ut lennartfilm.mp4
+    python3 tools/lennartfilm.py --variant tavling --ut lennartfilm.mp4
+    python3 tools/lennartfilm.py --variant reddit --ut lennartfilm-reddit.mp4
 
 Klippen, ljudet och mellanresultaten hamnar i --cache (standard: ./film-cache, som inte ska
-committas). Videofilen läggs inte i repot, bara det här skriptet.
+committas). Videofilerna läggs inte i repot, bara det här skriptet.
 
-Besöken som används väljs så här: de tre besöken i HJALTE, SLUT och TAK är handplockade. Övriga
-rutor väljs automatiskt bland godkända besök med video från kamera 2. För varje klipp mäts hur
-mycket av bilden som skiljer sig från klippets "tomma" bakgrund (medianbilden), bild för bild.
-Det ger ett mått på när ekorren är i bild. Varje ruta får sedan det klipp, och den starttid i
-klippet, där ekorren syns mest under tiden rutan är synlig i filmen.
+Besöken väljs så här: besöken i varje variants `fasta` är handplockade. Övriga rutor väljs
+automatiskt bland godkända besök med video från kamera 2. För varje klipp mäts hur mycket av bilden
+som skiljer sig från klippets "tomma" bakgrund (medianbilden), bild för bild. Det ger ett mått på när
+ekorren är i bild. Varje ruta får sedan det klipp, och den starttid i klippet, där ekorren syns mest
+under tiden rutan är synlig i filmen. Stunder då kameran tillfälligt fått fel vitbalans väljs bort.
 """
 
 import argparse
@@ -38,6 +42,7 @@ import math
 import subprocess
 import sys
 import urllib.request
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -47,8 +52,8 @@ SAJT = "https://lennart.cam"
 UA = {"User-Agent": "lennartfilm/1.0 (ffmpeg-montage)"}
 
 # Handplockade besök (valda av Marcus 2026-12-09).
-HJALTE = "b0b67570685348fd"   # helskärm i början
-SLUT = "3d61256d36036fc4"     # helskärm i slutet: "Lennart (2 nötter)"
+B0B6 = "b0b67570685348fd"     # tar en nöt, början på tävlingsfilmen
+TVA_NOTTER = "3d61256d36036fc4"   # "Lennart (2 nötter)": ACCESS GRANTED direkt när han landar
 TAK = "5b07fc064de8fb4d"      # klättrar upp på taket, syns tidigt när rutnätet växer fram
 # Besök som aldrig används. Alla klipp har gåtts igenom bild för bild (varannan sekund) 2026-12-09.
 UTESLUT = {
@@ -61,31 +66,18 @@ UTESLUT = {
 
 LJUD_URL = "https://upload.wikimedia.org/wikipedia/commons/7/75/Birdsong_mild_sunny_day.ogg"
 
-# Utdata
-W, H, FPS = 1920, 1080, 30
-LANGD = 30.0
+# Ljudet: diskanten sänks 6 dB från 3,5 kHz och allt över 9 kHz tas bort, så att de höga visslingarna
+# inte skär i öronen. Sedan normaliseras ljudet till −24 LUFS, en lugn bakgrundsnivå (EBU R128 för tv
+# är −23 LUFS). Marcus tyckte att −16 LUFS var för högt.
+LJUD_FARG = "treble=g=-6:f=3500,lowpass=f=9000,loudnorm=I=-24:TP=-3:LRA=11"
+
+FPS = 30
 KALLA_FPS = 10          # klippen på lennart.cam har 10 bilder per sekund
-
-# Rutnätet: 8 × 8 rutor. Rutornas koordinater räknas i "rutor", (0, 0) är övre vänstra hörnet.
-N = 8
-HJALTE_CELL = (3, 3)
-TAK_CELL = (4, 3)        # direkt till höger om början, så att den syns bland de första rutorna
-SLUT_CELL = (4, 4)       # snett nedanför, nära mitten
-
-# Tidslinjen i sekunder
-UT_START, UT_SLUT = 9.0, 15.0       # zoomar ut från helskärm till hela rutnätet
-IN_START, IN_SLUT = 17.5, 21.0      # zoomar in på slutbesöket
-SVART_START = 29.3                  # tonar till svart
-
-# Klipptid = filmtid + förskjutning, för de handplockade besöken.
-HJALTE_FORSKJ = 3.0    # tomt hus 1,5 s, sedan hoppar Lennart upp och tar en nöt
-TAK_FORSKJ = -1.0      # klättrar på taket när rutnätet börjar växa fram
-SLUT_FORSKJ = -5.0     # första nöten när kameran zoomar in, andra nöten vid ca 25 s, hoppar iväg vid 29 s
 
 # Klipptid i kamera 1 = klipptid i kamera 2 + värdet. Ur klippens tidsstämplar på lennart.cam
 # (videos.cam2.start − videos.cam1.start), kontrollerat bild för bild: när Lennart hoppar upp på
 # huset syns det i båda kamerorna samtidigt.
-CAM1_FORE = {HJALTE: -3.4, SLUT: -5.5}
+CAM1_FORE = {B0B6: -3.4, TVA_NOTTER: -5.5}
 
 # Färgbehandlingen
 VAGG_MAL = (228, 222, 210)     # väggens färg efter vitbalansen: ljus och lite varm
@@ -99,6 +91,86 @@ VINJETT = 0.14                 # kanterna så här mycket mörkare i helskärm
 BAKGRUND = (14, 14, 14)
 SPRINGA_PX = 4          # mellanrum mellan rutorna i pixlar när rutnätet syns
 
+
+# ---------------------------------------------------------------- varianterna
+#
+# Rutnätet har `kol` × `rad` rutor i 16:9. Lägen räknas i rutor: (0, 0) är övre vänstra hörnet av
+# rutnätet och (2.5, 4.5) är mitten av rutan (2, 4). Kamerans zoom z är hur många rutor som ryms
+# över bildens bredd, så att helskärm är z = 1 (`z_hel`) och z < 1 är närmare än helskärm.
+#
+# Kameran styrs av nyckelbilder (tid, z, mitt x, mitt y). Mellan två nyckelbilder ändras zoomen
+# logaritmiskt (2×2, 4×4 och 8×8 får lika mycket tid) med mjuk start och mjukt slut. Den punkt som
+# är i mitten av bilden när kameran är som närmast glider jämnt till sin plats, så att kameran
+# verkar dra sig bakåt från den, eller åka fram mot den.
+
+@dataclass
+class Variant:
+    W: int
+    H: int
+    langd: float
+    kol: int
+    rad: int
+    z_hel: float                      # zoom i helskärm
+    nyckel: list                      # [(t, z, cx, cy), ...]
+    fasta: dict                       # (kol, rad) -> {"id": ..., "forskj": s} eller {"id": ..., "vid_synlig": klipptid}
+    pip: list                         # liten bild från kamera 1: ruta, läge, när den tonas in och ut (0,7 s)
+    loop: bool = False
+    svart_start: float | None = None
+    nara: list = field(default_factory=list)   # rutor som avkodas i full upplösning (1280 × 720)
+    plan_slut: float | None = None    # rutorna ska visa en ekorre fram till den här tiden (standard: hela filmen)
+
+
+def _tavling() -> Variant:
+    hj, sl = (3.5, 3.5), (4.5, 4.5)
+    return Variant(
+        W=1920, H=1080, langd=30.0, kol=8, rad=8, z_hel=1.0,
+        nyckel=[(0.0, 1, *hj), (9.0, 1, *hj), (15.0, 8, 4, 4), (17.5, 8, 4, 4), (21.0, 1, *sl), (30.0, 1, *sl)],
+        fasta={
+            (3, 3): {"id": B0B6, "forskj": 3.0},         # tomt hus 1,5 s, sedan hoppar Lennart upp och tar en nöt
+            (4, 3): {"id": TAK, "forskj": -1.0},         # klättrar på taket när rutnätet börjar växa fram
+            (4, 4): {"id": TVA_NOTTER, "forskj": -5.0},  # två nötter, hoppar iväg vid 29 s
+        },
+        pip=[{"cell": (3, 3), "lage": "ruta", "in": None, "ut": 9.0, "ut_tid": 0.8},
+             {"cell": (4, 4), "lage": "ruta", "in": 21.0, "ut": None}],
+        svart_start=29.3, nara=[(3, 3), (4, 4)], plan_slut=21.0,   # efter 21 s syns bara slutbesöket
+    )
+
+
+# Reddit-versionen: samma format och längd som tävlingsversionen, men den börjar direkt med "Lennart
+# (2 nötter)" och loopar. Där hoppar han in vid 11,35 s, landar vid luckan vid 11,6 s, skärmen blir
+# grön vid 12,35 s och luckan är öppen vid 12,85 s. Filmen börjar vid 10,8 s, med tomt hus.
+REDDIT_START = 10.8
+# Inåkningen: mot punkten mellan skärmen och luckan (650, 420 i klippets 1280 × 720), 1,35 gånger närmare.
+REDDIT_NARA = (650 / 1280, 420 / 720)
+REDDIT_Z_NARA = 1 / 1.35
+
+
+def _reddit() -> Variant:
+    hjalte, slut = (3, 3), (4, 4)          # slut: samma besök igen, snett nedanför till höger
+    f = (hjalte[0] + 0.5, hjalte[1] + 0.5)
+    n = (hjalte[0] + REDDIT_NARA[0], hjalte[1] + REDDIT_NARA[1])
+    s = (slut[0] + 0.5, slut[1] + 0.5)
+    return Variant(
+        W=1920, H=1080, langd=30.0, kol=8, rad=8, z_hel=1.0,
+        nyckel=[(0.0, 1, *f), (1.0, 1, *f),                                  # han hoppar upp, skärmen blir grön
+                (2.6, REDDIT_Z_NARA, *n), (6.0, REDDIT_Z_NARA, *n),          # närmare skärmen och luckan
+                (7.5, 1, *f), (11.5, 1, *f),                                 # tillbaka till helskärm
+                (18.0, 8, 4, 4), (23.0, 7.5, 4, 4),                          # rutnätet, sakta närmare
+                (27.8, 1, *s), (30.0, 1, *s)],                               # samma besök igen, precis innan han kommer
+        fasta={
+            hjalte: {"id": TVA_NOTTER, "forskj": REDDIT_START},
+            # Samma besök igen: vid filmens sista bild är det 1/30 s före filmens första bild.
+            slut: {"id": TVA_NOTTER, "forskj": REDDIT_START - 30.0},
+            (4, 3): {"id": TAK, "vid_synlig": 9.0},      # klättrar upp på taket
+            (2, 3): {"id": B0B6, "vid_synlig": 6.5},     # vid luckan
+        },
+        pip=[{"cell": hjalte, "lage": "skarm", "in": None, "ut": 11.5},
+             {"cell": slut, "lage": "skarm", "in": 29.0, "ut": None}],
+        loop=True, nara=[hjalte, slut],
+    )
+
+
+VARIANTER = {"tavling": _tavling, "reddit": _reddit}
 
 # ---------------------------------------------------------------- hämtning
 
@@ -201,12 +273,6 @@ def gradera(bild: np.ndarray, forstarkning) -> np.ndarray:
     return KURVA[x.astype(np.uint8)]
 
 
-def _vinjett() -> np.ndarray:
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    r = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2) / math.sqrt(2)
-    return (np.clip((r - 0.45) / 0.55, 0, 1) ** 2)[..., None]       # 0 i mitten, 1 i hörnen
-
-
 # ---------------------------------------------------------------- kameraåkningen
 
 def mjuk(s: float) -> float:
@@ -214,66 +280,77 @@ def mjuk(s: float) -> float:
     return s * s * s * (s * (6 * s - 15) + 10)     # smootherstep: mjuk start och mjukt slut
 
 
-def kamera_mot(cell, u: float):
-    """Zoom z (antal rutor över bredden) och mittpunkt när kameran är på väg från helskärm på `cell` (u=0)
-    till hela rutnätet (u=1). Zoomen ändras logaritmiskt, så att 2×2, 4×4 och 8×8 får lika mycket tid."""
-    z = N ** u
-    hx, hy = cell[0] + 0.5, cell[1] + 0.5
-    # Rutans läge på skärmen (relativt mitten) går från mitten till sitt läge i hela rutnätet.
-    k = (z - 1) / (N - 1)
-    px, py = (hx - N / 2) / N * k, (hy - N / 2) / N * k
-    return z, hx - px * z, hy - py * z
+def _proj(V: Variant, ax, ay, z, cx, cy):
+    """Punkten (ax, ay) i rutnätet: dess läge på skärmen i pixlar, räknat från bildens mitt."""
+    s = V.W / z
+    return (ax - cx) * s, (ay - cy) * s * 9 / 16
 
 
-def kamera(t: float):
-    if t < UT_START:
-        return kamera_mot(HJALTE_CELL, 0.0)
-    if t < UT_SLUT:
-        return kamera_mot(HJALTE_CELL, mjuk((t - UT_START) / (UT_SLUT - UT_START)))
-    if t < IN_START:
-        return kamera_mot(HJALTE_CELL, 1.0)
-    if t < IN_SLUT:
-        return kamera_mot(SLUT_CELL, 1.0 - mjuk((t - IN_START) / (IN_SLUT - IN_START)))
-    return kamera_mot(SLUT_CELL, 0.0)
+def kamera(V: Variant, t: float):
+    k = V.nyckel
+    if t <= k[0][0]:
+        return k[0][1:]
+    if t >= k[-1][0]:
+        return k[-1][1:]
+    i = max(j for j in range(len(k) - 1) if k[j][0] <= t)
+    (t0, z0, x0, y0), (t1, z1, x1, y1) = k[i], k[i + 1]
+    u = mjuk((t - t0) / (t1 - t0))
+    if abs(z1 - z0) < 1e-9:
+        return z0, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u
+    z = math.exp(math.log(z0) + (math.log(z1) - math.log(z0)) * u)
+    ax, ay = (x0, y0) if z0 < z1 else (x1, y1)      # punkten i mitten när kameran är som närmast
+    p0, p1 = _proj(V, ax, ay, z0, x0, y0), _proj(V, ax, ay, z1, x1, y1)
+    a = (z - z0) / (z1 - z0)
+    px, py = p0[0] + (p1[0] - p0[0]) * a, p0[1] + (p1[1] - p0[1]) * a
+    s = V.W / z
+    return z, ax - px / s, ay - py / (s * 9 / 16)
 
 
-def cell_rekt(cell, z, cx, cy):
+def cell_rekt(V: Variant, cell, z, cx, cy):
     """Rutans rektangel på skärmen i pixlar (flyttal), utan mellanrum."""
-    s = W / z                                    # en ruta är s pixlar bred
-    x0 = (cell[0] - cx) * s + W / 2
-    y0 = (cell[1] - cy) * (s * H / W) + H / 2
-    return x0, y0, x0 + s, y0 + s * H / W
+    s = V.W / z
+    x0 = (cell[0] - cx) * s + V.W / 2
+    y0 = (cell[1] - cy) * s * 9 / 16 + V.H / 2
+    return x0, y0, x0 + s, y0 + s * 9 / 16
 
 
-def synlig(r) -> bool:
-    return r[2] > 0 and r[0] < W and r[3] > 0 and r[1] < H
+def synlig(V: Variant, r) -> bool:
+    return r[2] > 0 and r[0] < V.W and r[3] > 0 and r[1] < V.H
 
 
-def synlig_fran() -> dict:
+def synlig_fran(V: Variant) -> dict:
     """Första filmtiden då varje ruta syns."""
     fran = {}
-    for i in range(int(LANGD * FPS)):
+    for i in range(int(V.langd * FPS)):
         t = i / FPS
-        z, cx, cy = kamera(t)
-        for gx in range(N):
-            for gy in range(N):
-                if (gx, gy) not in fran and synlig(cell_rekt((gx, gy), z, cx, cy)):
+        z, cx, cy = kamera(V, t)
+        for gx in range(V.kol):
+            for gy in range(V.rad):
+                if (gx, gy) not in fran and synlig(V, cell_rekt(V, (gx, gy), z, cx, cy)):
                     fran[(gx, gy)] = t
     return fran
 
 
+def vinjettmask(V: Variant) -> np.ndarray:
+    yy, xx = np.mgrid[0:V.H, 0:V.W].astype(np.float32)
+    r = np.sqrt(((xx - V.W / 2) / (V.W / 2)) ** 2 + ((yy - V.H / 2) / (V.H / 2)) ** 2) / math.sqrt(2)
+    return (np.clip((r - 0.45) / 0.55, 0, 1) ** 2)[..., None]       # 0 i mitten, 1 i hörnen
+
+
 # ---------------------------------------------------------------- val av rutor
 
-def planera(besok: list[dict], cache: Path) -> dict:
+def planera(V: Variant, besok: list[dict], cache: Path) -> dict:
     kandidater = {e["id"]: e for e in besok
                   if e["kind"] == "granted" and (e.get("videos") or {}).get("cam2") and e["id"] not in UTESLUT}
-    for i in (HJALTE, SLUT, TAK):
+    fasta_id = {v["id"] for v in V.fasta.values()}
+    for i in fasta_id:
         if i not in kandidater:
             sys.exit(f"Besöket {i} saknar video på lennart.cam (klippen sparas bara för de senaste besöken).")
     print(f"{len(kandidater)} besök med video från kamera 2. Hämtar klippen …")
     for i, e in kandidater.items():
         hamta(SAJT + e["videos"]["cam2"]["url"], cache / "klipp" / f"{i}-cam2.mp4")
-    for i in (HJALTE, SLUT):
+    for p in V.pip:
+        i = V.fasta[p["cell"]]["id"]
         hamta(SAJT + kandidater[i]["videos"]["cam1"]["url"], cache / "klipp" / f"{i}-cam1.mp4")
     print("Mäter när ekorren syns i varje klipp …")
     narv = {i: narvaro(cache / "klipp" / f"{i}-cam2.mp4", cache) for i in kandidater}
@@ -284,23 +361,23 @@ def planera(besok: list[dict], cache: Path) -> dict:
         v = vaggfarg(cache / "klipp" / f"{i}-cam2.mp4", cache)
         fel[i] = np.abs(np.log(np.maximum(v, 1.0) / np.median(v, axis=0))).max(axis=1) > 0.12
 
-    fran = synlig_fran()
+    fran = synlig_fran(V)
     plan = {"rutor": {}}
-    plan["rutor"][f"{HJALTE_CELL[0]},{HJALTE_CELL[1]}"] = {"id": HJALTE, "forskj": HJALTE_FORSKJ}
-    plan["rutor"][f"{TAK_CELL[0]},{TAK_CELL[1]}"] = {"id": TAK, "forskj": TAK_FORSKJ}
-    plan["rutor"][f"{SLUT_CELL[0]},{SLUT_CELL[1]}"] = {"id": SLUT, "forskj": SLUT_FORSKJ}
-    kvar = set(kandidater) - {HJALTE, SLUT, TAK}
-    celler = sorted((c for c in fran if c not in (HJALTE_CELL, TAK_CELL, SLUT_CELL)), key=lambda c: fran[c])
+    for c, v in V.fasta.items():
+        forskj = v["forskj"] if "forskj" in v else v["vid_synlig"] - fran.get(c, 0.0)
+        plan["rutor"][f"{c[0]},{c[1]}"] = {"id": v["id"], "forskj": round(forskj, 3)}
+    kvar = set(kandidater) - fasta_id
+    celler = sorted((c for c in fran if c not in V.fasta), key=lambda c: fran[c])
     for c in celler:
-        # Rutan ska visa en ekorre från att den syns tills kameran zoomat in på slutet.
-        a, b = fran[c] + 0.3, IN_SLUT
+        # Rutan ska visa en ekorre hela tiden den syns.
+        a, b = fran[c] + 0.3, V.plan_slut or V.langd
         ia, langd = int(a * KALLA_FPS), int((b - a) * KALLA_FPS)
         bast = None
         for i in sorted(kvar):
             p = np.asarray(narv[i])
-            if len(p) <= langd:
-                continue
             n = min(len(p), len(fel[i]))
+            if n <= langd:
+                continue
             p, f = p[:n], fel[i][:n]
             summa = np.r_[0.0, np.cumsum(p)]
             medel = (summa[langd:] - summa[:-langd]) / langd     # medel[j] = medelvärdet av p[j:j+langd]
@@ -309,9 +386,10 @@ def planera(besok: list[dict], cache: Path) -> dict:
             j = int(np.argmax(medel))
             if bast is None or medel[j] > bast[0]:
                 bast = (float(medel[j]), i, (j - ia) / KALLA_FPS)   # klipptid = filmtid + förskjutning
+        if bast is None:
+            sys.exit("Det finns inte tillräckligt många besök för rutnätet.")
         plan["rutor"][f"{c[0]},{c[1]}"] = {"id": bast[1], "forskj": bast[2], "poang": round(bast[0], 4)}
         kvar.discard(bast[1])
-    plan["cam1_fore"] = CAM1_FORE
     return plan
 
 
@@ -388,97 +466,124 @@ def fyll(duk, r, farg, alfa=1.0) -> None:
         duk[y0:y1, x0:x1] = (yta + (np.array(farg, np.float32) - yta) * alfa).astype(np.uint8)
 
 
-def rendera(plan: dict, cache: Path, ut: Path, ljud: Path) -> None:
+def rendera(V: Variant, plan: dict, cache: Path, ut: Path, ljud: Path) -> None:
+    global W, H
+    W, H = V.W, V.H                      # rita() och fyll() klipper mot bildens kanter
     rutor = {tuple(int(v) for v in k.split(",")): v for k, v in plan["rutor"].items()}
-    nara = {(x + dx, y + dy) for (x, y) in (HJALTE_CELL, SLUT_CELL) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    nara = {(x + dx, y + dy) for (x, y) in V.nara for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
     lasare = {}
     for c, v in rutor.items():
         klipp = cache / "klipp" / f"{v['id']}-cam2.mp4"
         lasare[c] = Lasare(klipp, *((1280, 720) if c in nara else (640, 360)), vagg=vaggfarg(klipp, cache))
     # Kamera 1 ser ut mot uteplatsen, där väggen inte syns: en fast, lite varmare vitbalans.
-    pip = {b: Lasare(cache / "klipp" / f"{b}-cam1.mp4", 640, 360, fast=(1.03, 1.0, 0.95)) for b in (HJALTE, SLUT)}
-    vinjett = _vinjett()
+    # En egen läsare per liten bild, så att varje bild går framåt i sin egen takt.
+    pips = []
+    for p in V.pip:
+        v = rutor[p["cell"]]
+        pips.append((p, v, Lasare(cache / "klipp" / f"{v['id']}-cam1.mp4", 640, 360, fast=(1.03, 1.0, 0.95))))
+    vinjett = vinjettmask(V)
 
+    L = V.langd
+    if V.loop:
+        # Sömlös loop: filmens början blandas med ljudet som följer efter slutet (1,5 s), så att
+        # sista och första ljudet hänger ihop när Reddit spelar filmen om och om igen.
+        x = 1.5
+        # Ljudfilen läses två gånger (indata 1 och 2), eftersom ffmpeg inte kan dela en ström och
+        # läsa de två delarna i olika takt.
+        ljudfilter = (f"[1:a]atrim=0:{L},highpass=f=150,afade=t=in:st=0:d={x}:curve=qsin[a1];"
+                      f"[2:a]atrim={L}:{L + x},asetpts=PTS-STARTPTS,highpass=f=150,"
+                      f"afade=t=out:st=0:d={x}:curve=qsin[b1];"
+                      f"[a1][b1]amix=inputs=2:duration=first:normalize=0,"
+                      f"{LJUD_FARG},aresample=48000[ut]")
+    else:
+        # Bort med muller under 150 Hz, mjukare diskant, normalisera, tona in och ut.
+        ljudfilter = (f"[1:a]atrim=0:{L},highpass=f=150,{LJUD_FARG},"
+                      f"afade=t=in:st=0:d=1.5,afade=t=out:st={L - 2.0}:d=2.0,aresample=48000[ut]")
     koda = subprocess.Popen([
         "ffmpeg", "-v", "error", "-y",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-        "-i", str(ljud),
-        "-filter_complex",
-        # Fågelsången: bort med muller under 150 Hz, normalisera, tona in och ut.
-        f"[1:a]atrim=0:{LANGD},highpass=f=150,loudnorm=I=-16:TP=-1.5:LRA=11,"
-        f"afade=t=in:st=0:d=1.5,afade=t=out:st={LANGD - 2.0}:d=2.0,aresample=48000[a]",
-        "-map", "0:v", "-map", "[a]",
+        "-i", str(ljud), "-i", str(ljud), "-filter_complex", ljudfilter, "-map", "0:v", "-map", "[ut]",
         "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", str(LANGD), str(ut)],
+        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", str(L), str(ut)],
         stdin=subprocess.PIPE)
 
-    antal = int(LANGD * FPS)
+    antal = int(round(L * FPS))
     for i in range(antal):
         t = i / FPS
-        z, cx, cy = kamera(t)
+        z, cx, cy = kamera(V, t)
         duk = np.empty((H, W, 3), np.uint8)
         duk[:] = BAKGRUND
-        springa = SPRINGA_PX * min(1.0, max(0.0, z - 1.0))      # inget mellanrum i helskärm
+        springa = SPRINGA_PX * min(1.0, max(0.0, z / V.z_hel - 1.0))      # inget mellanrum i helskärm
         for c, v in rutor.items():
-            r = cell_rekt(c, z, cx, cy)
-            if not synlig(r):
+            r = cell_rekt(V, c, z, cx, cy)
+            if not synlig(V, r):
                 continue
             r = (r[0] + springa / 2, r[1] + springa / 2, r[2] - springa / 2, r[3] - springa / 2)
             rita(duk, lasare[c].hamta(t + v["forskj"]), r)
 
-        # Kamera 1 som liten bild uppe till höger i helskärmsbesöken. Den sitter fast i sin ruta.
-        for besok, cell, forskj, synlig_ut in (
-                (HJALTE, HJALTE_CELL, HJALTE_FORSKJ, 1.0 - mjuk((t - UT_START) / 0.8)),
-                (SLUT, SLUT_CELL, SLUT_FORSKJ, mjuk((t - (IN_SLUT - 0.7)) / 0.7))):
-            if synlig_ut <= 0:
+        # Kamera 1 som liten bild i helskärmsbesöken, uppe till höger: i rutan (följer rutan när kameran
+        # zoomar) eller fast i bilden (står still när kameran åker in mot skärmen och luckan).
+        for p, v, las in pips:
+            alfa = 1.0
+            if p["ut"] is not None:
+                alfa = min(alfa, 1.0 - mjuk((t - p["ut"]) / p.get("ut_tid", 0.7)))
+            if p["in"] is not None:
+                alfa = min(alfa, mjuk((t - (p["in"] - 0.7)) / 0.7))
+            if alfa <= 0:
                 continue
-            r = cell_rekt(cell, z, cx, cy)
-            s = (r[2] - r[0]) / W                      # rutans skala jämfört med helskärm
-            bw, mx, my, kant = 576 * s, 48 * s, 48 * s, 3 * s
-            pr = (r[2] - mx - bw, r[1] + my, r[2] - mx, r[1] + my + bw * 9 / 16)
+            if p["lage"] == "ruta":
+                r = cell_rekt(V, p["cell"], z, cx, cy)
+                sk = (r[2] - r[0]) / W                      # rutans skala jämfört med helskärm
+                bw, mx, my, kant = 576 * sk, 48 * sk, 48 * sk, 3 * sk
+                pr = (r[2] - mx - bw, r[1] + my, r[2] - mx, r[1] + my + bw * 9 / 16)
+            else:
+                bw, m, kant = 0.3 * W, 0.025 * W, 3          # lika stor som i tävlingsversionen
+                pr = (W - m - bw, m, W - m, m + bw * 9 / 16)
             ram = (pr[0] - kant, pr[1] - kant, pr[2] + kant, pr[3] + kant)
             # Kant och bild ritas på en kopia och tonas sedan in tillsammans, som en enda bild.
-            lager = duk if synlig_ut >= 1.0 else duk.copy()
+            lager = duk if alfa >= 1.0 else duk.copy()
             fyll(lager, ram, (245, 245, 240))
-            rita(lager, pip[besok].hamta(t + forskj + CAM1_FORE[besok]), pr)
+            rita(lager, las.hamta(t + v["forskj"] + CAM1_FORE[v["id"]]), pr)
             if lager is not duk:
                 x0, y0 = max(0, math.floor(ram[0])), max(0, math.floor(ram[1]))
                 x1, y1 = min(W, math.ceil(ram[2])), min(H, math.ceil(ram[3]))
                 if x1 > x0 and y1 > y0:
                     yta = duk[y0:y1, x0:x1].astype(np.float32)
-                    duk[y0:y1, x0:x1] = (yta + (lager[y0:y1, x0:x1] - yta) * synlig_ut).astype(np.uint8)
+                    duk[y0:y1, x0:x1] = (yta + (lager[y0:y1, x0:x1] - yta) * alfa).astype(np.uint8)
 
         # Vinjett i helskärm, som tonar bort när rutnätet syns.
-        v = VINJETT * max(0.0, 1.0 - (z - 1.0))
-        if v > 0:
-            duk = (duk.astype(np.float32) * (1.0 - v * vinjett)).astype(np.uint8)
-        if t >= SVART_START:
-            duk = (duk.astype(np.float32) * (1.0 - mjuk((t - SVART_START) / (LANGD - SVART_START)))).astype(np.uint8)
+        vs = VINJETT * min(1.0, max(0.0, 2.0 - z / V.z_hel))
+        if vs > 0:
+            duk = (duk.astype(np.float32) * (1.0 - vs * vinjett)).astype(np.uint8)
+        if V.svart_start is not None and t >= V.svart_start:
+            duk = (duk.astype(np.float32) * (1.0 - mjuk((t - V.svart_start) / (L - V.svart_start)))).astype(np.uint8)
         koda.stdin.write(duk.tobytes())
         if i % FPS == 0:
-            print(f"\r  {t:4.0f} / {LANGD:.0f} s", end="", flush=True)
+            print(f"\r  {t:4.0f} / {L:.0f} s", end="", flush=True)
 
     koda.stdin.close()
     koda.wait()
-    for l in [*lasare.values(), *pip.values()]:
-        l.stang()
+    for las in [*lasare.values(), *(x[2] for x in pips)]:
+        las.stang()
     print(f"\nKlart: {ut}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Gör Lennartfilmen av besöksklippen på lennart.cam.")
-    ap.add_argument("--ut", default="lennartfilm.mp4", help="videofilen som skapas")
+    ap.add_argument("--variant", choices=sorted(VARIANTER), default="tavling", help="vilken film som görs")
+    ap.add_argument("--ut", default=None, help="videofilen som skapas (standard: lennartfilm-<variant>.mp4)")
     ap.add_argument("--cache", default="film-cache", help="mapp för klipp, ljud och mellanresultat")
     a = ap.parse_args()
+    V = VARIANTER[a.variant]()
     cache = Path(a.cache)
     cache.mkdir(parents=True, exist_ok=True)
 
     besok = hamta_besok(cache)
-    plan = planera(besok, cache)
-    (cache / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
+    plan = planera(V, besok, cache)
+    (cache / f"plan-{a.variant}.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
     ljud = hamta(LJUD_URL, cache / "ljud" / "Birdsong_mild_sunny_day.ogg")
     print("Renderar …")
-    rendera(plan, cache, Path(a.ut), ljud)
+    rendera(V, plan, cache, Path(a.ut or f"lennartfilm-{a.variant}.mp4"), ljud)
 
 
 if __name__ == "__main__":

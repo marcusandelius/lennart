@@ -122,8 +122,8 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 
 | Resurs | Var | Ursprung |
 |---|---|---|
-| Besöksklippen från kamera 1 och 2 | Hämtas från lennart.cam av skriptet, finns inte i repot | Stationens egna klipp. Besöken b0b67570685348fd (början), 3d61256d36036fc4 "Lennart (2 nötter)" (slutet) och 5b07fc064de8fb4d (taket) valdes av Marcus, övriga 61 automatiskt (se skriptet). Alla klipp färgbehandlas i skriptet: vitbalans efter väggen bakom huset, S-kurva, mättnad och vinjett i helskärm. Alla klipp gicks igenom bild för bild (varannan sekund) och klipp där en människa syns någon gång används inte. |
-| Fågelsång: "Birdsong mild sunny day" av stephan (2007-04-17) | Hämtas av skriptet, finns inte i repot | Public domain, från pdsounds.org via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Birdsong_mild_sunny_day.ogg (läst 2026-12-09). Filmen använder de första 30 sekunderna, med mullret under 150 Hz bortfiltrerat och ljudnivån normaliserad till −16 LUFS. |
+| Besöksklippen från kamera 1 och 2 | Hämtas från lennart.cam av skriptet, finns inte i repot | Stationens egna klipp. Besöken b0b67570685348fd, 3d61256d36036fc4 "Lennart (2 nötter)" och 5b07fc064de8fb4d (taket) valdes av Marcus, övriga automatiskt (se skriptet). I tävlingsversionen börjar filmen med b0b67570 och slutar med "Lennart (2 nötter)"; i Reddit-versionen börjar och slutar den med "Lennart (2 nötter)", så att filmen loopar. Alla klipp färgbehandlas i skriptet: vitbalans efter väggen bakom huset, S-kurva, mättnad och vinjett i helskärm. Alla klipp gicks igenom bild för bild (varannan sekund) och klipp där en människa syns någon gång används inte. |
+| Fågelsång: "Birdsong mild sunny day" av stephan (2007-04-17) | Hämtas av skriptet, finns inte i repot | Public domain, från pdsounds.org via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Birdsong_mild_sunny_day.ogg (läst 2026-12-09). Filmen använder ljudets början (lika lång som filmen; i Reddit-versionen blandas även de följande 1,5 sekunderna in i början, så att ljudet loopar utan skarv), med mullret under 150 Hz bortfiltrerat, diskanten sänkt 6 dB från 3,5 kHz, allt över 9 kHz bortfiltrerat och ljudnivån normaliserad till −24 LUFS. |
 
 ## Hjälp från personer och AI-sessioner
 
@@ -136,7 +136,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Claude Code, molnsession | Inspelning vid rörelse på Pi:n, klipparkiv med märkning i adminvyn | 2026-11-18 |
 | Claude Code, molnsession | Felsökning av plockskivan: utfallet och vinkeln analyserade i modellen, plockskiva med hål Ø 28 mm (`tools/plockskiva_hal28.py`), ny standardvinkel | 2026-11-27 |
 | Claude Code, molnsession | Klipp till varje händelse, förbättringar av sajten, vakten två av tre, Ekorrkoll som standard, ny delningsbild och tävlingsbild | 2026-11-29 |
-| Claude Code, molnsession | Lennartfilmen: 30 s video av besöksklippen med båda kamerorna, rutnät med 64 besök och fågelsång (`tools/lennartfilm.py`) | 2026-12-09 |
+| Claude Code, molnsession | Lennartfilmen: 30 s video av besöksklippen med båda kamerorna, rutnät med 64 besök och fågelsång (`tools/lennartfilm.py`), samt en loopande version för Reddit (30 s) | 2026-12-09 |
 | Behörig elektriker | *Planerat: elsäkerheten för utomhusström ska kontrolleras av en behörig person* | [osäkert] |
 
 ## Samtycke för bilder med personer
