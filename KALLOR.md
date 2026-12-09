@@ -122,8 +122,8 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 
 | Resurs | Var | Ursprung |
 |---|---|---|
-| Besöksklippen från kamera 1 och 2 | Hämtas från lennart.cam av skriptet, finns inte i repot | Stationens egna klipp. Besöken 3decdfd6f9138ed1, b0b67570685348fd och 5b07fc064de8fb4d valdes av Marcus, övriga 61 automatiskt (se skriptet). Alla klipp gicks igenom bild för bild (varannan sekund) och klipp där en människa syns någon gång används inte. |
-| Fågelsång: "Birdsong mild sunny day" av stephan (2007-04-17) | Hämtas av skriptet, finns inte i repot | Public domain, från pdsounds.org via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Birdsong_mild_sunny_day.ogg (läst 2026-12-09). Filmen använder de första 30 sekunderna, med mullret under 150 Hz bortfiltrerat. |
+| Besöksklippen från kamera 1 och 2 | Hämtas från lennart.cam av skriptet, finns inte i repot | Stationens egna klipp. Besöken b0b67570685348fd (början), 3d61256d36036fc4 "Lennart (2 nötter)" (slutet) och 5b07fc064de8fb4d (taket) valdes av Marcus, övriga 61 automatiskt (se skriptet). Alla klipp färgbehandlas i skriptet: vitbalans efter väggen bakom huset, S-kurva, mättnad och vinjett i helskärm. Alla klipp gicks igenom bild för bild (varannan sekund) och klipp där en människa syns någon gång används inte. |
+| Fågelsång: "Birdsong mild sunny day" av stephan (2007-04-17) | Hämtas av skriptet, finns inte i repot | Public domain, från pdsounds.org via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Birdsong_mild_sunny_day.ogg (läst 2026-12-09). Filmen använder de första 30 sekunderna, med mullret under 150 Hz bortfiltrerat och ljudnivån normaliserad till −16 LUFS. |
 
 ## Hjälp från personer och AI-sessioner
 
