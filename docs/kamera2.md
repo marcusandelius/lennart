@@ -8,6 +8,13 @@ Byggd 2026-11-29. En dator med webbkamera (en laptop eller mini-dator med USB-ka
 2. Öppna länken på kameradatorn och tillåt kameran. Välj kamera i listan och tryck **Starta**.
 3. Låt fönstret vara öppet. Stäng av viloläget i datorns energiinställningar, så att den inte somnar. Sidan ber webbläsaren hålla skärmen tänd, men det beror på datorn.
 
+**Om fliken dör (2026-12-09).** Fliken på Marcus MacBook blev grå efter några timmar. Troligen fastnade en uppladdning, och videobitarna samlades i minnet tills Chrome stängde fliken [osäkert]. Sidan har nu tre skydd:
+- varje uppladdning har en tidsgräns på 15 s;
+- kön får vara högst 15 bitar (30 s). Blir den längre börjar strömmen om, och de gamla bitarna kastas;
+- en vakthund startar om strömmen om inget gått iväg på en minut, och laddar om hela sidan efter tre minuter, men bara när servern svarar.
+
+På en Mac hjälper det också att ha laddaren i och locket öppet. Slå också på "Förhindra automatisk vila på nätadapter när skärmen är av" under Batteri. I Chrome, under Prestanda, lägger du till lennart.cam i "Låt alltid dessa webbplatser vara aktiva". Ge fliken ett eget fönster som syns.
+
 Länken ger bara rätt att skicka bild och rörelse, inte att styra stationen eller ändra inställningar. Servern sparar bara kodens kontrollsumma (SHA-256). **Återkalla** stänger av kamera 2 direkt, och en ny länk ersätter den gamla.
 
 Sidan kommer ihåg kopplingen och kameran. Den startar själv igen när den laddas om, och **laddar om sig själv när lennart.cam får en ny version**, så att datorn aldrig behöver röras efter en uppdatering. Ändrade inställningar (rörelsegränsen) hämtas var 30:e sekund.

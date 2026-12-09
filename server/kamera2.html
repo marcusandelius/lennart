@@ -70,7 +70,11 @@
   const auth = { Authorization: `Bearer ${token}` };
 
   let stream = null, recorder = null, session = "", seq = 0, queue = [], uploading = false, wakeLock = null;
-  let cfg = { motion: true, motion_sensitivity: 15 }, sentBytes = [], running = false;
+  let cfg = { motion: true, motion_sensitivity: 15 }, sentBytes = [], running = false, lastSent = Date.now();
+  // Fliken dog efter några timmar (2026-12-09): en uppladdning som fastnade väntade för evigt, och bitarna
+  // samlades i minnet tills webbläsaren stängde fliken. Nu har varje uppladdning en tidsgräns, kön hålls kort,
+  // och en vakthund startar om strömmen och till sist hela sidan om inget gått iväg på länge.
+  const UPLOAD_TIMEOUT_MS = 15000, MAX_QUEUE = 15, RESTART_AFTER_MS = 60000, RELOAD_AFTER_MS = 180000;
   const setState = (text, kind) => { $("state").textContent = text; $("state").className = `state ${kind}`; };
 
   async function getConfig() {
@@ -127,9 +131,16 @@
   function startRecorder() {
     const mime = pickMime();
     session = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
-    seq = 0; queue = [];
+    seq = 0; queue = []; lastSent = Date.now();
     recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 1500000 });
-    recorder.ondataavailable = e => { if (e.data && e.data.size) { queue.push({ seq: seq++, blob: e.data, session }); upload(); } };
+    recorder.ondataavailable = e => {
+      if (!e.data || !e.data.size) return;
+      queue.push({ seq: seq++, blob: e.data, session });
+      // Kön får inte växa i minnet: blir den för lång börjar strömmen om och de gamla bitarna kastas.
+      if (queue.length > MAX_QUEUE) { restartRecorder(); return; }
+      upload();
+    };
+    recorder.onerror = () => { setState("INSPELNINGEN STANNADE", "bad"); setTimeout(restartRecorder, 2000); };
     recorder.start(2000);   // en bit varannan sekund, alla bitar hör ihop till en ström
     setState("SÄNDER", "ok");
   }
@@ -148,13 +159,14 @@
       if (item.session !== session) { queue.shift(); continue; }
       try {
         const r = await fetch(`/api/cam2/chunk?session=${item.session}&seq=${item.seq}`, {
-          method: "POST", body: item.blob,
+          method: "POST", body: item.blob, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
           headers: { ...auth, "Content-Type": "application/octet-stream",
                      "X-Cam-Info": `${$("s-video").textContent} · ${recorder ? recorder.mimeType : ""}`.slice(0, 120) } });
         if (r.status === 401) { await getConfig(); break; }
         if (r.status === 409) { restartRecorder(); break; }   // servern vill att strömmen börjar om
         if (!r.ok) throw new Error(r.status);
         queue.shift();
+        lastSent = Date.now();
         sentBytes.push([Date.now(), item.blob.size]);
         setState("SÄNDER", "ok");
       } catch (e) {
@@ -207,6 +219,21 @@
     else if (inMotion && still >= 20) { inMotion = false; postMotion("end", level); }   // 5 s utan rörelse
     if (Date.now() - lastLevelPost > 1000) { lastLevelPost = Date.now(); postMotion("level", level); }
   }, 250);
+
+  // Vakthunden: har inget gått iväg på en minut börjar strömmen om, och efter tre minuter laddas sidan om.
+  // Kopplingen och kameran är sparade, så sändningen startar igen av sig själv.
+  // Sidan laddas bara om när servern svarar, annars fastnar webbläsaren på en felsida medan nätet är borta.
+  setInterval(async () => {
+    if (!running) return;
+    const quiet = Date.now() - lastSent;
+    if (quiet > RELOAD_AFTER_MS) {
+      try {
+        const r = await fetch("/api/cam2/config", { headers: auth, cache: "no-store", signal: AbortSignal.timeout(5000) });
+        if (r.ok) { store.set("lennart-kam2-auto", "1"); location.reload(); }
+      } catch (e) {}
+    }
+    else if (quiet > RESTART_AFTER_MS && !uploading) restartRecorder();
+  }, 10000);
 
   $("startbtn").addEventListener("click", start);
   $("stopbtn").addEventListener("click", () => { stop(); store.set("lennart-kam2-auto", "0"); setState("STOPPAD", "wait"); });
