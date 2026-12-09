@@ -7,6 +7,10 @@ Varje klipp består av tre filer med samma id:
 
 Klippen är underlag för att testa och träna bildigenkänningen. De kan visa
 personer, så de visas aldrig publikt och läggs aldrig i repot.
+
+Klippen rensas bort 48 timmar efter inspelningen (prune_old, sedan 2026-12-09), utom de som admin har
+sparat med Spara klipp. Ett sparat klipp sparar också sin andra vinkel. Loggen på lennart.cam har egna
+kopior av sina klipp (events/), så rensningen här rör aldrig det besökarna ser.
 """
 
 import csv
@@ -32,6 +36,8 @@ LABELS = {
 ID_PATTERN = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{4}$")
 MAX_CLIP_BYTES = 95 * 1024 * 1024    # under Cloudflares gräns på 100 MB per anrop
 MAX_THUMB_BYTES = 512 * 1024
+KEEP_HOURS = 48                      # så länge ett klipp ligger kvar om det inte sparats
+FIRST_PRUNE_DELAY_H = 24             # första gången: så här länge efter att rensningen fanns, så att admin hinner spara
 META_FIELDS = {"started": str, "started_ts": (int, float), "duration_s": (int, float), "frames": int, "fps": int,
                "width": int, "height": int, "peak_motion": (int, float), "brightness": (int, float)}
 
@@ -157,6 +163,61 @@ class ClipStore:
                 return
             meta.update({k: v for k, v in extra.items() if v is not None})
             self._write_meta(clip_id, meta)
+
+    def set_keep(self, clip_id: str, keep: bool) -> dict:
+        """Spara klipp: rensas aldrig bort. Gäller också klippets andra vinkel (pair)."""
+        with self.lock:
+            meta = self.meta(clip_id)
+            ids = [clip_id] + ([meta["pair"]] if meta.get("pair") and self.valid_id(meta["pair"]) else [])
+            for cid in ids:
+                try:
+                    m = meta if cid == clip_id else self.meta(cid)
+                except (OSError, ValueError):
+                    continue
+                if keep:
+                    m["keep"] = True
+                else:
+                    m.pop("keep", None)
+                self._write_meta(cid, m)
+        return meta
+
+    def prune_start(self) -> float:
+        """När rensningen började gälla, plus fristen. Sparas första gången, så att en omstart inte flyttar den."""
+        mark = self.dir / ".rensning-fran"
+        try:
+            return float(mark.read_text())
+        except (OSError, ValueError):
+            start = time.time() + FIRST_PRUNE_DELAY_H * 3600
+            try:
+                mark.write_text(str(round(start)))
+            except OSError:
+                pass
+            return start
+
+    def prune_old(self, now: float | None = None) -> "list[str]":
+        """Radera klipp som spelades in för mer än KEEP_HOURS sedan och inte är sparade. Svarar med id:na."""
+        now = time.time() if now is None else now
+        if now < self.prune_start():
+            return []
+        import calendar
+        removed = []
+        everything = self.list()
+        # Ett sparat klipp sparar också sin andra vinkel, även om den kom in efter att admin sparade.
+        kept = ({m.get("id") for m in everything if m.get("keep")} | {m.get("pair") for m in everything if m.get("keep")}) - {None}
+        for meta in everything:
+            cid = meta.get("id")
+            if not cid or not self.valid_id(cid) or cid in kept or meta.get("pair") in kept:
+                continue
+            started = meta.get("started_ts")
+            if not isinstance(started, (int, float)):
+                try:     # id:t börjar med starttiden i UTC
+                    started = calendar.timegm(time.strptime(cid[:15], "%Y%m%d-%H%M%S"))
+                except ValueError:
+                    continue
+            if now - started > KEEP_HOURS * 3600:
+                self.delete(cid)
+                removed.append(cid)
+        return removed
 
     def delete(self, clip_id: str) -> None:
         for suffix in (".mp4", ".jpg", ".json"):

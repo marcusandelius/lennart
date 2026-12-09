@@ -8,12 +8,14 @@ Adresser:
   GET  /api/events       Loggen som JSON (?kind=granted|denied|featured, ?before=tid, ?limit=).
   GET  /api/today        Dagens läge: senaste händelsen, nötter, nekade, hotnivå, briefing.
   GET  /api/wanted       Nekade djur, grupperade per art.
-  GET  /media/e/<id>.jpg Bilden till en händelse (och -card.jpg, delningskortet).
+  GET  /media/e/<id>.jpg Bilden till en händelse (och -card.jpg, delningskortet, och -face.jpg, närbilden till Efterlysta).
   POST /api/device/event Stationen skickar en händelse med bild (kräver enhetsnyckel).
   POST /api/admin/events/<id>/delete  Ta bort en händelse och dess bilder (kräver inloggning).
   POST /api/admin/events/<id>/wrong   Markera eller avmarkera fel beslut ({"wrong": bool, "note": text}).
   POST /api/admin/events/<id>/title  Namnge besöket ({"title": text, högst 80 tecken, tom = ta bort}).
   POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Highlights ({"featured": bool}).
+  POST /api/admin/clips/<id>/keep  Spara klippet, så att det inte rensas efter 48 h ({"keep": bool}).
+  POST /api/admin/clips/<id>/deny  Lägg in ett nekat besök i efterhand ur bilden vid {"at": sekunder} (efterhand.py).
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
@@ -66,6 +68,7 @@ import webbplats
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
 from events import EventStore
+import efterhand
 from eventvideo import EventVideos
 from sightings import SightingStore
 from clipdetect import MODELS as CLIP_MODELS, ClipDetector
@@ -153,6 +156,7 @@ _wifi: dict = {}                    # stationens senaste wifirapport, bara för 
 settings = Settings(DATA_DIR)
 relay = LiveRelay(settings)
 clips = ClipStore(DATA_DIR)
+clips.prune_start()                 # första starten med rensningen: fristen börjar nu (clips.py)
 stats = ViewerStats(DATA_DIR, secret=DEVICE_TOKEN)   # nyckeln gör dygnets besökarkoder stabila över omstarter
 hls = HlsRelay()
 still1, still2 = StillCache(), StillCache()   # stillbilder för skärmar med en videoavkodare (server/stills.py)
@@ -172,7 +176,7 @@ events = EventStore(DATA_DIR)
 event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse
 _today_cache: dict = {"at": 0.0, "data": None}
 MAX_EVENT = 2_200_000         # händelse med bild och delningskort, base64
-MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card|-cam2)?\.jpg$")
+MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card|-cam2|-face)?\.jpg$")
 MEDIA_VIDEO = re.compile(r"^/media/e/([0-9a-f]{8,32})-(cam1|cam2|cam2s)\.mp4$")
 EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
@@ -183,7 +187,7 @@ EVENT_TITLE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/title$")
 BOT_UA = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|python|curl|wget", re.I)
 HOST_OK = re.compile(r"^[a-z0-9.-]+(:[0-9]+)?$")
 CLIP_FILE = re.compile(r"^/api/admin/clips/([0-9a-f-]+)\.(mp4|jpg)$")
-CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete)$")
+CLIP_ACTION = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/(label|delete|keep|deny)$")
 CLIP_DETECT = re.compile(r"^/api/admin/clips/([0-9a-f-]+)/detect$")
 CLIP_UPLOAD = re.compile(r"^/api/clips/([0-9a-f-]+)(/thumb)?$")
 
@@ -439,7 +443,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, json.dumps(e, ensure_ascii=False).encode(), "application/json; charset=utf-8", "public, max-age=5")
         elif MEDIA.match(path):
             m = MEDIA.match(path)
-            data = events.image(m.group(1), m.group(2) == "-card", "cam2" if m.group(2) == "-cam2" else "")
+            data = events.image(m.group(1), m.group(2) == "-card", (m.group(2) or "")[1:] if m.group(2) in ("-cam2", "-face") else "")
             if data is None:
                 self._json(404, {"fel": "Bilden finns inte"})
             else:
@@ -613,7 +617,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._redirect("/admin/login")
         elif path == "/api/admin/clips":
             if self._admin_ok():
-                self._json(200, {"clips": clips.list(), "labels": LABELS, "bytes": clips.total_bytes(),
+                self._json(200, {"clips": clips.list(), "labels": LABELS, "bytes": clips.total_bytes(), "prune_from": round(clips.prune_start()),
                                  "max_bytes": settings.values["clips_max_gb"] * 1024 ** 3})
             else:
                 self._json(401, {"fel": "Inte inloggad"})
@@ -1021,6 +1025,29 @@ class Handler(BaseHTTPRequestHandler):
             raw = self._read_json(512)
             if raw is None:
                 return
+            if action == "keep":
+                # Spara klipp: klippet (och dess andra vinkel) rensas aldrig bort (clips.prune_old).
+                self._json(200, clips.set_keep(clip_id, bool(raw.get("keep"))))
+                return
+            if action == "deny":
+                # Ett nekat besök som vakten missade, ur bilden admin pausat på (efterhand.py).
+                at = raw.get("at")
+                if not isinstance(at, (int, float)) or isinstance(at, bool):
+                    self._json(400, {"fel": "Tiden i klippet saknas."})
+                    return
+                ok, why = clipdetect.available()
+                if not ok:
+                    self._json(503, {"fel": why})
+                    return
+                try:
+                    e = efterhand.deny_from_clip(clip_id, float(at), clips, events, event_videos, clipdetect)
+                except ValueError as err:
+                    self._json(400, {"fel": str(err)})
+                    return
+                _today_cache["data"] = None
+                self._json(200, {"ok": True, "id": e["id"], "no": e["no"], "class": e["class"], "score": e["score"],
+                                 "url": f"/logg/{e['id']}"})
+                return
             try:
                 self._json(200, clips.set_label(clip_id, raw.get("label")))
             except ValueError as e:
@@ -1224,7 +1251,24 @@ class Handler(BaseHTTPRequestHandler):
             super().log_message(fmt, *args)
 
 
+def _prune_clips() -> None:
+    """Klippbiblioteket: radera klipp äldre än 48 h som inte sparats (clips.prune_old). Rör aldrig loggen."""
+    while True:
+        time.sleep(1800)
+        try:
+            gone = clips.prune_old()
+        except Exception as e:
+            print(f"Klippen: rensningen misslyckades: {type(e).__name__}: {e}", flush=True)
+            continue
+        for clip_id in gone:
+            for model in CLIP_MODELS:          # igenkänningstestets resultat för klippet
+                (Path(DATA_DIR) / "clipdetect" / f"{clip_id}-{model}.json").unlink(missing_ok=True)
+        if gone:
+            print(f"Klippen: rensade {len(gone)} klipp äldre än 48 h", flush=True)
+
+
 def main() -> None:
+    threading.Thread(target=_prune_clips, name="klipprensning", daemon=True).start()
     if not DEVICE_TOKEN:
         print("Varning: LENNART_DEVICE_TOKEN saknas – Pi:n kommer att nekas.", flush=True)
     if not admin.enabled():

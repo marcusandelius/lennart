@@ -119,6 +119,7 @@ REPORTS = {
         "cooldown": "Kl. {time} identifierades Lennart, bara en kort stund efter förra nöten. Han släpptes in, men spärrtiden gäller även honom. Ingen ny nöt.",
         "daylimit": "Kl. {time} identifierades Lennart. Dagens nötter är slut. ACCESS GRANTED, men ingen nöt. Ett hårt men rättvist beslut.",
         "no_dispense": "Kl. {time} identifierades Lennart. Utmatningen var inte inställd, så ingen nöt kom ut. Teknikavdelningen är underrättad.",
+        "late": "Kl. {time} besökte {a} stationen utan behörighet. Vakten missade besökaren i stunden, så ärendet registrerades i efterhand när kamerornas klipp gicks igenom. Luckan förblev stängd, och inga nötter lämnade förrådet.",
     },
     "en": {
         "denied": [
@@ -131,6 +132,7 @@ REPORTS = {
         "cooldown": "At {time}, Lennart was identified, shortly after his last nut. He was let in, but the cooldown applies to him too. No new nut.",
         "daylimit": "At {time}, Lennart was identified. Today's nuts are gone. ACCESS GRANTED, but no nut. Harsh but fair.",
         "no_dispense": "At {time}, Lennart was identified. The dispenser was not set up, so no nut came out. Engineering has been notified.",
+        "late": "At {time}, {a} visited the station without clearance. The guard missed the visitor at the time, so the case was filed afterwards when the camera clips were reviewed. The hatch stayed shut, and no nuts left the vault.",
     },
 }
 
@@ -138,10 +140,41 @@ REPORTS = {
 def report(e: dict, lang: str) -> str:
     texts = REPORTS[lang]
     values = {"time": clock(e["t"], lang), "pct": round(e["score"] * 100), "a": a_name(e, lang)}
+    if e["kind"] == "denied" and e.get("late"):
+        return texts["late"].format(**values)
     if e["kind"] == "denied":
         variants = texts["denied"]
         return variants[int(e["id"][:8], 16) % len(variants)].format(**values)
     return texts[e["reason"] or "granted"].format(**values)
+
+
+# ---------- närbilden till Efterlysta ----------
+
+def face_jpeg(photo: bytes, box: list[float]) -> bytes | None:
+    """Närbild på djuret till affischen under Efterlysta (2026-12-09): rutan med marginal, i 4:3 som affischens
+    bild, högst 640 punkter bred. Ger None om Pillow saknas eller bilden inte går att läsa."""
+    try:
+        import io
+        from PIL import Image
+        image = Image.open(io.BytesIO(photo)).convert("RGB")
+    except Exception:
+        return None
+    w, h = image.size
+    x1, y1, x2, y2 = box[0] * w, box[1] * h, box[2] * w, box[3] * h
+    if x2 - x1 < 4 or y2 - y1 < 4 or (x2 - x1 > w * 0.98 and y2 - y1 > h * 0.98):
+        return None                          # ingen riktig ruta (till exempel när bara kamera 2 såg djuret)
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    cw = max((x2 - x1) * 1.8, (y2 - y1) * 1.8 * 4 / 3, 200)
+    cw = min(cw, w, h * 4 / 3)
+    ch = cw * 3 / 4
+    left = min(max(0, cx - cw / 2), w - cw)
+    top = min(max(0, cy - ch / 2), h - ch)
+    crop = image.crop((round(left), round(top), round(left + cw), round(top + ch)))
+    if crop.width > 640:
+        crop = crop.resize((640, 480), Image.LANCZOS)
+    out = io.BytesIO()
+    crop.save(out, "JPEG", quality=88)
+    return out.getvalue()
 
 
 # ---------- lagringen ----------
@@ -176,6 +209,13 @@ class EventStore:
         if fixed:
             self._save()
             print(f"Loggen: kamera 2:s starttid rättad i {fixed} händelser", flush=True)
+        faces = 0
+        for e in self.events:
+            if e["kind"] == "denied" and e.get("img") and not e.get("face") and self._make_face(e):
+                faces += 1
+        if faces:
+            self._save()
+            print(f"Loggen: närbild till Efterlysta gjord för {faces} nekade besök", flush=True)
         gone = [e["id"] for e in self.events if e["id"] in REMOVED]
         if gone:
             for eid in gone:
@@ -193,6 +233,18 @@ class EventStore:
         tmp.write_text(json.dumps({"counters": self.counters, "events": self.events}, ensure_ascii=False),
                        encoding="utf-8")
         os.replace(tmp, self.index)
+
+    def _make_face(self, e: dict) -> bool:
+        """Spara närbilden <id>-face.jpg och märk händelsen. Anropas med låset taget eller vid start."""
+        try:
+            face = face_jpeg((self.dir / f"{e['id']}.jpg").read_bytes(), e["box"])
+        except OSError:
+            return False
+        if not face:
+            return False
+        (self.dir / f"{e['id']}-face.jpg").write_bytes(face)
+        e["face"] = True
+        return True
 
     @staticmethod
     def _image(raw) -> bytes | None:
@@ -241,6 +293,8 @@ class EventStore:
                      "reason": reason if kind == "granted" else "", "person": bool(raw.get("person")),
                      "via": "cam2" if raw.get("via") == "cam2" else "cam1",
                      "img": bool(photo), "card": bool(card)}
+            if kind == "denied" and photo:
+                self._make_face(event)
             self.events.append(event)
             self.events.sort(key=lambda e: e["t"])
             self.by_id[eid] = event
@@ -251,8 +305,35 @@ class EventStore:
             self._save()
         return True, ""
 
+    def add_late(self, t: float, name: str, group: str, score: float, box: list[float], via: str, photo: bytes,
+                 late: dict) -> dict:
+        """Ett nekat besök som vakten missade, inlagt i efterhand av admin ur ett klipp (2026-12-09, efterhand.py).
+        late: {"clips": [klippens id], "seen_as": modellens klass, "t": när det lades in}. Ärendenumren för nekade
+        räknas om i tidsordning, så att ärendet hamnar på rätt plats även om det är äldre än de senaste."""
+        with self.lock:
+            for e in self.events:
+                if set((e.get("late") or {}).get("clips", [])) & set(late["clips"]):
+                    raise ValueError(f"Klippet är redan inlagt som ärende {e['no']:04d}.")
+            eid = os.urandom(8).hex()
+            self.dir.mkdir(parents=True, exist_ok=True)
+            (self.dir / f"{eid}.jpg").write_bytes(photo)
+            event = {"id": eid, "t": round(float(t), 3), "kind": "denied", "no": 0, "class": name, "group": group,
+                     "score": round(float(score), 3), "box": [round(float(v), 4) for v in box], "nut": False,
+                     "reason": "", "person": False, "via": "cam2" if via == "cam2" else "cam1",
+                     "img": True, "card": False, "late": late}
+            self._make_face(event)
+            self.events.append(event)
+            self.events.sort(key=lambda e: e["t"])
+            self.by_id[eid] = event
+            denied = [e for e in self.events if e["kind"] == "denied"]
+            for n, e in enumerate(denied, 1):
+                e["no"] = n
+            self.counters["denied"] = len(denied)
+            self._save()
+            return event
+
     def _remove_files(self, eid: str) -> None:
-        for name in (f"{eid}.jpg", f"{eid}-card.jpg", f"{eid}-cam2.jpg", f"{eid}-cam1.mp4", f"{eid}-cam2.mp4", f"{eid}-cam2s.mp4"):
+        for name in (f"{eid}.jpg", f"{eid}-card.jpg", f"{eid}-face.jpg", f"{eid}-cam2.jpg", f"{eid}-cam1.mp4", f"{eid}-cam2.mp4", f"{eid}-cam2s.mp4"):
             try:
                 (self.dir / name).unlink()
             except FileNotFoundError:
@@ -370,7 +451,8 @@ class EventStore:
         """Bilden (eller delningskortet, eller kamera 2:s bild med which="cam2")."""
         if not ID.match(eid) or eid not in self.by_id:
             return None
-        name = f"{eid}-cam2.jpg" if which == "cam2" else f"{eid}-card.jpg" if card else f"{eid}.jpg"
+        name = (f"{eid}-cam2.jpg" if which == "cam2" else f"{eid}-face.jpg" if which == "face"
+                else f"{eid}-card.jpg" if card else f"{eid}.jpg")
         try:
             return (self.dir / name).read_bytes()
         except OSError:
@@ -403,6 +485,7 @@ class EventStore:
                 "title": e.get("title", ""),
                 "featured": bool(e.get("featured")),
                 "incident": e["id"] == INCIDENT_EVENT,
+                "late": bool(e.get("late")),
                 # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
                 "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"],
                                  **({"pip": f"/media/e/{e['id']}-{cam}s.mp4"} if v.get("small") else {})}
@@ -487,17 +570,23 @@ class EventStore:
                 "best_hour": hours.index(max(hours)) if any(hours) else None}
 
     def wanted(self) -> list[dict]:
+        """Nekade djur per art. Affischens bild är närbilden från besöket där djuret syns störst (störst ruta),
+        annars den senaste bilden (2026-12-09, förut alltid den senaste)."""
         by_class: dict[str, dict] = {}
         with self.lock:
             for e in self.events:
                 if e["kind"] != "denied":
                     continue
                 w = by_class.setdefault(e["class"], {"class": e["class"], "group": e["group"], "count": 0,
-                                                     "first": e["t"], "last": e["t"], "img": None, "id": e["id"]})
+                                                     "first": e["t"], "last": e["t"], "img": None, "id": e["id"], "size": -1.0})
                 w["count"] += 1
                 w["last"] = e["t"]
                 w["id"] = e["id"]
-                if e.get("img"):
+                if e.get("face"):
+                    x1, y1, x2, y2 = e["box"]
+                    if (x2 - x1) * (y2 - y1) > w["size"]:
+                        w["size"], w["img"] = (x2 - x1) * (y2 - y1), f"/media/e/{e['id']}-face.jpg"
+                elif e.get("img") and w["size"] < 0:
                     w["img"] = f"/media/e/{e['id']}.jpg"
         out = []
         for w in by_class.values():

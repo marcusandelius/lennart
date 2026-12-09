@@ -74,6 +74,8 @@
   .list tr.row { cursor:pointer; } .list tr.row:hover td { background:color-mix(in srgb, var(--ink) 4%, transparent); }
   .list tr.selected td { background:color-mix(in srgb, var(--ink) 9%, transparent); }
   .list img { width:6rem; aspect-ratio:16/9; object-fit:cover; border-radius:6px; background:#000; display:block; }
+  .badge.keep { background:var(--surface, #1c2a22); color:var(--granted); border:1px solid var(--granted); }
+  button[aria-pressed="true"].keepbtn { background:var(--granted); border-color:var(--granted); color:#fff; }
   .badge { display:inline-block; font-size:.8rem; font-weight:700; padding:.1rem .5rem; border-radius:999px; background:var(--granted); color:#fff; }
   .muted { color:var(--ink-2); }
   @media (max-width:40rem) { .list .wide { display:none; } .list img { width:4.5rem; } }
@@ -114,6 +116,7 @@
     <div>
       <h1>Klipp</h1>
       <p class="lead">Inspelat när något rörde sig framför kameran. Märk vad som syns, så blir klippen underlag för att testa och träna bildigenkänningen. Klippen syns bara här, aldrig publikt.</p>
+      <p class="lead" id="prunenote">Klippen raderas 48 timmar efter inspelningen, utom de du sparar med <b>Spara klipp</b>. Loggen på lennart.cam har egna kopior och påverkas inte.</p>
     </div>
     <div class="toolbar">
       <div class="toolbar" id="filters" role="group" aria-label="Visa"></div>
@@ -165,6 +168,8 @@
       <button type="button" class="secondary" id="next">Nästa →</button>
       <span class="spacer"></span>
       <button type="button" class="secondary" id="ppair" hidden>Andra vinkeln</button>
+      <button type="button" class="secondary keepbtn" id="pkeep" aria-pressed="false">Spara klipp</button>
+      <button type="button" class="secondary" id="pdeny" title="Ett nekat besök som vakten missade, med bilden där videon står">Lägg in som ACCESS DENIED</button>
       <button type="button" class="danger" id="pdelete">Radera</button>
       <button type="button" id="pclose">Stäng</button>
     </div>
@@ -199,7 +204,9 @@
     const d = new Date(iso);
     return isNaN(d) ? "okänd tid" : d.toLocaleString("sv-SE", { dateStyle: "medium", timeStyle: "medium" });
   };
-  const visible = () => clips.filter(c => filter === "alla" || (filter === "omarkta" ? !c.label : c.label === filter));
+  const visible = () => clips.filter(c => filter === "alla" || (filter === "omarkta" ? !c.label : filter === "sparade" ? isKept(c) : c.label === filter));
+  // Sparat: klippet eller dess andra vinkel är sparat, då rensas det inte bort efter 48 h (server/clips.py).
+  const isKept = c => !!c.keep || !!(c.pair && clips.some(x => x.id === c.pair && x.keep));
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
   function labelButtons(c) {
@@ -210,9 +217,9 @@
   const pickBox = c => `<input type="checkbox" data-pick="${c.id}" ${selected.has(c.id) ? "checked" : ""} aria-label="Markera klippet från ${esc(when(c.started))}">`;
 
   function render() {
-    const counts = { alla: clips.length, omarkta: clips.filter(c => !c.label).length };
+    const counts = { alla: clips.length, omarkta: clips.filter(c => !c.label).length, sparade: clips.filter(isKept).length };
     for (const k of Object.keys(labels)) counts[k] = clips.filter(c => c.label === k).length;
-    const names = { alla: "Alla", omarkta: "Omärkta", ...labels };
+    const names = { alla: "Alla", omarkta: "Omärkta", sparade: "Sparade", ...labels };
     $("filters").innerHTML = Object.entries(names).filter(([k]) => k === "alla" || k === "omarkta" || counts[k])
       .map(([k, t]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${filter === k}">${esc(t)}<span class="n">${counts[k]}</span></button>`).join("");
     document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === view));
@@ -229,7 +236,7 @@
         </button>
         <div class="info">
           <time datetime="${esc(c.started || "")}">${esc(when(c.started))}</time>
-          <span class="meta">${camTag(c)}${c.width || "?"} × ${c.height || "?"}, ${((c.size || 0) / 1e6).toFixed(1)} MB${c.peak_motion != null ? `, rörelse ${c.peak_motion} ‰` : ""}</span>
+          <span class="meta">${isKept(c) ? '<span class="badge keep">Sparat</span> ' : ""}${camTag(c)}${c.width || "?"} × ${c.height || "?"}, ${((c.size || 0) / 1e6).toFixed(1)} MB${c.peak_motion != null ? `, rörelse ${c.peak_motion} ‰` : ""}</span>
           <div class="labels">${labelButtons(c)}</div>
         </div>
       </article>`).join("")}</div>`;
@@ -243,7 +250,7 @@
           <td class="num">${c.duration_s != null ? Math.round(c.duration_s) + " s" : "–"}</td>
           <td class="num wide">${((c.size || 0) / 1e6).toFixed(1)} MB</td>
           <td class="num wide">${c.peak_motion != null ? c.peak_motion + " ‰" : "–"}</td>
-          <td>${c.label ? `<span class="badge">${esc(labels[c.label] || c.label)}</span>` : '<span class="muted">Omärkt</span>'}</td>
+          <td>${c.label ? `<span class="badge">${esc(labels[c.label] || c.label)}</span>` : '<span class="muted">Omärkt</span>'}${isKept(c) ? ' <span class="badge keep">Sparat</span>' : ""}</td>
         </tr>`).join("")}</tbody></table>`;
     }
     renderBulk();
@@ -289,6 +296,9 @@
       $("bulklabel").innerHTML = `<option value="">Märk som …</option>` + Object.entries(labels).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("");
     }
     $("usage").textContent = `${(s.bytes / 1e9).toFixed(2)} av ${(s.max_bytes / 1024 ** 3).toFixed(0)} GB`;
+    if (s.prune_from && s.prune_from * 1000 > Date.now()) {
+      $("prunenote").innerHTML = `Från ${esc(new Date(s.prune_from * 1000).toLocaleString("sv-SE", { dateStyle: "medium", timeStyle: "short" }))} raderas klipp 48 timmar efter inspelningen, utom de du sparar med <b>Spara klipp</b>. Spara dem du vill ha kvar innan dess. Loggen på lennart.cam har egna kopior och påverkas inte.`;
+    }
     render();
   }
 
@@ -436,6 +446,8 @@
       pip.hidden = true; pv.pause(); pv.removeAttribute("src"); pv.load();
     }
     $("plabels").innerHTML = labelButtons(c);
+    $("pkeep").setAttribute("aria-pressed", isKept(c));
+    $("pkeep").textContent = isKept(c) ? "Sparat ✓" : "Spara klipp";
     if (!$("player").open) $("player").showModal();
     if (autoplay) v.play().catch(() => {});
     detReset(id);
@@ -502,6 +514,34 @@
   $("next").addEventListener("click", () => step(1));
   $("pclose").addEventListener("click", close);
   $("player").addEventListener("close", () => { if (current) close(); });
+  // Spara klipp: rensas inte bort efter 48 h. Gäller också klippets andra vinkel.
+  $("pkeep").addEventListener("click", async () => {
+    const c = clips.find(x => x.id === current);
+    if (!c) return;
+    const keep = !isKept(c);
+    const r = await fetch(`/api/admin/clips/${c.id}/keep`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keep }) });
+    if (!r.ok) { $("dstatus").textContent = "Kunde inte spara klippet."; return; }
+    for (const x of clips) if (x.id === c.id || (c.pair && x.id === c.pair)) { if (keep) x.keep = true; else delete x.keep; }
+    $("pkeep").setAttribute("aria-pressed", keep);
+    $("pkeep").textContent = keep ? "Sparat ✓" : "Spara klipp";
+    render();
+  });
+  // Lägg in som ACCESS DENIED: bilden där videon står blir ett nekat besök i loggen (server/efterhand.py).
+  $("pdeny").addEventListener("click", async () => {
+    const c = clips.find(x => x.id === current), v = $("video");
+    if (!c) return;
+    v.pause();
+    const at = v.currentTime, mm = Math.floor(at / 60), ss = String(Math.floor(at % 60)).padStart(2, "0");
+    if (!confirm(`Lägga in bilden vid ${mm}:${ss} som ACCESS DENIED i den publika loggen?\n\nModellen letar upp fågeln i bilden. Bilden blir ärendets bild och kan hamna på affischen under Efterlysta. Ärendet går att ta bort i adminvyn.`)) return;
+    $("pdeny").disabled = true; $("dstatus").textContent = "Lägger in …";
+    try {
+      const r = await fetch(`/api/admin/clips/${c.id}/deny`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ at }) });
+      const s = await r.json();
+      if (!r.ok) { $("dstatus").textContent = s.fel || "Det gick inte."; return; }
+      $("dstatus").innerHTML = `Inlagt som ärende ${String(s.no).padStart(4, "0")} (modellen: ${Math.round(s.score * 100)} %). <a href="${esc(s.url)}" target="_blank" rel="noopener">Öppna ärendet</a>. Klippen kopieras till loggen inom någon minut.`;
+    } catch (e) { $("dstatus").textContent = "Kunde inte nå servern."; }
+    finally { $("pdeny").disabled = false; }
+  });
   $("pdelete").addEventListener("click", async () => {
     if (!current || !confirm("Radera klippet? Det går inte att ångra.")) return;
     const id = current, list = visible(), i = list.findIndex(c => c.id === id);

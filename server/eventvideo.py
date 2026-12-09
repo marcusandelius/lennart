@@ -74,7 +74,9 @@ class EventVideos:
         time.sleep(5)
         with self.store.lock:
             todo = [(e["id"], e["t"], e["videos"]["cam2"]["start"]) for e in self.store.events
-                    if (e.get("videos") or {}).get("cam2") and not e.get("img2") and e.get("img")]
+                    if (e.get("videos") or {}).get("cam2") and not e.get("img2") and e.get("img")
+                    # ärenden i efterhand ur kamera 2 (efterhand.py): huvudbilden är redan kamera 2:s
+                    and not (e.get("late") and e.get("via") == "cam2")]
         made = sum(1 for eid, t, start in todo if self._cam2_image(eid, t, start))
         if made:
             print(f"Händelsebilder: kamera 2:s bild gjord för {made} äldre händelser", flush=True)
