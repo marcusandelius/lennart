@@ -15,6 +15,23 @@ Byggd 2026-11-29. En dator med webbkamera (en laptop eller mini-dator med USB-ka
 
 På en Mac hjälper det också att ha laddaren i och locket öppet. Slå också på "Förhindra automatisk vila på nätadapter när skärmen är av" under Batteri. I Chrome, under Prestanda, lägger du till lennart.cam i "Låt alltid dessa webbplatser vara aktiva". Ge fliken ett eget fönster som syns.
 
+**Fliken kraschar ändå (2026-12-10).** Fliken blev grå igen 2026-12-10 trots skydden ovan. En grå flik har kraschat, och då körs ingen kod i den, så sidans vakthund kan inte ladda om den. Därför finns en vakt utanför webbläsaren: `deploy/mac/kamera2-vakt.sh`, som macOS kör varje minut med launchd (`deploy/mac/se.lennart.kamera2-vakt.plist`).
+
+- Vakten frågar `https://lennart.cam/api/cam2/alive` om kamera 2:s bitar kommer fram. Svaret är bara `{"connected": true}` eller `false`, och frågan räknas inte som besökare.
+- Har inga bitar kommit fram på 4 minuter laddar den om fliken med lennart.cam/kamera2 i Chrome, med AppleScript (`osascript`). Fliken startar sändningen själv, eftersom den kommer ihåg att den sände.
+- Den gör ingenting om nätet är borta, om Chrome inte är igång eller om ingen sådan flik finns. Efter en omladdning väntar den minst 10 minuter. Den har inga lösenord och skickar inget till servern.
+- Den skriver vad den gjort i `~/Library/Logs/lennart-kamera2-vakt.log`.
+
+Läggs in på MacBooken (Marcus gör det, ett steg i taget):
+1. Kopiera skriptet till `~/.lennart/kamera2-vakt.sh` och gör det körbart (`chmod +x`).
+2. Kopiera plist-filen till `~/Library/LaunchAgents/` och starta den med `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/se.lennart.kamera2-vakt.plist`.
+3. Provkör en omladdning: `touch ~/.lennart/testa`. Inom en minut laddas fliken om, och macOS frågar om lov att styra Google Chrome. Svara Tillåt. Utan det lovet kan vakten inte ladda om fliken.
+4. Kontrollera loggen: `cat ~/Library/Logs/lennart-kamera2-vakt.log`.
+
+Stängs vakten av: `launchctl bootout gui/$(id -u)/se.lennart.kamera2-vakt`.
+
+Varför fliken kraschar är inte känt än [osäkert]. Sidans egen kod håller minnet nere (kön är högst 15 bitar och rörelsekollen använder en bild på 64 × 36 punkter). Ett test med en låtsaskamera i 720p i Chromium 2026-12-10 mäter om minnet växer över tid.
+
 Länken ger bara rätt att skicka bild och rörelse, inte att styra stationen eller ändra inställningar. Servern sparar bara kodens kontrollsumma (SHA-256). **Återkalla** stänger av kamera 2 direkt, och en ny länk ersätter den gamla.
 
 Sidan kommer ihåg kopplingen och kameran. Den startar själv igen när den laddas om, och **laddar om sig själv när lennart.cam får en ny version**, så att datorn aldrig behöver röras efter en uppdatering. Ändrade inställningar (rörelsegränsen) hämtas var 30:e sekund.
