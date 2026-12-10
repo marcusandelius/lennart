@@ -33,6 +33,7 @@
 
   // En rad i loggen: tid, vad som hände, ärende- eller besöksnummer.
   const PLAY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
+  const FS_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
   const ANGLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>';
   function rowHtml(e, withThumb) {
     const denied = e.kind === "denied";
@@ -1279,8 +1280,9 @@
   function startPlayer(photo, v, cams) {
     photo.classList.add("playing");
     photo.innerHTML = `<div class="evplayer">
-        <video class="evmain" playsinline muted autoplay controls></video>
+        <video class="evmain" playsinline muted autoplay controls controlslist="nofullscreen"></video>
         <span class="osd tl evlabel"></span>
+        <button type="button" class="evfs" aria-label="${esc(L.clip_fullscreen)}" title="${esc(L.clip_fullscreen)}">${FS_SVG}</button>
         <div class="evpip" hidden><video playsinline muted preload="auto"></video><span class="piplabel"></span>
           ${cams.length > 1 ? `<button type="button" class="evangle" aria-label="${esc(L.angle_btn)}">${ANGLE_SVG}<span class="long">${esc(L.angle_btn)}</span><span class="short">${esc(L.angle_short)}</span></button>` : ""}</div>
       </div>`;
@@ -1292,7 +1294,9 @@
     function load(time) {
       const big = v[order[0]];
       main.src = big.url;
-      photo.querySelector(".evlabel").textContent = label(order[0]);
+      // På mobilen syns bara "CAM 01", så att texten inte krockar med helskärmsknappen.
+      const [cam, ...rest] = label(order[0]).split(" · ");
+      photo.querySelector(".evlabel").innerHTML = esc(cam) + (rest.length ? `<span class="evlong"> · ${esc(rest.join(" · "))}</span>` : "");
       main.addEventListener("loadedmetadata", () => { if (time != null) main.currentTime = Math.max(0, time - big.start); main.play().catch(() => {}); }, { once: true });
       if (order[1]) {
         pipBox.hidden = true;           // visas först när den spelar i takt med den stora (pip playing nedan)
@@ -1396,7 +1400,44 @@
     // Knappen Ändra kameravinkel ligger i den lilla bilden (2026-12-02), så ett klick på den räknas som ett klick på
     // den lilla bilden och byter vinkel en gång.
     pipBox.addEventListener("click", swapAngle);
+    if (cams.length < 2) photo.querySelector(".evplayer").classList.add("solo");
+    fullscreen(photo.querySelector(".evplayer"), main);
     load(null);
+  }
+  // Helskärm för hela spelaren, inte bara den stora videon, så att den andra kameravinkeln finns kvar i hörnet
+  // (Marcus 2026-12-10). Videons egen helskärmsknapp är dold där webbläsaren tillåter det (Chrome, Edge).
+  // iPhone kan bara visa en ensam video i helskärm, så där fyller spelaren i stället hela fönstret.
+  function fullscreen(player, video) {
+    const btn = player.querySelector(".evfs");
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    const real = player.requestFullscreen || player.webkitRequestFullscreen;
+    function fake(on) {
+      player.classList.toggle("evfull", on);
+      document.documentElement.classList.toggle("evfullopen", on);
+    }
+    const isOn = () => fsEl() === player || player.classList.contains("evfull");
+    function mark() { btn.classList.toggle("on", isOn()); }
+    btn.addEventListener("click", ev => {
+      ev.stopPropagation();
+      if (player.classList.contains("evfull")) { fake(false); mark(); return; }
+      if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      if (real) {
+        Promise.resolve(real.call(player)).then(() => {
+          // På mobilen vänds bilden till liggande om det går (Android). Annars inget.
+          try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) {}
+        }).catch(() => { fake(true); mark(); });
+      } else { fake(true); mark(); }
+    });
+    // Dubbelklick på videon ger också helskärm för hela spelaren, i stället för bara videon.
+    video.addEventListener("dblclick", ev => { ev.preventDefault(); btn.click(); });
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && player.classList.contains("evfull")) { fake(false); mark(); } });
+    document.addEventListener("fullscreenchange", mark);
+    document.addEventListener("webkitfullscreenchange", mark);
+    // Startar någon ändå videons egen helskärm (Firefox och Safari har kvar sin knapp) byts den till spelarens,
+    // om webbläsaren går med på det. Annars blir det som förut: bara den stora bilden.
+    const swap = () => { if (fsEl() === video && real) Promise.resolve(real.call(player)).catch(() => {}); };
+    document.addEventListener("fullscreenchange", swap);
+    document.addEventListener("webkitfullscreenchange", swap);
   }
 
   // =====================================================================

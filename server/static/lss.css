@@ -491,6 +491,23 @@ a.trailer:hover { border-color:var(--green); }
 .evangle .short { display:none; }
 @media (max-width:600px) { .evangle .long { display:none; } .evangle .short { display:inline; } .evangle { height:22px; padding:0 .4rem; font-size:.6rem; } }
 @media (max-width:600px) { .evpip { width:40%; } }
+/* Helskärm för hela spelaren, med den andra vinkeln kvar i hörnet (2026-12-10). Knappen sitter till vänster om den lilla bilden. */
+.evfs { position:absolute; top:8px; right:calc(32% + 16px); z-index:4; width:34px; height:34px; display:grid; place-items:center; padding:0;
+  border:1px solid var(--line-2); border-radius:6px; background:rgba(6,18,11,.78); color:var(--text); cursor:pointer; }
+.evfs:hover, .evfs:focus-visible, .evfs.on { border-color:var(--green); color:var(--green); }
+.evplayer.solo .evfs { right:8px; }
+@media (max-width:600px) { .evfs { right:calc(40% + 14px); width:30px; height:30px; } .evplayer:not(.evfull):not(:fullscreen) .evlong { display:none; } }
+.evplayer:fullscreen, .evplayer:-webkit-full-screen { background:#020604; }
+.evplayer:fullscreen .evpip, .evplayer:-webkit-full-screen .evpip, .evplayer.evfull .evpip { top:14px; right:14px; }
+.evplayer:fullscreen .evfs, .evplayer:-webkit-full-screen .evfs, .evplayer.evfull .evfs { top:14px; right:calc(40% + 22px); }
+@media (min-width:601px) {
+  .evplayer:fullscreen .evpip, .evplayer:-webkit-full-screen .evpip, .evplayer.evfull .evpip { width:24%; }
+  .evplayer:fullscreen .evfs, .evplayer:-webkit-full-screen .evfs, .evplayer.evfull .evfs { right:calc(24% + 24px); }
+}
+.evplayer.solo:fullscreen .evfs, .evplayer.solo:-webkit-full-screen .evfs, .evplayer.solo.evfull .evfs { right:14px; }
+/* iPhone: spelaren fyller fönstret i stället för riktig helskärm */
+.evplayer.evfull { position:fixed; inset:0; z-index:1000; background:#020604; }
+html.evfullopen, html.evfullopen body { overflow:hidden; }
 /* i loggen: liten uppspelningssymbol på rader som har klipp */
 .thumbwrap { position:relative; flex:none; display:inline-flex; }
 .thumbplay { position:absolute; right:3px; bottom:3px; width:18px; height:18px; border-radius:50%; display:grid; place-items:center;
