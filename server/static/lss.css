@@ -794,3 +794,50 @@ body.pdopen { overflow:hidden; }
 .pdof { font-family:var(--mono); font-size:.85rem; color:var(--dim); }
 .pdcase { margin-left:auto; font-family:var(--mono); font-weight:700; font-size:.85rem; }
 @media (max-width:600px) { .pdpip { width:40%; } .pdbox { padding:.5rem; } .pdcase { margin-left:0; } }
+
+/* Loggen i dagskort (variant A, 2026-12-09): ett kort per dag med datum, klockslag och summering, en remsa med bilder
+   (nekade först, med röd ram) och, när dagen är öppen, en rad per besök. Ersätter passen och knapparna Visa alla och Visa äldre. */
+.daycard { margin-top:1rem; border:1px solid var(--line-2); border-radius:var(--radius); background:var(--panel); overflow:hidden; }
+.daycard + .daycard { margin-top:.8rem; }
+.daygroup.hlstrip + .daycard { margin-top:1.4rem; }
+.dchead { display:flex; align-items:center; gap:.5rem; padding:.2rem .6rem .2rem 0; }
+.dctoggle { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem .8rem; padding:.8rem 0 .5rem 1rem; border:0; background:none;
+  color:var(--text); font-family:var(--mono); text-align:left; cursor:pointer; }
+.dcname { display:flex; align-items:baseline; gap:.6rem; }
+.dcname b { font-size:1.1rem; color:var(--bright); }
+.dcname small { font-size:.8rem; color:var(--dim); }
+.dcrange { font-size:.8rem; color:var(--green); font-weight:700; }
+.dcsumw { margin-left:auto; display:inline-flex; align-items:center; gap:.5rem; }
+.dcsum { font-size:.78rem; color:var(--text); }
+.dcsum b { color:var(--red-text); font-weight:700; }
+.dcchev { display:inline-flex; color:var(--dim); transform:rotate(90deg); transition:transform .15s; align-self:center; }
+.daycard.open .dcchev { transform:rotate(-90deg); }
+.dctoggle:hover .dcname b, .dctoggle:hover .dcchev { color:var(--green); }
+.dchead .playday { margin:0; flex:none; }
+.dcstrip { display:flex; gap:.45rem; padding:.1rem 1rem .9rem; overflow-x:auto; scrollbar-width:thin; }
+.dcthumb { position:relative; flex:0 1 128px; min-width:92px; aspect-ratio:16/9; border-radius:6px; overflow:hidden; border:1px solid var(--line-2); background:#020604; }
+.dcthumb img { width:100%; height:100%; object-fit:cover; }
+.dcthumb span { position:absolute; left:4px; bottom:4px; padding:0 .3rem; border-radius:3px; background:rgba(0,0,0,.72); color:var(--bright);
+  font-family:var(--mono); font-weight:700; font-size:.66rem; }
+.dcthumb.denied { border:2px solid var(--red); }
+.dcthumb.denied span { background:var(--red); color:#1A0503; }
+.dcthumb.incident { border:2px solid var(--amber); }
+.dcthumb:hover { border-color:var(--green); }
+.dcmore { flex:0 0 auto; width:64px; border-radius:6px; border:1px dashed var(--line-2); background:transparent; color:var(--dim);
+  font-family:var(--mono); font-weight:700; font-size:.85rem; cursor:pointer; }
+.dcmore:hover { border-color:var(--green); color:var(--green); }
+.daycard.open .dcmore { display:none; }
+.dcrows { display:none; list-style:none; margin:0; padding:0 .6rem .6rem; flex-direction:column; gap:.35rem; border-top:1px solid var(--line); padding-top:.6rem; }
+.daycard.open .dcrows { display:flex; }
+.dcrows .evrow { min-height:50px; }
+.more.loadingmore { min-height:2rem; }
+@media (max-width:560px) {
+  .dctoggle { padding:.75rem 0 .45rem .8rem; }
+  .dcname b { font-size:1rem; }
+  .dcsumw { margin-left:0; }
+  .dcstrip { padding:0 .8rem .8rem; }
+  .dcthumb { flex:0 0 104px; }
+  .dchead .playday span { display:none; }
+  .dchead .playday { padding:.45rem; }
+  .dcrows { padding:.5rem .45rem .45rem; }
+}

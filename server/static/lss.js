@@ -44,7 +44,8 @@
       : `<span class="thumbwrap"><span class="thumb none">${e.blocked ? "■■■" : "—"}</span>${play}</span>`;
     return `<li><a class="evrow ${denied ? "denied" : ""}${e.incident ? " incident" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
       + `<span class="time">${esc(clock(e.t))}</span>`
-      + `<span class="what"><b>${esc(what)}</b><small>${e.incident ? `<i class="inctag">${esc(L.incident)}</i> ` : ""}${esc(ref)}</small></span>${chevron}</a></li>`;
+      + `<span class="what"><b>${esc(e.title || what)}</b><small>${e.incident ? `<i class="inctag">${esc(L.incident)}</i> ` : ""}`
+      + `${e.title ? `${esc(what)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span>${chevron}</a></li>`;
   }
   // Ett kort i loggen (bara loggsidan): stor bild med AI-rutan, stämpel, klockslag och om klipp finns.
   // hl: kortet visas bland Highlights, med en gul ★ i stället för stämpeln (2026-12-02).
@@ -1010,36 +1011,79 @@
   }
 
   function logPage() {
-    let kind = "", oldest = null, loading = false;
-    const list = $("loglist"), more = $("logmore");
-    const groups = new Map();    // dag -> <ul>
-    // Pass (2026-12-02): besök med högst PASS_GAP_S mellan sig hör till samma pass. Ett pass med fler än PASS_SHOW
-    // besök visar de PASS_SHOW senaste, plus incidenter, namngivna och utvalda besök, och resten fälls ut med en knapp.
-    const PASS_GAP_S = 15 * 60, PASS_SHOW = 4;
-    function passUpdate(p) {
-      const items = [...p.ul.children], n = items.length;
-      // Varje pass får en tidsrubrik (2026-12-02): klockslag först, antal besök efter, så att de syns tydligt mot dagens rubrik.
-      const same = clock(p.first) === clock(p.last);
-      p.head.querySelector(".passtime").textContent = same ? fmt(L.pass_one, { from: clock(p.first) }) : fmt(L.pass, { from: clock(p.first), to: clock(p.last) });
-      p.head.querySelector(".passn").textContent = n === 1 ? L.sum_visit_one : fmt(L.sum_visits, { n });
-      items.forEach((li, i) => { li.hidden = !p.open && n > PASS_SHOW && i >= PASS_SHOW && !li.dataset.keep; });
-      p.btn.hidden = n <= PASS_SHOW || items.every(li => !li.hidden && !p.open);
-      p.btn.textContent = p.open ? L.pass_less : fmt(L.pass_more, { n });
-      p.btn.setAttribute("aria-expanded", String(p.open));
-    }
+    let kind = "", oldest = null, loading = false, more = false;
+    const list = $("loglist"), moreBtn = $("logmore"), moreBox = moreBtn.parentElement;
+    const days = new Map();      // dag -> dagskortet
+    // Loggen i dagskort (variant A, 2026-12-09): varje dag är ett kort med datum, klockslag, summering och en remsa
+    // med bilder, där nekade besök kommer först. Den senaste dagen är öppen som en lista med en rad per besök, de
+    // äldre öppnas med ett klick. Äldre dagar hämtas när man scrollar ner, utan knappar som Visa alla eller Visa äldre.
+    const STRIP = 8;
     function dayTitle(t) {
       const k = dayKey(t), now = Date.now() / 1000;
       if (k === dayKey(now)) return L.today;
       if (k === dayKey(now - 86400)) return L.yesterday;
       return cap(fDate.format(new Date(t * 1000)));
     }
+    function stripScore(e) { return (e.kind === "denied" ? 4 : 0) + (e.incident ? 3 : 0) + (e.featured || e.title ? 2 : 0) + (e.videos && Object.keys(e.videos).length ? 1 : 0); }
+    function render(d) {
+      const evs = d.evs, first = evs[evs.length - 1].t, last = evs[0].t;
+      const v = evs.filter(e => e.kind !== "denied").length, n = evs.filter(e => e.nut).length, no = evs.length - v;
+      d.range.textContent = clock(first) === clock(last) ? fmt(L.pass_one, { from: clock(first) }) : fmt(L.pass, { from: clock(first), to: clock(last) });
+      d.sum.innerHTML = [v === 1 ? L.sum_visit_one : fmt(L.sum_visits, { n: v }), n === 1 ? L.sum_nut_one : fmt(L.sum_nuts, { n }),
+        no ? `<b>${esc(fmt(L.sum_denied, { n: no }))}</b>` : ""].filter(Boolean).map(x => x.startsWith("<b>") ? x : esc(x)).join(" · ");
+      d.sec.classList.toggle("hasdenied", no > 0);
+      // Remsan: de viktigaste först (nekade, incidenter, namngivna och utvalda, med klipp), annars de senaste.
+      const pick = evs.filter(e => e.img).map((e, i) => [e, i]).sort((a, b) => stripScore(b[0]) - stripScore(a[0]) || a[1] - b[1]).slice(0, STRIP).map(x => x[0]);
+      const rest = evs.length - pick.length;
+      d.strip.innerHTML = pick.map(e => `<a class="dcthumb${e.kind === "denied" ? " denied" : ""}${e.incident ? " incident" : ""}" href="${esc(caseUrl(e.id))}" title="${esc(clock(e.t))}">`
+        + `<img src="${esc(e.img)}" alt="" loading="lazy" width="160" height="90"><span>${esc(clock(e.t))}</span></a>`).join("")
+        + (rest > 0 ? `<button type="button" class="dcmore">+${rest}</button>` : "");
+      const m = d.strip.querySelector(".dcmore");
+      if (m) m.addEventListener("click", () => toggle(d, true));
+      d.sec.querySelector(".playday").hidden = !evs.some(e => e.videos && Object.keys(e.videos).length);
+    }
+    function toggle(d, open) {
+      d.open = open ?? !d.open;
+      d.sec.classList.toggle("open", d.open);
+      d.btn.setAttribute("aria-expanded", String(d.open));
+      // Raderna byggs första gången dagen öppnas, och sedan läggs nya besök till allt eftersom de hämtas.
+      if (d.open && !d.built) { d.rows.innerHTML = d.evs.map(e => rowHtml(e, true)).join(""); d.built = true; }
+    }
+    function addEvent(e) {
+      const k = dayKey(e.t);
+      let d = days.get(k);
+      if (!d) {
+        const sec = document.createElement("section");
+        sec.className = "daycard";
+        const rel = [L.today, L.yesterday].includes(dayTitle(e.t));
+        sec.innerHTML = `<div class="dchead"><button type="button" class="dctoggle" aria-expanded="false">`
+          + `<span class="dcname"><b>${esc(dayTitle(e.t))}</b>${rel ? `<small>${esc(fDate.format(new Date(e.t * 1000)))}</small>` : ""}</span>`
+          + `<span class="dcrange"></span><span class="dcsumw"><span class="dcsum"></span><span class="dcchev" aria-hidden="true">${chevron}</span></span></button>`
+          + `<button type="button" class="playday" hidden>${PLAY_SVG}<span>${esc(L.pd_btn)}</span></button></div>`
+          + `<div class="dcstrip"></div><ul class="dcrows"></ul>`;
+        list.append(sec);
+        d = { sec, evs: [], open: false, btn: sec.querySelector(".dctoggle"), range: sec.querySelector(".dcrange"), sum: sec.querySelector(".dcsum"),
+          strip: sec.querySelector(".dcstrip"), rows: sec.querySelector(".dcrows"), built: false, newest: e.t };
+        days.set(k, d);
+        const dd = d;
+        d.btn.addEventListener("click", () => toggle(dd));
+        sec.querySelector(".playday").addEventListener("click", () => playDay(k, dd.newest));
+        // Den senaste dagen är öppen. Under Nekade och Fel beslut är alla dagar öppna, eftersom de är få.
+        if (days.size === 1 || kind === "denied" || kind === "wrong") toggle(d, true);
+      }
+      d.evs.push(e);
+      if (d.built) d.rows.insertAdjacentHTML("beforeend", rowHtml(e, true));
+      return d;
+    }
     async function load(reset) {
       if (loading) return;
       loading = true;
-      if (reset) { list.innerHTML = `<p class="empty">${esc(L.loading)}</p>`; groups.clear(); oldest = null; }
+      const myKind = kind;
+      if (reset) { list.innerHTML = `<p class="empty">${esc(L.loading)}</p>`; days.clear(); oldest = null; more = false; }
       try {
         const r = kind === "wrong" ? { ...(await getJSON("/api/admin/wrong")), more: false }
-          : await getJSON(`/api/events?limit=${kind === "featured" ? 100 : 40}${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
+          : await getJSON(`/api/events?limit=${kind === "featured" ? 100 : 60}${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
+        if (myKind !== kind) return;
         if (reset) list.innerHTML = "";
         // Highlights överst under Alla: de klipp som valts i adminvyn, högst fyra, med länk till fliken
         if (reset && kind === "") {
@@ -1057,61 +1101,32 @@
         if (kind === "featured") {
           // Highlights: en lista i vald ordning, inte grupperad per dag
           if (r.events.length) list.innerHTML = `<ul class="cards featured">${r.events.map(e => cardHtml(e, true)).join("")}</ul>`;
-          more.hidden = true;
-          loading = false;
-          return;
+          more = false;
+        } else {
+          const touched = new Set();
+          for (const e of r.events) { touched.add(addEvent(e)); oldest = e.t; }
+          touched.forEach(render);
+          more = !!r.more;
         }
-        for (const e of r.events) {
-          const k = dayKey(e.t);
-          let g = groups.get(k);
-          if (!g) {
-            const sec = document.createElement("section");
-            sec.className = "daygroup";
-            // Dagens rubrik: stor och tydlig, med datumet bredvid I dag och I går, och summeringen till höger.
-            const rel = [L.today, L.yesterday].includes(dayTitle(e.t));
-            sec.innerHTML = `<h2 class="dayhead"><span class="dayname">${esc(dayTitle(e.t))}</span>`
-              + `${rel ? `<span class="daydate">${esc(fDate.format(new Date(e.t * 1000)))}</span>` : ""}<span class="daysum"></span>`
-              + `<button type="button" class="playday" hidden>${PLAY_SVG}<span>${esc(L.pd_btn)}</span></button></h2>`;
-            list.append(sec);
-            g = { sec, pass: null, sum: sec.querySelector(".daysum"), v: 0, n: 0, d: 0, newest: e.t };
-            groups.set(k, g);
-            const dayK = k, newest = e.t;
-            sec.querySelector(".playday").addEventListener("click", () => playDay(dayK, newest));
-          }
-          // Händelserna kommer nyast först: ett nytt pass börjar när det är mer än PASS_GAP_S till det förra besöket.
-          if (!g.pass || g.pass.first - e.t > PASS_GAP_S) {
-            const box = document.createElement("div");
-            box.className = "pass";
-            box.innerHTML = `<h3 class="passhead"><span class="passtime"></span><span class="passn"></span></h3><ul class="cards"></ul><button type="button" class="btn passmore" hidden></button>`;
-            g.sec.append(box);
-            g.pass = { ul: box.querySelector("ul"), head: box.querySelector(".passhead"), btn: box.querySelector(".passmore"), first: e.t, last: e.t, open: false };
-            const p = g.pass;
-            p.btn.addEventListener("click", () => { p.open = !p.open; passUpdate(p); if (!p.open) box.scrollIntoView({ block: "nearest" }); });
-          }
-          g.pass.ul.insertAdjacentHTML("beforeend", cardHtml(e));
-          if (e.videos && Object.keys(e.videos).length) g.sec.querySelector(".playday").hidden = false;
-          if (e.incident || e.title || e.featured) g.pass.ul.lastElementChild.dataset.keep = "1";
-          g.pass.first = e.t;
-          passUpdate(g.pass);
-          // Summering för dagen, av de händelser som visas
-          if (e.kind === "denied") g.d++; else g.v++;
-          if (e.nut) g.n++;
-          g.sum.textContent = [g.v === 1 ? L.sum_visit_one : fmt(L.sum_visits, { n: g.v }),
-            g.n === 1 ? L.sum_nut_one : fmt(L.sum_nuts, { n: g.n }),
-            g.d ? fmt(L.sum_denied, { n: g.d }) : ""].filter(Boolean).join(" · ");
-          oldest = e.t;
-        }
-        more.hidden = !r.more;
       } catch (e) {
         if (reset) list.innerHTML = `<p class="empty">${esc(L.test_noserver)}</p>`;
+      } finally {
+        loading = false;
       }
-      loading = false;
+      moreBtn.hidden = !more || !!io;
+      moreBox.classList.toggle("loadingmore", more && !!io);
+      // Syns slutet av listan redan (en kort dag på en stor skärm): hämta nästa omgång direkt.
+      if (more && io && moreBox.getBoundingClientRect().top < innerHeight + 800) load(false);
     }
+    // Äldre dagar hämtas när slutet av listan närmar sig. Knappen finns kvar för webbläsare utan IntersectionObserver.
+    const io = "IntersectionObserver" in window
+      ? new IntersectionObserver(es => { if (es[0].isIntersecting && more) load(false); }, { rootMargin: "0px 0px 800px 0px" }) : null;
+    if (io) { io.observe(moreBox); moreBtn.hidden = true; }
+    if (!io) moreBtn.addEventListener("click", () => load(false));
     document.querySelectorAll(".filters button").forEach(b => b.addEventListener("click", () => {
       document.querySelectorAll(".filters button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-      kind = b.dataset.kind; load(true);
+      kind = b.dataset.kind; loading = false; load(true);
     }));
-    more.addEventListener("click", () => load(false));
     isAdmin().then(ok => { if (ok) $("filterwrong").hidden = false; });
     // Fliken Highlights syns när minst ett klipp är valt. /logg#highlights (knappen på startsidan) öppnar den direkt.
     getJSON("/api/events?kind=featured&limit=1").then(r => { if (r.events.length) $("filterfeatured").hidden = false; }).catch(() => {});
