@@ -30,7 +30,7 @@ Läggs in på MacBooken (Marcus gör det, ett steg i taget):
 
 Stängs vakten av: `launchctl bootout gui/$(id -u)/se.lennart.kamera2-vakt`.
 
-Varför fliken kraschar är inte känt än [osäkert]. Sidans egen kod håller minnet nere (kön är högst 15 bitar och rörelsekollen använder en bild på 64 × 36 punkter). Ett test med en låtsaskamera i 720p i Chromium 2026-12-10 mäter om minnet växer över tid.
+**Orsaken till kraschen (mätt 2026-12-10).** Sidan skickar rörelsenivån till servern en gång i sekunden och bitarna varannan sekund, men läste aldrig svaren. Då höll Chrome kvar varje anrop, och fliken växte i minnet. Mätt i headless Chromium på Linux med en låtsaskamera i 720p: den gamla sidan växte från 968 till 1 011 MB på 28 minuter (ungefär 90 MB i timmen), och sidan som läser svaren låg kvar på 966–972 MB. Med rörelsekollen avstängd växte minnet inte heller. Nu läses varje svar till slut. Om Chrome på Marcus Mac beter sig likadant är inte mätt [osäkert], så vakten på MacBooken finns kvar som skydd.
 
 Länken ger bara rätt att skicka bild och rörelse, inte att styra stationen eller ändra inställningar. Servern sparar bara kodens kontrollsumma (SHA-256). **Återkalla** stänger av kamera 2 direkt, och en ny länk ersätter den gamla.
 

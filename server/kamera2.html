@@ -162,6 +162,7 @@
           method: "POST", body: item.blob, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
           headers: { ...auth, "Content-Type": "application/octet-stream",
                      "X-Cam-Info": `${$("s-video").textContent} · ${recorder ? recorder.mimeType : ""}`.slice(0, 120) } });
+        await r.text().catch(() => {});    // läs svaret, så att Chrome kan släppa anropet (se postMotion)
         if (r.status === 401) { await getConfig(); break; }
         if (r.status === 409) { restartRecorder(); break; }   // servern vill att strömmen börjar om
         if (!r.ok) throw new Error(r.status);
@@ -199,7 +200,9 @@
   const sctx = small.getContext("2d", { willReadFrequently: true });
   let background = null, moving = 0, still = 0, inMotion = false, lastLevelPost = 0;
   async function postMotion(state, level) {
-    try { await fetch("/api/cam2/motion", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ state, level }) }); } catch (e) {}
+    // Svaret läses alltid till slut (2026-12-10). Annars höll Chrome kvar varje anrop, en gång i sekunden, och fliken
+    // växte i minnet tills den kraschade efter några timmar (mätt i Chromium: minnet slutade växa när svaret lästes).
+    try { const r = await fetch("/api/cam2/motion", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ state, level }) }); await r.text(); } catch (e) {}
   }
   setInterval(() => {
     const v = $("preview");
