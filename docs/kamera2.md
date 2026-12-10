@@ -42,10 +42,11 @@ Loggen på lennart.cam rörs inte. Dess klipp och bilder är egna kopior i `/dat
 
 ## Lägg in ett nekat besök i efterhand (2026-12-09)
 
-Har vakten missat en fågel går det att lägga in besöket i loggen i efterhand. Pausa klippet där fågeln syns tydligt och tryck **Lägg in som ACCESS DENIED** (`server/efterhand.py`). Servern gör då följande:
+Har vakten missat ett djur går det att lägga in besöket i loggen i efterhand. Pausa klippet där djuret syns tydligt, välj djuret i rullistan och tryck **Lägg in som ACCESS DENIED** (`server/efterhand.py`). Rullistan har Skata, Kråka, Korp, Nötskrika, Duva, Sparv, Annan fågel, Katt och Annat djur. Den börjar på klippets märkning (Skata, Annan fågel eller Annat djur), annars Skata. Servern gör då följande:
 
-- tar ut bilden och kör samma modell som stationen med låg gräns (5 %) och tar den säkraste fågelrutan. Hittar modellen ingen fågel blir det inget ärende;
-- sätter arten till modellens. Säger modellen bara "fågel" och klippet är märkt Skata blir det en skata;
+- tar ut bilden och kör samma modell som stationen med låg gräns (5 %) för att hitta en ruta runt djuret. Hittas inget provas samma ögonblick i den andra vinkeln;
+- lägger in ärendet även om modellen inte hittar djuret (sedan 2026-12-09, Marcus: "den borde läggas in ändå, så får jag väl välja vad som syns i bild"). Då får ärendet ingen ruta och ingen poäng (`score` är `null`), och affischen under Efterlysta använder hela bilden i stället för en närbild. I adminvyn står "valt av admin" i stället för en procentsiffra;
+- sätter arten till den admin valt. Vad modellen såg sparas i `late.seen_as`;
 - lägger in ärendet i tidsordning (ärendenumren för nekade räknas om). Publikt ser det ut som andra nekade besök, med samma rapporttexter (Marcus 2026-12-09). Att det lades in i efterhand sparas bara i datan (`late`);
 - kopierar klippen från båda vinklarna till loggen;
 - gör en närbild till affischen under Efterlysta.

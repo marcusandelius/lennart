@@ -16,6 +16,9 @@
   .chip[aria-pressed="true"] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
   .chip .n { opacity:.65; font-variant-numeric:tabular-nums; margin-left:.25rem; }
   .spacer { flex:1; }
+  .denypick { display:inline-flex; gap:.35rem; align-items:center; }
+  .denypick select { font:inherit; font-weight:700; padding:.45rem .6rem; border-radius:10px; border:1px solid var(--line); background:transparent; color:var(--ink); }
+  .denypick select option { color:#000; }
   a.button, button { font:inherit; font-weight:700; padding:.5rem 1rem; border:0; border-radius:10px; background:var(--ink); color:var(--paper); cursor:pointer; text-decoration:none; }
   button.secondary, a.button.secondary { background:transparent; color:var(--ink); border:1px solid var(--line); }
   button.danger { background:transparent; color:var(--denied); border:1px solid color-mix(in srgb, var(--denied) 50%, transparent); }
@@ -169,7 +172,20 @@
       <span class="spacer"></span>
       <button type="button" class="secondary" id="ppair" hidden>Andra vinkeln</button>
       <button type="button" class="secondary keepbtn" id="pkeep" aria-pressed="false">Spara klipp</button>
-      <button type="button" class="secondary" id="pdeny" title="Ett nekat besök som vakten missade, med bilden där videon står">Lägg in som ACCESS DENIED</button>
+      <span class="denypick">
+        <select id="pdenyas" aria-label="Djuret som syns i bilden">
+          <option value="Magpie">Skata</option>
+          <option value="Crow">Kråka</option>
+          <option value="Raven">Korp</option>
+          <option value="Blue jay">Nötskrika</option>
+          <option value="Pigeon">Duva</option>
+          <option value="Sparrow">Sparv</option>
+          <option value="Bird">Annan fågel</option>
+          <option value="Cat">Katt</option>
+          <option value="Animal">Annat djur</option>
+        </select>
+        <button type="button" class="secondary" id="pdeny" title="Ett nekat besök som vakten missade, med bilden där videon står och djuret i listan">Lägg in som ACCESS DENIED</button>
+      </span>
       <button type="button" class="danger" id="pdelete">Radera</button>
       <button type="button" id="pclose">Stäng</button>
     </div>
@@ -448,6 +464,9 @@
     $("plabels").innerHTML = labelButtons(c);
     $("pkeep").setAttribute("aria-pressed", isKept(c));
     $("pkeep").textContent = isKept(c) ? "Sparat ✓" : "Spara klipp";
+    // Rullistan för ACCESS DENIED börjar på klippets märkning (eller den andra vinkelns), annars Skata.
+    const pairLabel = (clips.find(x => x.id === c.pair) || {}).label;
+    $("pdenyas").value = { skata: "Magpie", annan_fagel: "Bird", annat_djur: "Animal" }[c.label || pairLabel] || "Magpie";
     if (!$("player").open) $("player").showModal();
     if (autoplay) v.play().catch(() => {});
     detReset(id);
@@ -532,13 +551,15 @@
     if (!c) return;
     v.pause();
     const at = v.currentTime, mm = Math.floor(at / 60), ss = String(Math.floor(at % 60)).padStart(2, "0");
-    if (!confirm(`Lägga in bilden vid ${mm}:${ss} som ACCESS DENIED i den publika loggen?\n\nModellen letar upp fågeln i bilden. Bilden blir ärendets bild och kan hamna på affischen under Efterlysta. Ärendet går att ta bort i adminvyn.`)) return;
+    const sel = $("pdenyas"), animal = sel.options[sel.selectedIndex].text;
+    if (!confirm(`Lägga in bilden vid ${mm}:${ss} som ACCESS DENIED (${animal}) i den publika loggen?\n\nModellen letar upp djuret i bilden och ritar en ruta om den hittar det. Annars läggs ärendet in utan ruta. Bilden blir ärendets bild och kan hamna på affischen under Efterlysta. Ärendet går att ta bort i adminvyn.`)) return;
     $("pdeny").disabled = true; $("dstatus").textContent = "Lägger in …";
     try {
-      const r = await fetch(`/api/admin/clips/${c.id}/deny`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ at }) });
+      const r = await fetch(`/api/admin/clips/${c.id}/deny`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ at, species: sel.value }) });
       const s = await r.json();
       if (!r.ok) { $("dstatus").textContent = s.fel || "Det gick inte."; return; }
-      $("dstatus").innerHTML = `Inlagt som ärende ${String(s.no).padStart(4, "0")} (modellen: ${Math.round(s.score * 100)} %). <a href="${esc(s.url)}" target="_blank" rel="noopener">Öppna ärendet</a>. Klippen kopieras till loggen inom någon minut.`;
+      const how = s.boxed ? `modellen hittade djuret: ${Math.round(s.score * 100)} %` : "modellen hittade inte djuret, ingen ruta";
+      $("dstatus").innerHTML = `Inlagt som ärende ${String(s.no).padStart(4, "0")}, ${esc(animal.toLowerCase())} (${how}). <a href="${esc(s.url)}" target="_blank" rel="noopener">Öppna ärendet</a>. Klippen kopieras till loggen inom någon minut.`;
     } catch (e) { $("dstatus").textContent = "Kunde inte nå servern."; }
     finally { $("pdeny").disabled = false; }
   });

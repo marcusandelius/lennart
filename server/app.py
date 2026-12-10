@@ -15,7 +15,7 @@ Adresser:
   POST /api/admin/events/<id>/title  Namnge besöket ({"title": text, högst 80 tecken, tom = ta bort}).
   POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Highlights ({"featured": bool}).
   POST /api/admin/clips/<id>/keep  Spara klippet, så att det inte rensas efter 48 h ({"keep": bool}).
-  POST /api/admin/clips/<id>/deny  Lägg in ett nekat besök i efterhand ur bilden vid {"at": sekunder} (efterhand.py).
+  POST /api/admin/clips/<id>/deny  Lägg in ett nekat besök i efterhand ur bilden vid {"at": sekunder, "species": klass} (efterhand.py).
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
@@ -1035,18 +1035,17 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(at, (int, float)) or isinstance(at, bool):
                     self._json(400, {"fel": "Tiden i klippet saknas."})
                     return
-                ok, why = clipdetect.available()
-                if not ok:
-                    self._json(503, {"fel": why})
-                    return
+                # Djuret väljer admin i en rullista (efterhand.CHOICES). Modellen letar bara upp rutan, och hittar den
+                # inget läggs ärendet in ändå, utan ruta (2026-12-09).
                 try:
-                    e = efterhand.deny_from_clip(clip_id, float(at), clips, events, event_videos, clipdetect)
+                    e = efterhand.deny_from_clip(clip_id, float(at), clips, events, event_videos, clipdetect,
+                                                 str(raw.get("species") or ""))
                 except ValueError as err:
                     self._json(400, {"fel": str(err)})
                     return
                 _today_cache["data"] = None
                 self._json(200, {"ok": True, "id": e["id"], "no": e["no"], "class": e["class"], "score": e["score"],
-                                 "url": f"/logg/{e['id']}"})
+                                 "boxed": e["box"][2] - e["box"][0] > 0.01, "url": f"/logg/{e['id']}"})
                 return
             try:
                 self._json(200, clips.set_label(clip_id, raw.get("label")))

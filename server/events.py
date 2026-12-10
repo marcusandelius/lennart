@@ -137,7 +137,7 @@ REPORTS = {
 
 def report(e: dict, lang: str) -> str:
     texts = REPORTS[lang]
-    values = {"time": clock(e["t"], lang), "pct": round(e["score"] * 100), "a": a_name(e, lang)}
+    values = {"time": clock(e["t"], lang), "pct": round((e["score"] or 0) * 100), "a": a_name(e, lang)}
     if e["kind"] == "denied":
         variants = texts["denied"]
         return variants[int(e["id"][:8], 16) % len(variants)].format(**values)
@@ -301,10 +301,11 @@ class EventStore:
             self._save()
         return True, ""
 
-    def add_late(self, t: float, name: str, group: str, score: float, box: list[float], via: str, photo: bytes,
+    def add_late(self, t: float, name: str, group: str, score: float | None, box: list[float], via: str, photo: bytes,
                  late: dict) -> dict:
         """Ett nekat besök som vakten missade, inlagt i efterhand av admin ur ett klipp (2026-12-09, efterhand.py).
-        late: {"clips": [klippens id], "seen_as": modellens klass, "t": när det lades in}. Ärendenumren för nekade
+        late: {"clips": [klippens id], "seen_as": modellens klass eller None, "chosen": admin valde djuret}.
+        score är None och box [0, 0, 0, 0] när modellen inte hittade djuret (admin valde det). Ärendenumren för nekade
         räknas om i tidsordning, så att ärendet hamnar på rätt plats även om det är äldre än de senaste."""
         with self.lock:
             for e in self.events:
@@ -314,8 +315,8 @@ class EventStore:
             self.dir.mkdir(parents=True, exist_ok=True)
             (self.dir / f"{eid}.jpg").write_bytes(photo)
             event = {"id": eid, "t": round(float(t), 3), "kind": "denied", "no": 0, "class": name, "group": group,
-                     "score": round(float(score), 3), "box": [round(float(v), 4) for v in box], "nut": False,
-                     "reason": "", "person": False, "via": "cam2" if via == "cam2" else "cam1",
+                     "score": None if score is None else round(float(score), 3), "box": [round(float(v), 4) for v in box],
+                     "nut": False, "reason": "", "person": False, "via": "cam2" if via == "cam2" else "cam1",
                      "img": True, "card": False, "late": late}
             self._make_face(event)
             self.events.append(event)

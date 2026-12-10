@@ -13,6 +13,8 @@ SPECIES = {
     "Squirrel": ("ekorre", "en", "squirrel", "lag"),
     "Magpie": ("skata", "en", "magpie", "forhojd"),
     "Raven": ("korp", "en", "raven", "forhojd"),
+    "Crow": ("kråka", "en", "crow", "forhojd"),
+    "Pigeon": ("duva", "en", "pigeon", "mattlig"),
     "Bird": ("fågel", "en", "bird", "mattlig"),
     "Sparrow": ("sparv", "en", "sparrow", "lag"),
     "Woodpecker": ("hackspett", "en", "woodpecker", "mattlig"),

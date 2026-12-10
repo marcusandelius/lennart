@@ -2078,7 +2078,7 @@
         const li = document.createElement("li"), a = document.createElement("a");
         a.href = `/logg/${e.id}`;
         const who = e.kind === "granted" ? "Lennart" : (e.species && e.species.sv) || "Okänd";
-        const what = e.kind === "granted" ? (e.nut ? "nöt" : (e.reason || "ingen nöt")) : `${Math.round((e.score || 0) * 100)} %`;
+        const what = e.kind === "granted" ? (e.nut ? "nöt" : (e.reason || "ingen nöt")) : e.score == null ? "valt av admin" : `${Math.round(e.score * 100)} %`;
         a.innerHTML = `<time>${hhmm(e.t)}</time><span class="k ${e.kind === "granted" ? "g" : "d"}">${e.kind === "granted" ? "GRANTED" : "DENIED"}</span>`;
         const span = document.createElement("span"); span.textContent = `${who} · ${what}`; a.append(span);
         li.append(a); list.append(li);
