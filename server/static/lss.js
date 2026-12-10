@@ -1099,7 +1099,7 @@
         }
         if (reset && !r.events.length) list.innerHTML = `<p class="empty">${esc(kind === "wrong" ? L.wrong_empty : kind === "featured" ? L.featured_empty : L.empty)}</p>`;
         if (kind === "featured") {
-          // Highlights: en lista i vald ordning, inte grupperad per dag
+          // Highlights: en lista med senaste besöket först, inte grupperad per dag
           if (r.events.length) list.innerHTML = `<ul class="cards featured">${r.events.map(e => cardHtml(e, true)).join("")}</ul>`;
           more = false;
         } else {

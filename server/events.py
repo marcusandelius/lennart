@@ -403,9 +403,9 @@ class EventStore:
             return True
 
     def featured_list(self) -> list[dict]:
-        """Händelserna i Highlights, i den ordning de valdes (först vald överst)."""
+        """Händelserna i Highlights, senaste besöket först (2026-12-10). Förut i den ordning de valdes, först vald överst."""
         with self.lock:
-            picked = sorted((e for e in self.events if e.get("featured")), key=lambda e: e["featured"])
+            picked = sorted((e for e in self.events if e.get("featured")), key=lambda e: e["t"], reverse=True)
             return [self.public(e) for e in picked]
 
     def set_title(self, eid: str, title: str) -> bool:
