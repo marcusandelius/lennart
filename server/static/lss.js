@@ -317,11 +317,13 @@
         rp.pip.onloadedmetadata = () => { rp.pip.currentTime = Math.max(0, rp.main.currentTime + offset); if (started) rp.pip.play().catch(() => {}); };
         rp.pip.onerror = () => { rp.pipBox.hidden = true; rp.pip.removeAttribute("src"); };
         // Buffrar den lilla väntar den stora, högst 3 s (samma som i loggens spelare).
-        let held = false, holdTimer = null;
+        // Högst två gånger per klipp, och inte när den lilla buffrar för att den just flyttats (samma slinga som i loggens
+        // spelare kunde annars uppstå över ett segt nät, 2026-12-09).
+        let held = false, holdTimer = null, holds = 0;
         const release = () => { if (!held) return; held = false; clearTimeout(holdTimer); if (token === replayToken) rp.main.play().catch(() => {}); };
         rp.pip.onwaiting = () => {
-          if (token !== replayToken || rp.pipBox.hidden || rp.main.paused) return;
-          held = true; rp.main.pause(); clearTimeout(holdTimer); holdTimer = setTimeout(release, 3000);
+          if (token !== replayToken || rp.pipBox.hidden || rp.main.paused || rp.pip.seeking || holds >= 2 || Date.now() - lastSeek < 3000) return;
+          holds++; held = true; rp.main.pause(); clearTimeout(holdTimer); holdTimer = setTimeout(release, 3000);
         };
         rp.pip.oncanplay = release;
         rp.pip.src = v[other].pip || v[other].url; rp.pip.load();   // den lätta kopian när den finns
@@ -1288,7 +1290,19 @@
     // Den flyttas bara när den är redo och inte redan håller på att flytta sig, och högst varannan
     // sekund. Annars avbryter varje ny flytt den förra innan den hunnit ladda, och den lilla bilden
     // står still (så blev det på lennart.cam 2026-11-30, där klippen laddas över nätet).
-    let lastSeek = 0;
+    // Över ett segt nät (2026-12-09): varje flytt av den lilla bilden startar en ny hämtning, och medan den hämtar
+    // går den stora vidare. Därför siktar flytten så långt framåt som förra flytten tog, och tiden mellan flyttarna
+    // fördubblas (2, 4, 8 s). Annars jagar den lilla bilden den stora i all evighet.
+    let lastSeek = 0, seekGap = 2000, seekLead = 0, seekAt = 0;
+    function seekPip(want) {
+      const lead = main.paused ? 0 : seekLead;
+      seekAt = performance.now();
+      pip.currentTime = Math.max(0, Math.min(want + lead, (pip.duration || v[order[1]].dur) - 0.1));
+      lastSeek = Date.now();
+    }
+    pip.addEventListener("seeked", () => {
+      if (seekAt) { seekLead = Math.min(1.5, (performance.now() - seekAt) / 1000); seekAt = 0; }
+    });
     function sync() {
       if (!order[1] || !pip.getAttribute("src")) return;
       // Inte laddad än: starta den om den stora spelar, så att den laddas och kommer igång av sig själv
@@ -1296,7 +1310,11 @@
       if (pip.readyState < 1) { if (!main.paused && pip.paused) pip.play().catch(() => {}); return; }
       const wall = v[order[0]].start + main.currentTime, want = wall - v[order[1]].start;
       if (want < 0 || want > (pip.duration || v[order[1]].dur)) { pip.pause(); return; }
-      if (!pip.seeking && Math.abs(pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
+      // Flyttas inte medan den fortfarande hämtar sin första bild: då avbryts hämtningen och den kommer aldrig i gång.
+      if (!pip.seeking && pip.readyState >= 2 && Math.abs(pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > seekGap) {
+        seekPip(want);
+        seekGap = Math.min(seekGap * 2, 8000);
+      }
       // Den lilla spelar bara när den stora verkligen spelar, inte medan den buffrar.
       const running = !main.paused && main.readyState >= 3;
       if (running && pip.paused) pip.play().catch(() => {});
@@ -1326,20 +1344,25 @@
       const want = v[order[0]].start + main.currentTime - v[order[1]].start;
       if (Math.abs(pip.currentTime - want) > SYNC_TOL) {
         pip.addEventListener("seeked", () => { pipBox.hidden = false; }, { once: true });
-        pip.currentTime = want; lastSeek = Date.now();
+        seekPip(want);
       } else pipBox.hidden = false;
     });
-    pip.addEventListener("waiting", () => { firstPlay = true; });
-    pip.addEventListener("emptied", () => { firstPlay = true; });
+    // Bara en ny källa gör att den lilla bilden döljs och rättas på nytt. Förut gjorde även varje paus för
+    // buffring det, och då kunde de två bilderna hamna i en slinga (2026-12-09, se nedan).
+    pip.addEventListener("emptied", () => { firstPlay = true; seekGap = 2000; seekLead = 0; holds = 0; });
     // De två bilderna väntar på varandra (2026-12-01). Buffrar den stora pausas den lilla direkt, i stället
     // för att fortsätta och hamna före (så blev det vid första besöket, när kamera 1 laddades segt). Buffrar den
     // lilla väntar den stora, men högst 3 s, så att en seg liten bild aldrig håller upp klippet.
-    let heldByPip = false, holdTimer = null;
+    // Den stora väntar högst två gånger per klipp, och aldrig när den lilla buffrar för att den just flyttats.
+    // Förut kunde den lilla bilden flyttas, buffra, pausa den stora, flyttas igen när den stora startade, och så
+    // vidare tusentals gånger: klippet hackade fram och paus- och playknapparna blinkade (2026-12-09).
+    let heldByPip = false, holdTimer = null, holds = 0;
     const release = () => { if (!heldByPip) return; heldByPip = false; clearTimeout(holdTimer); main.play().catch(() => {}); };
     main.addEventListener("waiting", () => { if (order[1] && !pip.paused) pip.pause(); });
-    main.addEventListener("playing", () => { lastSeek = 0; sync(); });
+    main.addEventListener("playing", sync);
     pip.addEventListener("waiting", () => {
-      if (pipBox.hidden || main.paused || main.seeking) return;
+      if (pipBox.hidden || main.paused || main.seeking || pip.seeking || holds >= 2 || Date.now() - lastSeek < 3000) return;
+      holds++;
       heldByPip = true; main.pause();
       clearTimeout(holdTimer); holdTimer = setTimeout(release, 3000);
     });
