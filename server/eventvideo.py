@@ -16,6 +16,7 @@ cam2_blur). Klippen sparas för alltid: inga klipp tas bort från loggen (Marcus
 de 150 senaste, och klippen från 30 november och början av 1 december raderades så.
 """
 
+import json
 import shutil
 import subprocess
 import threading
@@ -30,6 +31,7 @@ WAIT_EXTRA_S = 6.0   # bitarna kommer in några sekunder efter att de spelats in
 # pi/stream.py). Då väntar klippet in dem, högst så här länge efter händelsens slut (2026-11-30).
 CAM1_WAIT_MAX_S = 40.0
 CAMS = ("cam1", "cam2")
+RESTORE_DIR = Path(__file__).resolve().parent / "aterstall"   # klipp som läggs tillbaka, se _restore
 
 
 class EventVideos:
@@ -41,8 +43,47 @@ class EventVideos:
 
         # Kamera 2:s bild till loggens kort, för händelser som fick klipp innan bilden fanns (2026-11-30).
         threading.Thread(target=self._backfill_images, name="händelsebilder", daemon=True).start()
+        # Klipp som raderades av den gamla gränsen på 150 händelser läggs tillbaka (2026-12-11).
+        threading.Thread(target=self._restore, name="återställ-klipp", daemon=True).start()
         # Den lätta kopian av kamera 2 för äldre händelser (2026-12-01).
         threading.Thread(target=self._backfill_small, name="kamera2-kopior", daemon=True).start()
+
+    def _restore(self) -> None:
+        """Lägg tillbaka klipp ur server/aterstall/ för händelser som saknar klipp (2026-12-11).
+
+        Den gamla gränsen på 150 händelser raderade klippen från 29 november till 1 december. Sju besök
+        fanns kvar med båda kamerorna i nedladdningar som gjordes när synken felsöktes, tillsammans med
+        klippens starttider. Bara händelser som finns och helt saknar klipp får dem, så inget skrivs över.
+        Kamera 2:s starttider är redan rättade för fördröjningen och märks därför med "lag"."""
+        try:
+            todo = json.loads((RESTORE_DIR / "manifest.json").read_text())
+        except (OSError, ValueError):
+            return
+        done = 0
+        for item in todo:
+            eid, videos = item.get("id", ""), item.get("videos") or {}
+            with self.store.lock:
+                e = self.store.by_id.get(eid)
+                if e is None or e.get("videos") or not videos:
+                    continue
+            if not all((RESTORE_DIR / f"{eid}-{cam}.mp4").exists() for cam in videos):
+                continue
+            try:
+                for cam in videos:
+                    tmp = self.dir / f"{eid}-{cam}.mp4.tmp"
+                    shutil.copyfile(RESTORE_DIR / f"{eid}-{cam}.mp4", tmp)
+                    tmp.replace(self.dir / f"{eid}-{cam}.mp4")
+            except OSError as err:
+                print(f"Återställ klipp {eid}: {type(err).__name__}: {err}", flush=True)
+                continue
+            self.store.set_videos(eid, {cam: dict(v) for cam, v in videos.items()})
+            if "cam2" in videos:
+                self._small(eid)
+                if not e.get("img2"):
+                    self._cam2_image(eid, e["t"], videos["cam2"]["start"])
+            done += 1
+        if done:
+            print(f"Händelsevideo: klippen återställda för {done} händelser", flush=True)
 
     def _backfill_small(self) -> None:
         time.sleep(20)

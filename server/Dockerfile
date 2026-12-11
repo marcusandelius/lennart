@@ -19,6 +19,8 @@ WORKDIR /app
 COPY *.py *.html ./
 COPY site ./site
 COPY static ./static
+# Klipp som den gamla gränsen på 150 händelser raderade och som läggs tillbaka vid start (2026-12-11).
+COPY aterstall ./aterstall
 USER lennart
 
 # Inställningarna sparas i /data. Montera en volym där i Coolify, så att de överlever en deploy.
