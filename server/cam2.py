@@ -44,6 +44,7 @@ CAM2_LAG_S = 4.8
 LIVE_SEGMENTS = 6              # så många bitar står i spellistan för livebilden
 MAX_CHUNK = 4 * 1024 * 1024
 STALE_S = 15                   # ingen bit på så här länge = kamera 2 räknas som frånkopplad
+PRODUCING_S = 60               # ingen färdig bit med bild på så här länge = kamera 2 ger ingen bild (vakten laddar om)
 PRE_S, POST_S = 4.0, 3.0       # extra tid före och efter ett klipp (se ovan)
 MAX_CLIP_S = 120
 TEST_MAX_S = 320
@@ -364,6 +365,24 @@ class Cam2:
     def connected(self) -> bool:
         return time.time() - self.last_chunk < STALE_S
 
+    def last_segment_age(self) -> float | None:
+        """Sekunder sedan ffmpeg blev klar med en bit med bild i, eller None om ingen finns."""
+        segs = self.segments()
+        path = self.segment_path(segs[-1]["name"]) if segs else None
+        try:
+            return time.time() - path.stat().st_mtime if path else None
+        except OSError:
+            return None
+
+    def producing(self) -> bool:
+        """Kommer det bild från kamera 2, inte bara bitar? (2026-12-11)
+
+        Sidan kan skicka bitar utan bilder i, till exempel om kameran slutar leverera när strömmen börjar om.
+        Då är connected() sant men ffmpeg gör inga bitar, och livebilden står still. Så var det 2026-12-11 från
+        kl. 14.56: en tom bit på 0 sekunder och sedan inget, medan sidan fortsatte skicka."""
+        age = self.last_segment_age()
+        return self.connected() and age is not None and age < PRODUCING_S
+
     def segments(self) -> list[dict]:
         """Bitarna i ffmpegs fullständiga lista: namn, längd och starttid."""
         try:
@@ -433,6 +452,7 @@ class Cam2:
         segs = self.segments()
         return {"paired": self.paired() is not None, "paired_at": (self.paired() or {}).get("created"),
                 "connected": self.connected(), "last_chunk_age_s": round(now - self.last_chunk) if self.last_chunk else None,
+                "producing": self.producing(), "last_segment_age_s": None if (a := self.last_segment_age()) is None else round(a),
                 "kbps_in": round(rate), "client": self.client_info, "error": self.error,
                 "buffer_s": round(sum(s["dur"] for s in segs)), "motion": self.motion_since is not None,
                 "motion_level": self.motion_level, "recent_clips": self.recent_clips[-5:],

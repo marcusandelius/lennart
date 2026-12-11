@@ -15,7 +15,7 @@ Adresser:
   POST /api/admin/events/<id>/title  Namnge besöket ({"title": text, högst 80 tecken, tom = ta bort}).
   POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Highlights ({"featured": bool}).
   POST /api/admin/clips/<id>/keep  Spara klippet, så att det inte rensas efter 48 h ({"keep": bool}).
-  GET  /api/cam2/alive         Kommer kamera 2:s bitar fram? {"connected": true/false}, för vakten på datorn.
+  GET  /api/cam2/alive         Ger kamera 2 bild? {"connected": true/false}, för vakten på datorn.
   POST /api/admin/clips/<id>/deny  Lägg in ett nekat besök i efterhand ur bilden vid {"at": sekunder, "species": klass} (efterhand.py).
   GET  /api/admin/wrong  Händelserna som markerats som fel beslut (kräver inloggning).
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
@@ -236,8 +236,9 @@ def live_info() -> dict:
     stats.viewers(max(watching, online))   # Flest samtidigt: besökare på startsidan, eller tittare om fler
     return {**info, "viewers": watching, "online": max(watching, online), "hls": hls.info(), "stats": stats.snapshot(),
             # Kamera 2 visas som bild i bilden på startsidan när den sänder och admin har slagit på det.
-            "cam2": bool(settings.values["cam2_public"] and cam2.connected()),
-            "cam2_motion": bool(settings.values["cam2_public"] and cam2.connected() and cam2.motion_since is not None)}
+            # Bara när kamera 2 ger bild, inte bara skickar bitar (2026-12-11). Annars syns en frusen ruta i hörnet.
+            "cam2": bool(settings.values["cam2_public"] and cam2.producing()),
+            "cam2_motion": bool(settings.values["cam2_public"] and cam2.producing() and cam2.motion_since is not None)}
 
 
 def device_reply() -> dict:
@@ -556,7 +557,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/cam2/alive":
             # Vakten på datorn med kamera 2 (deploy/mac/kamera2-vakt.sh) frågar här om bitarna kommer fram, och laddar
             # om fliken i Chrome om de inte gör det (2026-12-10). Säger bara ja eller nej, och räknas inte som besökare.
-            self._json(200, {"connected": cam2.connected()})
+            # Ja bara om bitarna också blir bild (producing), inte bara kommer fram: 2026-12-11 skickade sidan
+            # tomma bitar i över en timme utan att vakten reagerade.
+            self._json(200, {"connected": cam2.producing()})
         elif path == "/api/cam2/config":
             if not cam2.check(self.headers.get("Authorization", "")):
                 self._json(401, {"fel": "Kameran är inte kopplad, eller kopplingen är återkallad"})

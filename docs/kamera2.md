@@ -17,8 +17,9 @@ På en Mac hjälper det också att ha laddaren i och locket öppet. Slå också 
 
 **Fliken kraschar ändå (2026-12-10).** Fliken blev grå igen 2026-12-10 trots skydden ovan. En grå flik har kraschat, och då körs ingen kod i den, så sidans vakthund kan inte ladda om den. Därför finns en vakt utanför webbläsaren: `deploy/mac/kamera2-vakt.sh`, som macOS kör varje minut med launchd (`deploy/mac/se.lennart.kamera2-vakt.plist`).
 
-- Vakten frågar `https://lennart.cam/api/cam2/alive` om kamera 2:s bitar kommer fram. Svaret är bara `{"connected": true}` eller `false`, och frågan räknas inte som besökare.
-- Har inga bitar kommit fram på 4 minuter laddar den om fliken med lennart.cam/kamera2 i Chrome, med AppleScript (`osascript`). Fliken startar sändningen själv, eftersom den kommer ihåg att den sände.
+- Vakten frågar `https://lennart.cam/api/cam2/alive` om kamera 2 ger bild. Svaret är bara `{"connected": true}` eller `false`, och frågan räknas inte som besökare.
+- Sedan 2026-12-11 svarar servern `true` bara om bitarna också blir bild: servern ska ha gjort en färdig bit med bild den senaste minuten (`Cam2.producing`, `PRODUCING_S`). Förut räckte det att bitar kom fram. 2026-12-11 kl. 14.56 började sidan om strömmen men skickade sedan bitar utan bild i över en timme. Livebilden stod still, och vakten reagerade inte. Samma kontroll avgör nu om kamera 2 visas i hörnet på startsidan, så att besökarna inte ser en frusen ruta.
+- Har kamera 2 inte gett bild på 4 minuter laddar den om fliken med lennart.cam/kamera2 i Chrome, med AppleScript (`osascript`). Fliken startar sändningen själv, eftersom den kommer ihåg att den sände.
 - Den gör ingenting om nätet är borta, om Chrome inte är igång eller om ingen sådan flik finns. Efter en omladdning väntar den minst 10 minuter. Den har inga lösenord och skickar inget till servern.
 - Den skriver vad den gjort i `~/Library/Logs/lennart-kamera2-vakt.log`.
 
