@@ -12,7 +12,8 @@ Bitarna sätts ihop med ffmpeg utan omkodning till en MP4 per kamera (DATA_DIR/e
 och <id>-cam2.mp4). Kamera 2 får dessutom en lätt kopia i 360p (<id>-cam2s.mp4) för den lilla bilden i
 hörnet (2026-12-01). Den görs ur samma fil med samma bilder och tider, bara mindre, så att den går i takt
 med kamera 1 precis som originalet. Originalet i 720p används när kamera 2 är den stora bilden. Människor är redan suddade i videon om inställningen är på (stationen och
-cam2_blur). Klippen sparas för de VIDEO_KEEP senaste händelserna. Äldre händelser behåller bilden.
+cam2_blur). Klippen sparas för alltid: inga klipp tas bort från loggen (Marcus 2026-12-11). Förut sparades bara
+de 150 senaste, och klippen från 30 november och början av 1 december raderades så.
 """
 
 import shutil
@@ -28,7 +29,6 @@ WAIT_EXTRA_S = 6.0   # bitarna kommer in några sekunder efter att de spelats in
 # Kamera 1:s bitar kan komma upp till 20 s sent när uppladdningen inte hinner med (MAX_AGE_S i
 # pi/stream.py). Då väntar klippet in dem, högst så här länge efter händelsens slut (2026-11-30).
 CAM1_WAIT_MAX_S = 40.0
-VIDEO_KEEP = 150     # så många händelser behåller sina klipp (ungefär 5–10 MB per kamera och händelse)
 CAMS = ("cam1", "cam2")
 
 
@@ -121,7 +121,6 @@ class EventVideos:
                 self._small(eid)
                 self._cam2_image(eid, t, videos["cam2"]["start"])
             print(f"Händelsevideo {eid}: {', '.join(f'{c} {v['dur']:.0f} s' for c, v in videos.items())}", flush=True)
-            self.store.prune_videos(VIDEO_KEEP)
         else:
             print(f"Händelsevideo {eid}: ingen video fanns för händelsen", flush=True)
 

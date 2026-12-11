@@ -359,17 +359,6 @@ class EventStore:
             e["videos"] = videos
             self._save()
 
-    def prune_videos(self, keep: int) -> None:
-        """Behåll klippen för de keep senaste händelserna som har klipp. Äldre behåller bilden."""
-        with self.lock:
-            with_video = [e for e in self.events if e.get("videos")]
-            old = with_video[:-keep] if len(with_video) > keep else []
-            for e in old:
-                for cam in (*e.pop("videos"), "cam2s"):
-                    (self.dir / f"{e['id']}-{cam}.mp4").unlink(missing_ok=True)
-            if old:
-                self._save()
-
     def set_wrong(self, eid: str, wrong: bool, note: str = "") -> bool:
         """Admin markerar att stationen beslutade fel (falsk ekorre, missad Lennart med mera).
         Markeringen syns bara för admin och används som testmaterial för igenkänningen."""
