@@ -554,31 +554,27 @@ class EventStore:
         return {"hours": hours, "days": len(days), "streak": streak,
                 "best_hour": hours.index(max(hours)) if any(hours) else None}
 
-    def wanted(self) -> list[dict]:
-        """Nekade djur per art. Affischens bild är närbilden från besöket där djuret syns störst (störst ruta),
-        annars den senaste bilden (2026-12-09, förut alltid den senaste)."""
-        by_class: dict[str, dict] = {}
+    def wanted(self) -> dict:
+        """Efterlysta: en affisch per nekat besök, senaste först, och antalet per art (2026-12-14).
+
+        Förut en affisch per art. Igenkänningen kallar nästan alla fåglar bara "Fågel", så 13 av 14 nekade
+        besök hamnade på samma affisch och sidan såg tom ut. Affischens bild är närbilden från besöket om den
+        finns (efterhand.py), annars besökets bild."""
+        visits, by_class = [], {}
         with self.lock:
-            for e in self.events:
+            for e in reversed(self.events):
                 if e["kind"] != "denied":
                     continue
-                w = by_class.setdefault(e["class"], {"class": e["class"], "group": e["group"], "count": 0,
-                                                     "first": e["t"], "last": e["t"], "img": None, "id": e["id"], "size": -1.0})
-                w["count"] += 1
-                w["last"] = e["t"]
-                w["id"] = e["id"]
-                if e.get("face"):
-                    x1, y1, x2, y2 = e["box"]
-                    if (x2 - x1) * (y2 - y1) > w["size"]:
-                        w["size"], w["img"] = (x2 - x1) * (y2 - y1), f"/media/e/{e['id']}-face.jpg"
-                elif e.get("img") and w["size"] < 0:
-                    w["img"] = f"/media/e/{e['id']}.jpg"
-        out = []
-        for w in by_class.values():
-            out.append({"species": species.names(w["class"], w["group"]), "count": w["count"], "first": w["first"],
-                        "last": w["last"], "img": w["img"], "id": w["id"],
-                        "threat": species.info(w["class"], w["group"])[3]})
-        return sorted(out, key=lambda w: (-w["count"], -w["last"]))
+                names = species.names(e["class"], e["group"])
+                img = f"/media/e/{e['id']}-face.jpg" if e.get("face") else f"/media/e/{e['id']}.jpg" if e.get("img") else None
+                visits.append({"id": e["id"], "no": e["no"], "t": e["t"], "species": names, "img": img,
+                               "title": e.get("title") or "", "video": bool(e.get("videos")),
+                               # rutan där djuret hittades, för att zooma affischen (bara när närbilden saknas)
+                               "box": None if e.get("face") else e.get("box"),
+                               "threat": species.info(e["class"], e["group"])[3]})
+                c = by_class.setdefault(e["class"], {"species": names, "count": 0})
+                c["count"] += 1
+        return {"wanted": visits, "species": sorted(by_class.values(), key=lambda c: -c["count"])}
 
 
 # Ungefärlig plats för solens tider: en ort, aldrig stationens exakta position.

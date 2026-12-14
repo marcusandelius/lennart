@@ -1443,6 +1443,19 @@
   // =====================================================================
   // Efterlysta
   // =====================================================================
+  // Affischen zoomar mot rutan där djuret hittades, så att fågeln inte blir en prick i hörnet. Bara när rutan är
+  // rimlig: kamera 2:s nekade besök har ingen riktig ruta (en prick i hörnet) och visas därför hela.
+  function posterZoom(box) {
+    if (!Array.isArray(box) || box.length !== 4) return "";
+    const [x1, y1, x2, y2] = box, w = x2 - x1, h = y2 - y1;
+    if (!(w > 0.04 && h > 0.04) || w * h > 0.6) return "";
+    // Högst 2 gånger, och hela rutan ska synas i affischen även efter zoomen (rutan kan vara lite fel).
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+    const z = Math.min(2, 0.7 / Math.max(w, h * 0.75), cx / (w / 2 + 0.05), (1 - cx) / (w / 2 + 0.05),
+      cy / (h / 2 + 0.05), (1 - cy) / (h / 2 + 0.05));
+    if (z <= 1.05) return "";
+    return ` style="transform-origin:${(cx * 100).toFixed(1)}% ${(cy * 100).toFixed(1)}%;transform:scale(${z.toFixed(2)})"`;
+  }
   async function wantedPage() {
     headerOnly();
     try {
@@ -1450,15 +1463,16 @@
       $("vip-visits").textContent = num(today.totals.visits);
       $("vip-nuts").textContent = num(today.totals.nuts);
       $("vip-first").textContent = today.totals.since ? fDateY.format(new Date(today.totals.since * 1000)) : "–";
+      // En affisch per nekat besök, senaste först, med antalet per art överst (2026-12-14).
+      $("wantedsum").innerHTML = w.species.map(c => `<span><b>${num(c.count)}</b> ${esc(c.species[lang])}</span>`).join("");
       $("posters").innerHTML = !w.wanted.length ? `<p class="empty">${esc(L.wanted_empty)}</p>`
         : w.wanted.map(p => `<a class="poster" href="${esc(caseUrl(p.id))}">
             <span class="head">${esc(L.poster)}</span>
-            <span class="pic">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : "?"}</span>
-            <h2>${esc(p.species[lang])}</h2>
+            <span class="pic">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy"${posterZoom(p.box)}>` : "?"}${p.video ? `<span class="thumbplay" aria-hidden="true">${PLAY_SVG}</span>` : ""}</span>
+            <h2>${esc(p.species[lang])}</h2>${p.title ? `<p class="ptitle">”${esc(p.title)}”</p>` : ""}
             <dl>
-              <dt>${esc(L.attempts)}</dt><dd>${num(p.count)}</dd>
-              <dt>${esc(L.first_seen)}</dt><dd>${esc(fDateY.format(new Date(p.first * 1000)))}</dd>
-              <dt>${esc(L.last_seen)}</dt><dd>${esc(fDateY.format(new Date(p.last * 1000)))}, ${esc(clock(p.last))}</dd>
+              <dt>${esc(L.case_word)}</dt><dd>${no4(p.no)}</dd>
+              <dt>${esc(L.seen)}</dt><dd>${esc(fDateY.format(new Date(p.t * 1000)))}, ${esc(clock(p.t))}</dd>
               <dt>${esc(L.threat_word || "")}</dt><dd>${esc(L["threat_" + p.threat])}</dd>
             </dl></a>`).join("");
     } catch (e) {

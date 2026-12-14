@@ -317,6 +317,22 @@ button { font:inherit; color:inherit; }
 .poster dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:.2rem .8rem; font-size:.88rem; }
 .poster dt { color:var(--paper-dim); }
 .poster dd { margin:0; text-align:right; }
+/* Efterlysta: en affisch per nekat besök (2026-12-14). Antalet per art överst, närbilden med play om klipp finns. */
+.wantedsum { display:flex; flex-wrap:wrap; gap:.4rem 1.2rem; margin:0 0 1rem; font-family:var(--mono); font-size:.85rem; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+.wantedsum b { color:var(--red); font-size:1rem; }
+.wantedsum:empty { display:none; }
+.poster .pic { position:relative; }
+.poster .pic .thumbplay { right:6px; bottom:6px; width:24px; height:24px; }
+.poster .pic .thumbplay svg { width:11px; height:11px; }
+.poster .ptitle { margin:-.3rem 0 0; text-align:center; font-size:.9rem; }
+@media (max-width:560px) {
+  .posters { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.6rem; }
+  .poster { padding:.55rem; gap:.4rem; }
+  .poster .head { font-size:.95rem; letter-spacing:.12em; }
+  .poster h2 { font-size:.95rem; }
+  .poster dl { grid-template-columns:1fr; gap:0; font-size:.72rem; }
+  .poster dd { text-align:left; margin-bottom:.2rem; }
+}
 .vip { display:flex; gap:1rem; align-items:center; background:var(--green-bg); border:1px solid var(--green-line); border-radius:var(--radius); padding:1rem; margin-bottom:1.25rem; flex-wrap:wrap; }
 .vip .badge { font-family:var(--mono); font-weight:700; color:var(--bg); background:var(--green); padding:.35rem .7rem; border-radius:6px; letter-spacing:.12em; }
 .vip h2 { margin:0; font-family:var(--mono); font-size:1.5rem; color:var(--green); }

@@ -7,7 +7,7 @@ Adresser:
   GET  /demo             Demo av besöksliggaren med AI-genererade bilder.
   GET  /api/events       Loggen som JSON (?kind=granted|denied|featured, ?before=tid, ?limit=).
   GET  /api/today        Dagens läge: senaste händelsen, nötter, nekade, hotnivå, briefing.
-  GET  /api/wanted       Nekade djur, grupperade per art.
+  GET  /api/wanted       Nekade besök, senaste först, och antalet per art.
   GET  /media/e/<id>.jpg Bilden till en händelse (och -card.jpg, delningskortet, och -face.jpg, närbilden till Efterlysta).
   POST /api/device/event Stationen skickar en händelse med bild (kräver enhetsnyckel).
   POST /api/admin/events/<id>/delete  Ta bort en händelse och dess bilder (kräver inloggning).
@@ -423,7 +423,7 @@ class Handler(BaseHTTPRequestHandler):
                 _today_cache["at"] = now
             self._send(200, _today_cache["data"], "application/json; charset=utf-8", "public, max-age=3")
         elif path == "/api/wanted":
-            self._send(200, json.dumps({"wanted": events.wanted()}, ensure_ascii=False).encode(),
+            self._send(200, json.dumps(events.wanted(), ensure_ascii=False).encode(),
                        "application/json; charset=utf-8", "public, max-age=30")
         elif MEDIA_VIDEO.match(path):
             m = MEDIA_VIDEO.match(path)
