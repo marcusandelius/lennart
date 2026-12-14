@@ -205,6 +205,17 @@ class EventStore:
         if fixed:
             self._save()
             print(f"Loggen: kamera 2:s starttid rättad i {fixed} händelser", flush=True)
+        # Marcus 2026-12-14: alla nekade besök fram till dess var skator, men modellen kallade dem bara "Fågel".
+        # De byts en gång till Magpie. Bara de här besöken, så att nya fåglar räknas som vanligt. Modellens
+        # gissning sparas i "seen_as" och vem som valde arten i "set_by".
+        renamed = 0
+        for e in self.events:
+            if e["id"] in MAGPIES_20261214 and e["kind"] == "denied" and e["class"] == "Bird":
+                e["seen_as"], e["class"], e["set_by"] = "Bird", "Magpie", "admin 2026-12-14"
+                renamed += 1
+        if renamed:
+            self._save()
+            print(f"Loggen: {renamed} nekade besök ändrade från fågel till skata", flush=True)
         faces = 0
         for e in self.events:
             if e["kind"] == "denied" and e.get("img") and not e.get("face") and self._make_face(e):
@@ -575,6 +586,14 @@ class EventStore:
                 c = by_class.setdefault(e["class"], {"species": names, "count": 0})
                 c["count"] += 1
         return {"wanted": visits, "species": sorted(by_class.values(), key=lambda c: -c["count"])}
+
+
+# Nekade besök som Marcus 2026-12-14 sa var skator ("det är nämligen skator"). Modellen kallade dem "Bird".
+MAGPIES_20261214 = frozenset({
+    "73eeb181e4137b4d", "bd9d1646bd15f59d", "3d8ddb91e6cdedab", "cac0d9d0302bcffa", "da810aa3a1452509",
+    "b7f90fac4c67dea9", "2811516035b5ad6b", "488c88ea65447d85", "add102fbf61134f9", "599d49675bce1cce",
+    "f38df030bc20f781", "146c4ecc19af91c3", "35f36d66f9e8a5ab",
+})
 
 
 # Ungefärlig plats för solens tider: en ort, aldrig stationens exakta position.
