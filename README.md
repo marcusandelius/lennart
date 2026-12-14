@@ -12,7 +12,7 @@ Bidrag till SweClockers/ASUS-tävlingen **"Gick inte. Nu går det."** (2026) · 
 <!-- Topp 3 ska enligt tävlingen lägga in en personlig kod i projektet. Klistra in den här. -->
 
 ```
-[PERSONLIG KOD – läggs in om bidraget når topp 3]
+GICKINTE-8AC3F2
 ```
 
 ## Vad är det?
