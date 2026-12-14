@@ -135,7 +135,16 @@ class EventVideos:
             return False
         if not jpeg:
             return False
-        self.store.set_cam2_image(eid, jpeg)
+        full = None
+        if self.store.wants_cam2_face(eid):
+            # Affischen i Efterlysta görs ur kamera 2:s bild i full storlek (events.set_cam2_image, 2026-12-14).
+            try:
+                full = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, t - start):.2f}", "-i", str(clip),
+                                       "-frames:v", "1", "-q:v", "3", "-f", "image2", "-c:v", "mjpeg", "pipe:1"],
+                                      capture_output=True, timeout=60).stdout or None
+            except (OSError, subprocess.TimeoutExpired):
+                full = None
+        self.store.set_cam2_image(eid, jpeg, full)
         return True
 
     def schedule(self, eid: str, t: float) -> None:

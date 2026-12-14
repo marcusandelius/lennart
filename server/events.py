@@ -146,9 +146,12 @@ def report(e: dict, lang: str) -> str:
 
 # ---------- närbilden till Efterlysta ----------
 
-def face_jpeg(photo: bytes, box: list[float]) -> bytes | None:
+def face_jpeg(photo: bytes, box: list[float], padded: bool = False) -> bytes | None:
     """Närbild på djuret till affischen under Efterlysta (2026-12-09): rutan med marginal, i 4:3 som affischens
-    bild, högst 640 punkter bred. Ger None om Pillow saknas eller bilden inte går att läsa."""
+    bild, högst 640 punkter bred. Ger None om Pillow saknas eller bilden inte går att läsa.
+
+    padded: rutan kommer från kamera 2, där modellen tittar på bilden utfylld till 16:9 (cam2.py). Den räknas då
+    om till bildens egna mått."""
     try:
         import io
         from PIL import Image
@@ -156,7 +159,13 @@ def face_jpeg(photo: bytes, box: list[float]) -> bytes | None:
     except Exception:
         return None
     w, h = image.size
-    x1, y1, x2, y2 = box[0] * w, box[1] * h, box[2] * w, box[3] * h
+    if padded:
+        scale = min(16 / w, 9 / h)
+        ox, oy = (16 - w * scale) / 2, (9 - h * scale) / 2
+        x1, y1, x2, y2 = ((box[0] * 16 - ox) / scale, (box[1] * 9 - oy) / scale,
+                          (box[2] * 16 - ox) / scale, (box[3] * 9 - oy) / scale)
+    else:
+        x1, y1, x2, y2 = box[0] * w, box[1] * h, box[2] * w, box[3] * h
     if x2 - x1 < 4 or y2 - y1 < 4 or (x2 - x1 > w * 0.98 and y2 - y1 > h * 0.98):
         return None                          # ingen riktig ruta (till exempel när bara kamera 2 såg djuret)
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
@@ -281,6 +290,12 @@ class EventStore:
         if not (isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in box)
                 and box[2] > box[0] and box[3] > box[1]):
             return False, "Ogiltig ruta"
+        # box2: rutan i kamera 2:s bild när bara kamera 2 såg djuret (2026-12-14). Saknas den gör det inget.
+        box2 = raw.get("box2")
+        if not (raw.get("via") == "cam2" and isinstance(box2, list) and len(box2) == 4
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in box2)
+                and box2[2] > box2[0] and box2[3] > box2[1]):
+            box2 = None
         reason = raw.get("reason", "")
         if reason not in REASONS:
             reason = ""
@@ -300,6 +315,8 @@ class EventStore:
                      "reason": reason if kind == "granted" else "", "person": bool(raw.get("person")),
                      "via": "cam2" if raw.get("via") == "cam2" else "cam1",
                      "img": bool(photo), "card": bool(card)}
+            if box2:
+                event["box2"] = [round(float(v), 4) for v in box2]
             if kind == "denied" and photo:
                 self._make_face(event)
             self.events.append(event)
@@ -455,14 +472,28 @@ class EventStore:
         except OSError:
             return None
 
-    def set_cam2_image(self, eid: str, jpeg: bytes) -> None:
-        """Kamera 2:s bild i beslutets ögonblick, ur klippet (eventvideo.py). Visas i hörnet på loggens kort."""
+    def wants_cam2_face(self, eid: str) -> bool:
+        """Ska affischen göras ur kamera 2:s bild? Nekade besök som bara kamera 2 såg, med rutan där (box2)."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            return bool(e and e["kind"] == "denied" and e.get("box2") and not e.get("face"))
+
+    def set_cam2_image(self, eid: str, jpeg: bytes, full: bytes | None = None) -> None:
+        """Kamera 2:s bild i beslutets ögonblick, ur klippet (eventvideo.py). Visas i hörnet på loggens kort.
+
+        full: samma bild i full storlek. Har besöket en ruta i kamera 2:s bild (box2) blir närbilden till
+        Efterlysta gjord ur den, eftersom kamera 1:s bild då saknar ruta (2026-12-14)."""
         with self.lock:
             e = self.by_id.get(eid)
             if e is None:
                 return
             (self.dir / f"{eid}-cam2.jpg").write_bytes(jpeg)
             e["img2"] = True
+            if full and e["kind"] == "denied" and e.get("box2") and not e.get("face"):
+                face = face_jpeg(full, e["box2"], padded=True)
+                if face:
+                    (self.dir / f"{eid}-face.jpg").write_bytes(face)
+                    e["face"] = True
             self._save()
 
     # ---------- för sidorna ----------
@@ -479,6 +510,7 @@ class EventStore:
                 "img2": f"/media/e/{e['id']}-cam2.jpg" if e.get("img2") and e.get("img") else None,
                 "blocked": bool(e.get("person")) and not e.get("img"),
                 "via": e.get("via", "cam1"),
+                "box2": e.get("box2"),
                 "title": e.get("title", ""),
                 "featured": bool(e.get("featured")),
                 "incident": e["id"] == INCIDENT_EVENT,

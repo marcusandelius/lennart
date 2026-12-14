@@ -39,6 +39,17 @@ CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRA
 EVENT_GAP_S = 120
 
 
+def _share_box(raw) -> list[float] | None:
+    """Rutan från kamera 2 som andelar 0–1 av kamera 2:s bild (server/cam2.py), eller None om den saknas eller är fel."""
+    try:
+        box = [float(v) for v in raw]
+    except (TypeError, ValueError):
+        return None
+    if len(box) != 4 or not all(0 <= v <= 1 for v in box) or box[2] <= box[0] or box[3] <= box[1]:
+        return None
+    return box
+
+
 class Guard:
     def __init__(self, servo, device: dict, flash, on_look=None, look_always=lambda: False, on_event=None) -> None:
         self.servo = servo
@@ -56,9 +67,10 @@ class Guard:
         self.detector = None
         self.error = ""
         self.recent: deque = deque(maxlen=WINDOW)   # de senaste tittarna: "ekorre", "nekad" eller None
-        self.cam2_votes: deque = deque(maxlen=10)   # (monotonic, poäng) för tittar från kamera 2 som inte räknats än
+        self.cam2_votes: deque = deque(maxlen=10)   # (monotonic, poäng, ruta) för tittar från kamera 2 som inte räknats än
         self.cam2_used = 0                          # tittar från kamera 2 som räknats, för adminvyn
-        self.cam2_others: deque = deque(maxlen=10)  # (monotonic, {"group", "class", "other"}) annat djur i kamera 2
+        self.cam2_box: list[float] | None = None    # senaste rutan från kamera 2 som räknats, till besökets box2
+        self.cam2_others: deque = deque(maxlen=10)  # (monotonic, {"group", "class", "other", "box2"}) annat djur i kamera 2
         self.cam2_other_used = 0                    # nekade tittar från kamera 2 som räknats, för adminvyn
         self.last_sq: tuple | None = None           # (monotonic, fyndet, (fynd, bild, tid)) senaste ekorren i kamera 1
         self.busy_until = 0.0         # under en pågående visning tittar vakten inte
@@ -80,10 +92,10 @@ class Guard:
         """Senaste kamerabilden. Vakten tar den när den hinner."""
         self.frame, self.frame_t = rgb, time.time()
 
-    def cam2_look(self, score) -> None:
-        """Servern såg Lennart i kamera 2 (kommandot cam2_look)."""
+    def cam2_look(self, score, box=None) -> None:
+        """Servern såg Lennart i kamera 2 (kommandot cam2_look). box: rutan i kamera 2:s bild, om modellen ritade en."""
         try:
-            self.cam2_votes.append((time.monotonic(), float(score)))
+            self.cam2_votes.append((time.monotonic(), float(score), _share_box(box)))
         except (TypeError, ValueError):
             pass
 
@@ -92,7 +104,8 @@ class Guard:
         try:
             group = cmd.get("group") if cmd.get("group") in ("fågel", "annat djur") else "annat djur"
             name = str(cmd.get("class") or "Animal")[:60]
-            self.cam2_others.append((time.monotonic(), {"group": group, "class": name, "other": float(cmd.get("other", 0))}))
+            self.cam2_others.append((time.monotonic(), {"group": group, "class": name, "other": float(cmd.get("other", 0)),
+                                                        "box2": _share_box(cmd.get("box"))}))
         except (TypeError, ValueError):
             pass
 
@@ -103,12 +116,12 @@ class Guard:
             self.cam2_others.popleft()
         return self.cam2_others.popleft()[1] if self.cam2_others else None
 
-    def _cam2_vote(self) -> float | None:
-        """Ta en titt från kamera 2 som inte räknats än och är färsk nog, eller None."""
+    def _cam2_vote(self) -> tuple[float, list[float] | None] | None:
+        """Ta en titt från kamera 2 som inte räknats än och är färsk nog: (poäng, ruta eller None), eller None."""
         now = time.monotonic()
         while self.cam2_votes and now - self.cam2_votes[0][0] > CAM2_HOLD_S:
             self.cam2_votes.popleft()
-        return self.cam2_votes.popleft()[1] if self.cam2_votes else None
+        return self.cam2_votes.popleft()[1:] if self.cam2_votes else None
 
     def info(self) -> str:
         if not self.active:
@@ -271,6 +284,7 @@ class Guard:
                 self.recent.clear()
                 self.cam2_votes.clear()
                 self.cam2_others.clear()
+                self.cam2_box = None
                 time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
                 continue
             from detect import judge
@@ -298,10 +312,12 @@ class Guard:
             # Kamera 2: såg servern Lennart där räknas det som en ekorretitt, om kamera 1 inte redan såg honom.
             via_cam2 = False
             if not squirrel_ok:
-                cam2_score = self._cam2_vote()
-                if cam2_score is not None:
+                cam2_vote = self._cam2_vote()
+                if cam2_vote is not None:
                     squirrel_ok, via_cam2 = True, True
-                    squirrel = max(squirrel, cam2_score)
+                    squirrel = max(squirrel, cam2_vote[0])
+                    if cam2_vote[1]:
+                        self.cam2_box = cam2_vote[1]
                     self.cam2_used += 1
             # Kamera 2: såg servern en fågel eller ett annat djur räknas det som en nekad titt, men bara när kamera 1
             # varken ser en ekorre eller ett annat djur själv (2026-12-09).
@@ -317,12 +333,15 @@ class Guard:
             if self.recent.count("ekorre") >= CONFIRM:
                 self.recent.clear()
                 self.cam2_votes.clear()
+                cam2_box, self.cam2_box = self.cam2_box, None
                 item, used = best_item.get("ekorre") if not via_cam2 else None, look
                 if item is None and self.last_sq and time.monotonic() - self.last_sq[0] < SQ_LOOK_HOLD_S:
                     _, item, used = self.last_sq          # kamera 1 såg honom nyss: använd den bilden
                 if item is None:
                     # Bara kamera 2 såg honom. Kamera 1:s bild används i loggen, utan ruta, märkt "CAM 02".
-                    item = {"class": "Squirrel", "group": "ekorre", "score": squirrel, "box": [0, 0, 1, 1], "via": "cam2"}
+                    # Rutan i kamera 2:s bild följer med som box2 (2026-12-14), så att den inte ritas på kamera 1:s bild.
+                    item = {"class": "Squirrel", "group": "ekorre", "score": squirrel, "box": [0, 0, 1, 1], "via": "cam2",
+                            "box2": cam2_box}
                 elif via_cam2:
                     item = {**item, "via": "cam2"}
                 self._granted(squirrel, item, used)
@@ -332,7 +351,9 @@ class Guard:
                 item = best_item.get(other_group)
                 if item is None and cam2_other is not None:
                     # Bara kamera 2 såg djuret. Kamera 1:s bild används i loggen, utan ruta, märkt "CAM 02".
-                    item = {"class": cam2_other["class"], "group": other_group, "score": other, "box": [0, 0, 1, 1], "via": "cam2"}
+                    # Rutan i kamera 2:s bild följer med som box2 (2026-12-14).
+                    item = {"class": cam2_other["class"], "group": other_group, "score": other, "box": [0, 0, 1, 1], "via": "cam2",
+                            "box2": cam2_other.get("box2")}
                 self._denied(other_group, other, item, (found, frame, frame_t))
             spare = INTERVAL_S - (time.monotonic() - started)
             if spare > 0:

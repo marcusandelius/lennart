@@ -278,7 +278,7 @@ def main() -> int:
             action = cmd.get("action", "")
             if action == "cam2_look":
                 # Servern såg Lennart i kamera 2 (server/cam2.py). Kommer ungefär en gång i sekunden, så det loggas inte.
-                guard.cam2_look(cmd.get("squirrel", 0))
+                guard.cam2_look(cmd.get("squirrel", 0), cmd.get("box"))
                 continue
             if action == "cam2_other":
                 # Servern såg en fågel eller ett annat djur i kamera 2 (sedan 2026-12-09). Loggas inte heller.

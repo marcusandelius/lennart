@@ -53,6 +53,7 @@ SESSION_RE = re.compile(r"^[0-9a-f]{8,32}$")
 # Suddning av människor (inställningen cam2_blur): bilderna packas upp, modellen tittar en gång i
 # sekunden, och människor pixlas bort innan videon kodas. Samma marginal och eftersläp som stationen.
 BLUR_W, BLUR_H = 1280, 720     # bilderna skalas och fylls ut till den här storleken
+
 LOOK_EVERY_S = 1.0
 PERSON_MIN = 0.35
 BLUR_HOLD_S = 3.0
@@ -62,6 +63,13 @@ BLOCK = 24
 
 def iso(t: float) -> str:
     return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _share(box) -> list[float]:
+    """Rutan i bildpunkter i den utfyllda bilden (BLUR_W × BLUR_H) som andelar 0–1. Skickas till Pi:n med omdömet,
+    så att besöket får rutan där kamera 2 såg djuret och inte en platshållare (2026-12-14)."""
+    x1, y1, x2, y2 = (float(v) for v in box)
+    return [round(min(1.0, max(0.0, v)), 4) for v in (x1 / BLUR_W, y1 / BLUR_H, x2 / BLUR_W, y2 / BLUR_H)]
 
 
 class Cam2:
@@ -257,8 +265,10 @@ class Cam2:
             return
         if j["squirrel_ok"]:
             self.squirrel_seen.append(started)
+            best = max((d for d in found if d["group"] == "ekorre"), key=lambda d: d["score"], default=None)
             try:
-                self.on_squirrel({"squirrel": round(float(j["squirrel"]), 3), "t": round(started, 3)})
+                self.on_squirrel({"squirrel": round(float(j["squirrel"]), 3), "t": round(started, 3),
+                                  **({"box": _share(best["box"])} if best else {})})
             except Exception as e:
                 print(f"Kamera 2: omdömet kunde inte skickas till stationen: {type(e).__name__}: {e}", flush=True)
         elif j["other_ok"] and self.on_other is not None:
@@ -268,7 +278,8 @@ class Cam2:
             self.other_seen.append(started)
             try:
                 self.on_other({"group": group, "class": best["class"] if best else ("Bird" if group == "fågel" else "Animal"),
-                               "other": round(float(j["other"]), 3), "t": round(started, 3)})
+                               "other": round(float(j["other"]), 3), "t": round(started, 3),
+                               **({"box": _share(best["box"])} if best else {})})
             except Exception as e:
                 print(f"Kamera 2: omdömet kunde inte skickas till stationen: {type(e).__name__}: {e}", flush=True)
 

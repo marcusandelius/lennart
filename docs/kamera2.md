@@ -76,6 +76,7 @@ Samma klipp kan bara läggas in en gång. Ärendet tas bort som andra händelser
 - En kamera 2 i taget.
 - Mobiler fungerar sämre: de stänger av kameran när skärmen släcks eller fliken hamnar i bakgrunden.
 - Kamera 2 har inga AI-rutor i bilden. Servern bedömer ändå bilden: Lennart (släpps in) och sedan 2026-12-09 även fåglar och andra djur (nekas), se `docs/igenkanning.md`. **[Juridik/GDPR: kamera 2 publikt behöver granskas av Marcus]**
+- Sedan 2026-12-14 skickar servern med **rutan** där modellen såg djuret i kamera 2:s bild, som andelar 0–1 (`box` i kommandona `cam2_look` och `cam2_other`, `cam2._share`). Avgör kamera 2 ensam sparar Pi:n rutan som `box2` på besöket. Förut fyllde Pi:n i platshållaren `[0, 0, 1, 1]`, som blev en prick på en bildpunkt i hörnet. Rutan ritas inte på kamera 1:s bild, som fortfarande är besökets huvudbild. I stället görs närbilden till Efterlysta ur kamera 2:s bild när klippet är klart (`events.set_cam2_image`). Modellen tittar på kamera 2:s bild utfylld till 16:9, så rutan räknas om till bildens egna mått först. Äldre besök har ingen ruta och visar hela bilden.
 
 ## Rörelse och automatiskt byte
 
