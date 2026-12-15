@@ -70,6 +70,7 @@ from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
 from events import EventStore
 import efterhand
+import omklassa
 from eventvideo import EventVideos
 from sightings import SightingStore
 from clipdetect import MODELS as CLIP_MODELS, ClipDetector
@@ -175,6 +176,9 @@ if _fixed:
     print(f"Klippen: kamera 2:s starttid rättad i {_fixed} klipp", flush=True)
 events = EventStore(DATA_DIR)
 event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse
+# Besök 0243 var en katt, inte Lennart: görs om till nekat en gång (omklassa.py, Marcus 2026-12-15).
+threading.Thread(target=omklassa.run, args=(events, lambda: clipdetect._model("yolov8n-oiv7")),
+                 name="omklassa", daemon=True).start()
 _today_cache: dict = {"at": 0.0, "data": None}
 MAX_EVENT = 2_200_000         # händelse med bild och delningskort, base64
 MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card|-cam2|-face)?\.jpg$")

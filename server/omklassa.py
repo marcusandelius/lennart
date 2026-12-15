@@ -1,0 +1,128 @@
+"""Gör om ett insläppt besök till ett nekat, en gång, när servern startar (2026-12-15).
+
+Natten mot 15 december kom en katt till stationen. Kamera 2 tog den för Lennart, så skärmen visade
+ACCESS GRANTED och luckan öppnades (besök 0243). Katten åt inget. Marcus ville att besöket skulle visas
+som ACCESS DENIED i loggen i stället, "en väldigt ofarlig fuling som bara gör incidentloggen lite gulligare".
+
+För varje besök i OMGJORDA görs följande, bara om besöket fortfarande är insläppt:
+
+1. Kamera 2:s klipp kortas så att det slutar precis innan skärmen i huset blir grön (cam2_end sekunder in i
+   klippet). Både originalet och den lätta kopian kortas, utan omkodning. Det hela klippet sparas som
+   <id>-cam2-hel.mp4, som inte visas publikt. Inga klipp tas bort (Marcus 2026-12-11).
+2. Besökets bild blir kamera 2:s bild vid frame_at sekunder, där djuret syns. Samma modell som stationen letar
+   rutan, som i efterhand.py. Kamera 1:s bild och delningskortet med ACCESS GRANTED sparas som
+   <id>-fore.jpg och <id>-card-fore.jpg och visas inte längre.
+3. Besöket blir nekat: nästa ärendenummer, djuret som Marcus angav, ingen nöt. Insläppta besök efter det får
+   ett nummer lägre, så att numren fortsätter utan lucka. Modellens gissning sparas i "late.seen_as".
+"""
+
+import io
+import shutil
+import subprocess
+
+FIND_CONF = 0.05    # låg gräns som i efterhand.py: djuret finns där, Marcus har sett det
+
+OMGJORDA = [
+    {"id": "c75ca27327256715", "no": 243, "class": "Cat", "group": "annat djur",
+     "frame_at": 1.6,    # katten tittar in i kameran
+     "cam2_end": 6.0,    # skärmen börjar bli grön vid 6,1 s i kamera 2:s klipp
+     "date": "2026-12-15"},
+]
+
+
+def run(store, get_detector) -> None:
+    for item in OMGJORDA:
+        try:
+            if _convert(store, get_detector, item):
+                print(f"Omgjort: besök {item['no']:04d} ({item['id']}) är nu nekat ({item['class']})", flush=True)
+        except Exception as e:
+            print(f"Omgjort {item['id']}: {type(e).__name__}: {e}", flush=True)
+
+
+def _ffmpeg(*args) -> bytes:
+    return subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", *args],
+                          capture_output=True, check=True, timeout=120).stdout
+
+
+def _ffmpeg_fps(path) -> float:
+    """Bilder per sekund i klippet (kamera 2:s klipp har 10)."""
+    rate = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+                           "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+    num, _, den = rate.partition("/")
+    return float(num) / float(den or 1)
+
+
+def _convert(store, get_detector, item: dict) -> bool:
+    eid = item["id"]
+    with store.lock:
+        e = store.by_id.get(eid)
+        if e is None or e["kind"] != "granted" or e["no"] != item["no"] or "cam2" not in (e.get("videos") or {}):
+            return False
+    d = store.dir
+    clip, whole = d / f"{eid}-cam2.mp4", d / f"{eid}-cam2-hel.mp4"
+    if not whole.exists():
+        shutil.copyfile(clip, whole)
+
+    # 1. Kamera 2:s klipp, kortat ur det hela klippet (samma resultat om servern startar om mitt i).
+    # Räknat i bilder, inte sekunder: -t gav den lätta kopian en bild för mycket, och den bilden var grön.
+    fps = _ffmpeg_fps(whole)
+    frames = str(int(round(item["cam2_end"] * fps)))
+    for src, out in ((whole, clip), (d / f"{eid}-cam2s.mp4", d / f"{eid}-cam2s.mp4")):
+        if not src.exists():
+            continue
+        if src is not whole:
+            keep = d / f"{eid}-cam2s-hel.mp4"
+            if not keep.exists():
+                shutil.copyfile(src, keep)
+            src = keep
+        tmp = out.with_suffix(".tmp.mp4")
+        _ffmpeg("-i", str(src), "-frames:v", frames, "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", "-y", str(tmp))
+        tmp.replace(out)
+
+    # 2. Bilden där djuret syns, och rutan runt det.
+    from PIL import Image
+    photo = _ffmpeg("-ss", f"{item['frame_at']:.2f}", "-i", str(whole), "-frames:v", "1", "-q:v", "2",
+                    "-f", "image2", "-c:v", "mjpeg", "pipe:1")
+    image = Image.open(io.BytesIO(photo)).convert("RGB")
+    box, score, seen = [0.0, 0.0, 0.0, 0.0], None, None
+    try:
+        import numpy as np
+        detector = get_detector()
+        found = [f for f in detector.detect(np.asarray(image), conf=FIND_CONF) if f["group"] == item["group"]]
+        best = max(found, key=lambda f: f["score"], default=None)
+        if best is not None:
+            w, h = image.size
+            box = [best["box"][0] / w, best["box"][1] / h, best["box"][2] / w, best["box"][3] / h]
+            score, seen = best["score"], best["class"]
+    except Exception as err:
+        print(f"Omgjort {eid}: modellen hittade ingen ruta ({type(err).__name__}: {err})", flush=True)
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=85)
+
+    # 3. Besöket blir nekat.
+    with store.lock:
+        e = store.by_id.get(eid)
+        if e is None or e["kind"] != "granted":
+            return False
+        for name in ("", "-card"):
+            old, keep = d / f"{eid}{name}.jpg", d / f"{eid}{name}-fore.jpg"
+            if old.exists() and not keep.exists():
+                old.replace(keep)
+        (d / f"{eid}.jpg").write_bytes(out.getvalue())
+        for other in store.events:
+            if other["kind"] == "granted" and other["no"] > e["no"]:
+                other["no"] -= 1
+        store.counters["granted"] = max((x["no"] for x in store.events if x["kind"] == "granted" and x is not e), default=0)
+        store.counters["denied"] += 1
+        e.update({"kind": "denied", "no": store.counters["denied"], "class": item["class"], "group": item["group"],
+                  "score": None if score is None else round(float(score), 3), "box": [round(float(v), 4) for v in box],
+                  "nut": False, "reason": "", "via": "cam2", "img": True, "card": False, "img2": False,
+                  # late + via cam2: huvudbilden är kamera 2:s, så eventvideo gör ingen bild till hörnet.
+                  "late": {"clips": [], "seen_as": e["class"], "chosen": True, "at": item["frame_at"],
+                           "from": f"granted {item['no']:04d}", "model": seen, "set_by": f"admin {item['date']}"}})
+        e.pop("box2", None)
+        e.pop("face", None)
+        e["videos"]["cam2"]["dur"] = round(float(item["cam2_end"]), 2)
+        store._make_face(e)
+        store._save()
+    return True
