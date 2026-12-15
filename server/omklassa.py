@@ -32,11 +32,22 @@ OMGJORDA = [
 
 def run(store, get_detector) -> None:
     for item in OMGJORDA:
+        _new_address(store, item["id"])
         try:
             if _convert(store, get_detector, item):
                 print(f"Omgjort: besök {item['no']:04d} ({item['id']}) är nu nekat ({item['class']})", flush=True)
         except Exception as e:
             print(f"Omgjort {item['id']}: {type(e).__name__}: {e}", flush=True)
+
+
+def _new_address(store, eid: str) -> None:
+    """Omgjorda besök får nya adresser till bilder och klipp (events.rev). Den första omgjorda versionen
+    2026-12-15 hade inga, och då visade Cloudflare kamera 1:s gamla bild och webbläsarna det hela klippet."""
+    with store.lock:
+        e = store.by_id.get(eid)
+        if e is not None and (e.get("late") or {}).get("from") and not e.get("rev"):
+            e["rev"] = 1
+            store._save()
 
 
 def _ffmpeg(*args) -> bytes:
@@ -120,6 +131,7 @@ def _convert(store, get_detector, item: dict) -> bool:
                   # late + via cam2: huvudbilden är kamera 2:s, så eventvideo gör ingen bild till hörnet.
                   "late": {"clips": [], "seen_as": e["class"], "chosen": True, "at": item["frame_at"],
                            "from": f"granted {item['no']:04d}", "model": seen, "set_by": f"admin {item['date']}"}})
+        e["rev"] = 1                 # nya adresser, så att inga sparade kopior av de gamla filerna visas
         e.pop("box2", None)
         e.pop("face", None)
         e["videos"]["cam2"]["dur"] = round(float(item["cam2_end"]), 2)

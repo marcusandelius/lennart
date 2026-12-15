@@ -144,6 +144,12 @@ def report(e: dict, lang: str) -> str:
     return texts[e["reason"] or "granted"].format(**values)
 
 
+def rev(e: dict) -> str:
+    """?r=<n> på adresserna till ett besöks bilder och klipp när filerna bytts ut (omklassa.py, 2026-12-15).
+    Cloudflare och webbläsarna sparar bilder och klipp i timmar, och visade annars de gamla filerna."""
+    return f"?r={e['rev']}" if e.get("rev") else ""
+
+
 # ---------- närbilden till Efterlysta ----------
 
 def face_jpeg(photo: bytes, box: list[float], padded: bool = False) -> bytes | None:
@@ -505,9 +511,9 @@ class EventStore:
         return {"id": e["id"], "t": e["t"], "kind": e["kind"], "no": e["no"], "group": e["group"],
                 "species": names, "who": {"sv": "Lennart", "en": "Lennart"} if squirrel else names,
                 "score": e["score"], "box": e["box"], "nut": e["nut"], "reason": e["reason"],
-                "img": f"/media/e/{e['id']}.jpg" if e.get("img") else None,
-                "card": f"/media/e/{e['id']}-card.jpg" if e.get("card") else None,
-                "img2": f"/media/e/{e['id']}-cam2.jpg" if e.get("img2") and e.get("img") else None,
+                "img": f"/media/e/{e['id']}.jpg{rev(e)}" if e.get("img") else None,
+                "card": f"/media/e/{e['id']}-card.jpg{rev(e)}" if e.get("card") else None,
+                "img2": f"/media/e/{e['id']}-cam2.jpg{rev(e)}" if e.get("img2") and e.get("img") else None,
                 "blocked": bool(e.get("person")) and not e.get("img"),
                 "via": e.get("via", "cam1"),
                 "box2": e.get("box2"),
@@ -515,8 +521,8 @@ class EventStore:
                 "featured": bool(e.get("featured")),
                 "incident": e["id"] == INCIDENT_EVENT,
                 # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
-                "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4", "start": v["start"], "dur": v["dur"],
-                                 **({"pip": f"/media/e/{e['id']}-{cam}s.mp4"} if v.get("small") else {})}
+                "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4{rev(e)}", "start": v["start"], "dur": v["dur"],
+                                 **({"pip": f"/media/e/{e['id']}-{cam}s.mp4{rev(e)}"} if v.get("small") else {})}
                            for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}
 
@@ -609,7 +615,8 @@ class EventStore:
                 if e["kind"] != "denied":
                     continue
                 names = species.names(e["class"], e["group"])
-                img = f"/media/e/{e['id']}-face.jpg" if e.get("face") else f"/media/e/{e['id']}.jpg" if e.get("img") else None
+                img = (f"/media/e/{e['id']}-face.jpg{rev(e)}" if e.get("face")
+                       else f"/media/e/{e['id']}.jpg{rev(e)}" if e.get("img") else None)
                 visits.append({"id": e["id"], "no": e["no"], "t": e["t"], "species": names, "img": img,
                                "title": e.get("title") or "", "video": bool(e.get("videos")),
                                # rutan där djuret hittades, för att zooma affischen (bara när närbilden saknas)
