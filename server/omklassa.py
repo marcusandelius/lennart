@@ -1,4 +1,4 @@
-"""Gör om ett insläppt besök till ett nekat, en gång, när servern startar (2026-12-15).
+"""Gör om ett insläppt besök till ett nekat, en gång, när servern startar (2026-12-15, igen 2026-12-16).
 
 Natten mot 15 december kom en katt till stationen. Kamera 2 tog den för Lennart, så skärmen visade
 ACCESS GRANTED och luckan öppnades (besök 0243). Katten åt inget. Marcus ville att besöket skulle visas
@@ -27,6 +27,12 @@ OMGJORDA = [
      "frame_at": 1.6,    # katten tittar in i kameran
      "cam2_end": 6.0,    # skärmen börjar bli grön vid 6,1 s i kamera 2:s klipp
      "date": "2026-12-15"},
+    # Katten igen 2026-12-16 kl. 09.30, innan mörkerspärren i detect.py fanns (Marcus: "klipp videon precis
+    # innan luckan öppnas").
+    {"id": "d4f2f96b3a41f27e", "no": 269, "class": "Cat", "group": "annat djur",
+     "frame_at": 4.0,    # katten vänder ansiktet mot kameran
+     "cam2_end": 6.2,    # luckan börjar öppnas och skärmen blir grön vid 6,3 s i kamera 2:s klipp
+     "date": "2026-12-16"},
 ]
 
 
@@ -76,19 +82,24 @@ def _convert(store, get_detector, item: dict) -> bool:
 
     # 1. Kamera 2:s klipp, kortat ur det hela klippet (samma resultat om servern startar om mitt i).
     # Räknat i bilder, inte sekunder: -t gav den lätta kopian en bild för mycket, och den bilden var grön.
+    # Originalet har inga B-bilder och kortas utan omkodning. Den lätta kopian har B-bilder, där bilderna
+    # ligger i en annan ordning i filen än de visas. Kortad utan omkodning fick den med en bild där luckan
+    # öppnas (0269, 2026-12-16). Den görs därför om ur det kortade originalet, som eventvideo._small gör den.
     fps = _ffmpeg_fps(whole)
     frames = str(int(round(item["cam2_end"] * fps)))
-    for src, out in ((whole, clip), (d / f"{eid}-cam2s.mp4", d / f"{eid}-cam2s.mp4")):
-        if not src.exists():
-            continue
-        if src is not whole:
-            keep = d / f"{eid}-cam2s-hel.mp4"
-            if not keep.exists():
-                shutil.copyfile(src, keep)
-            src = keep
-        tmp = out.with_suffix(".tmp.mp4")
-        _ffmpeg("-i", str(src), "-frames:v", frames, "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", "-y", str(tmp))
-        tmp.replace(out)
+    tmp = clip.with_suffix(".tmp.mp4")
+    _ffmpeg("-i", str(whole), "-frames:v", frames, "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", "-y", str(tmp))
+    tmp.replace(clip)
+    small = d / f"{eid}-cam2s.mp4"
+    if small.exists():
+        keep = d / f"{eid}-cam2s-hel.mp4"
+        if not keep.exists():
+            shutil.copyfile(small, keep)
+        tmp = small.with_suffix(".tmp.mp4")
+        _ffmpeg("-i", str(clip), "-map", "0:v:0", "-vf", "scale=-2:360", "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "27", "-g", "10", "-keyint_min", "10", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+                "-profile:v", "main", "-an", "-movflags", "+faststart", "-y", str(tmp))
+        tmp.replace(small)
 
     # 2. Bilden där djuret syns, och rutan runt det.
     from PIL import Image
