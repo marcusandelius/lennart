@@ -56,6 +56,12 @@ CHECK_FRAME_MIN = 0.50  # utan djurruta från YOLO måste klassificeraren vara s
 # Rutor som räknas som ekorre med ekorrkoll: det har aldrig kommit hundar eller katter till stationen
 # (Marcus 2026-11-29), så tror modellen att det är en katt är det nog Lennart.
 CANDIDATES = {"Cat", "Dog", "Animal", "Mammal"}
+# Men 15 och 16 december 2026 kom en svart katt, och kamera 2 släppte in den två gånger (besök 0243 och 0269).
+# Lennart är rödbrun. En kandidatruta där minst DARK_MAX av bildpunkterna är nästan svarta (ljusstyrka under
+# DARK_VALUE av 255) räknas därför inte som ekorre utan som annat djur. Provat på 25 rutor med katten (minst 37 %
+# mörkt) och 434 rutor med Lennart ur 29 besök med båda kamerorna (högst 19 %, utom en suddig närbild med 40 %).
+DARK_VALUE = 39         # under 39 av 255, ungefär 15 %
+DARK_MAX = 0.30
 
 # Open Images-klasser grupperade efter vad stationen behöver veta.
 GROUPS = {
@@ -169,6 +175,8 @@ class SquirrelCheck:
         image = Image.fromarray(rgb)
         w, h = image.size
         for d in found:
+            if d["class"] in CANDIDATES:
+                d["dark"] = dark_share(rgb, d["box"])
             if d["group"] in ("ekorre", "annat djur") or d["class"] in CANDIDATES:
                 x1, y1, x2, y2 = d["box"]
                 mx, my = (x2 - x1) * 0.1, (y2 - y1) * 0.1
@@ -180,12 +188,24 @@ class SquirrelCheck:
         return max(self._score(image), self._score(middle))
 
 
+def dark_share(rgb: np.ndarray, box) -> float:
+    """Andelen nästan svarta bildpunkter i rutan (0–1). Hög för den svarta katten, låg för rödbruna Lennart."""
+    h, w = rgb.shape[:2]
+    x1, y1, x2, y2 = (int(round(v)) for v in box)
+    crop = rgb[max(0, y1):min(h, y2), max(0, x1):min(w, x2)]
+    if crop.size == 0:
+        return 0.0
+    return round(float((crop.max(axis=2) < DARK_VALUE).mean()), 3)
+
+
 def squirrel_score(d: dict, method: str) -> float:
     """Hur mycket en ruta räknas som ekorre med metoden."""
     own = d.get("squirrel", d["score"] if d["group"] == "ekorre" else 0.0)
     if method != "ekorrkoll":
         return own
-    return max(own, d.get("check", 0.0), d["score"] if d["class"] in CANDIDATES else 0.0)
+    # Katt, hund och allmänna djur räknas som ekorre, utom när rutan är mörk som den svarta katten (2026-12-16).
+    candidate = d["score"] if d["class"] in CANDIDATES and d.get("dark", 0.0) < DARK_MAX else 0.0
+    return max(own, d.get("check", 0.0), candidate)
 
 
 def as_squirrels(found: list[dict], cfg: dict) -> None:
