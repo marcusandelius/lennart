@@ -523,7 +523,10 @@
     // TV-webbläsare, eller när huvudbilden fryser så fort kamera 2 startar. ?envideo=1 / ?envideo=0 tvingar.
     const pip = $("pip"), pipVideo = $("pipvideo"), thumb = $("pipthumb");
     const pipLabel = pip.querySelector(".piplabel");
+    // Minimerad kamera 2 (2026-12-16): den lilla bilden blir en knapp "CAM 02" i hörnet, som tar tillbaka den.
+    // Förut tog krysset bort kamera 2 tills sidan laddades om. Valet sparas i webbläsaren.
     let pipPlayer = null, pipOn = false, swapped = false, pipClosed = false;
+    try { pipClosed = localStorage.getItem("lss_pipmin") === "1"; } catch (e) { /* utan lagring: inte minimerad */ }
     let autoSwapped = false, userChose = false, cam2Quiet = 0, cam2Motion = false;
     const TV_UA = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT[A-Z]|Android TV|GoogleTV|Roku|VIDAA|NETTV|Viera|AQUOS|DTV/i;
     let oneVideo = TV_UA.test(navigator.userAgent);
@@ -591,6 +594,7 @@
     function pipUpdate() {
       const want = !!(live.cam2 && watching && !document.hidden && !pipClosed);
       if (want && !pipOn) pipStart(); else if (!want && pipOn) pipStop();
+      $("piprestore").hidden = !(pipClosed && live.cam2 && watching);
     }
     // Ett eget klick vinner: då byter sidan inte vinkel automatiskt längre för den här besökaren.
     pip.addEventListener("click", e => {
@@ -667,7 +671,14 @@
         else if (!userChose && autoSwapped && (cam2Quiet >= 3 || mainBusy)) setSwap(false);
       } catch (e) { /* nästa gång */ }
     }, 3000);
-    $("pipclose").addEventListener("click", e => { e.stopPropagation(); pipClosed = true; pipStop(); });
+    function pipMinimize(on) {
+      pipClosed = on;
+      try { if (on) localStorage.setItem("lss_pipmin", "1"); else localStorage.removeItem("lss_pipmin"); } catch (e) { /* bara den här gången */ }
+      if (on) pipStop();
+      pipUpdate();
+    }
+    $("pipclose").addEventListener("click", e => { e.stopPropagation(); pipMinimize(true); });
+    $("piprestore").addEventListener("click", e => { e.stopPropagation(); pipMinimize(false); });
     setInterval(() => {   // den lilla bilden av kamera 1 medan kamera 2 är stor
       if (!swapped || oneVideo) return;
       const el = mode === "hls" ? video : img;

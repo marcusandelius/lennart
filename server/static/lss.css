@@ -455,8 +455,15 @@ a.trailer:hover { border-color:var(--green); }
 .pip video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .pip .piplabel { position:absolute; left:4px; top:4px; font-family:var(--mono); font-weight:700; font-size:.62rem; letter-spacing:.06em;
        color:var(--bright); background:rgba(6,18,11,.72); padding:1px 5px; pointer-events:none; }
-.pip .pipclose { position:absolute; right:3px; top:3px; width:24px; height:24px; border-radius:6px; border:0; background:rgba(6,18,11,.72);
-       color:var(--bright); font-size:1rem; line-height:1; cursor:pointer; }
+.pip .pipclose { position:absolute; right:3px; top:3px; width:26px; height:26px; display:grid; place-items:center; padding:0; border-radius:6px;
+       border:0; background:rgba(6,18,11,.72); color:var(--bright); cursor:pointer; }
+.pip .pipclose:hover, .pip .pipclose:focus-visible { color:var(--green); background:rgba(6,18,11,.9); }
+/* Minimerad kamera 2 (2026-12-16): en liten knapp på den lilla bildens plats, som tar tillbaka den. */
+.piprestore { position:absolute; top:34px; right:8px; z-index:3; height:30px; display:inline-flex; align-items:center; gap:.45rem; padding:0 .6rem;
+  border:1px solid var(--green-line); border-radius:6px; background:rgba(6,18,11,.82); color:var(--bright); cursor:pointer;
+  font-family:var(--mono); font-weight:700; font-size:.68rem; letter-spacing:.06em; box-shadow:0 4px 18px rgba(0,0,0,.45); }
+.piprestore:hover, .piprestore:focus-visible { border-color:var(--green); color:var(--green); }
+.piprestore[hidden] { display:none; }
 .pip #pipthumb { display:none; }
 /* Samma ränder som på kamera 1 (.monitor .scan), även när kamera 2 är stor. Den lilla bilden av
    kamera 1 är en canvas, och där ritas ränderna i lss.js. */

@@ -15,9 +15,10 @@
         <span class="piplabel" aria-hidden="true">CAM 02</span>
         <span class="pipmotion" aria-hidden="true">{{t:pip_motion}}</span>
         <span class="pipdot" aria-hidden="true"></span>
-        <button type="button" class="pipclose" id="pipclose" aria-label="{{t:pip_close}}">×</button>
+        <button type="button" class="pipclose" id="pipclose" aria-label="{{t:pip_close}}" title="{{t:pip_close}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
         <canvas id="pipthumb" width="320" height="180" title="{{t:pip_back}}"></canvas>
       </div>
+      <button type="button" class="piprestore" id="piprestore" hidden aria-label="{{t:pip_restore}}" title="{{t:pip_restore}}"><span>CAM 02</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
       <div class="replay" id="replay" hidden>
         <video class="rpmain" id="rpmain" muted playsinline disablepictureinpicture preload="auto" aria-label="{{t:replay_label}}"></video>
         <div class="rppip" id="rppip" hidden><video id="rppipvideo" muted playsinline disablepictureinpicture preload="auto"></video><span class="piplabel">CAM 02</span></div>
