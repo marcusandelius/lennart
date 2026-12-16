@@ -45,7 +45,7 @@
     const play = hasVideo ? `<span class="thumbplay" aria-hidden="true">${PLAY_SVG}</span>` : "";
     const thumb = !withThumb ? "" : e.img ? `<span class="thumbwrap"><img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">${play}</span>`
       : `<span class="thumbwrap"><span class="thumb none">${e.blocked ? "■■■" : "—"}</span>${play}</span>`;
-    return `<li><a class="evrow ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
+    return `<li><a class="evrow ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}"${withThumb ? previewAttrs(e) : ""}>${thumb}`
       + `<span class="time">${esc(clock(e.t))}</span>`
       + `<span class="what"><b>${esc(e.title || what)}</b><small>${e.hidden ? `<i class="hidetag">${esc(L.hidden_tag)}</i> ` : ""}${e.incident ? `<i class="inctag">${esc(L.incident)}</i> ` : ""}`
       + `${e.title ? `${esc(what)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span>${chevron}</a></li>`;
@@ -70,7 +70,7 @@
     const stamp = hl ? `<span class="cardstamp hlstar" aria-label="${esc(L.hl_title)}">★</span>` : `<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`;
     // Dolda besök (2026-12-16) ser bara admin, med märket DOLT.
     const hid = e.hidden ? `<span class="cardhide">${esc(L.hidden_tag)}</span>` : "";
-    return `<li><a class="evcard ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${hl ? " hl" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}">`
+    return `<li><a class="evcard ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${hl ? " hl" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}"${previewAttrs(e)}>`
       + `<span class="cardimg">${img}${box}${stamp}${inc}${hid}`
       + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
       // Har besöket fått ett namn står det överst, och vem det var flyttar ner till raden under (2026-12-01).
@@ -80,6 +80,63 @@
     if (e.kind === "denied") return fmt(L.ev_denied, { who: e.who[lang], no: no4(e.no) });
     return e.nut ? L.ev_nut : L.ev_nonut;
   }
+
+  // ---------- förhandsvisning: klippet spelas när musen vilar på en bild i loggen (2026-12-16) ----------
+  // Som på YouTube, bara på datorer med mus. Samma kamera som bilden (kamera 2 när den avgjorde), utan ljud, från
+  // två sekunder före beslutet och om igen. Klippet hämtas först när musen stannat en stund på bilden.
+  function previewAttrs(e) {
+    const v = e.videos || {};
+    const cam = e.via === "cam2" && v.cam2 ? "cam2" : v.cam1 ? "cam1" : v.cam2 ? "cam2" : null;
+    if (!cam || e.blocked || !e.img) return "";
+    const c = v[cam];
+    // Korta klipp (de omgjorda kattbesöken, 6 s) visas från början, så att det hinner hända något.
+    const at = Math.max(0, Math.min(e.t - c.start - 2, (c.dur || 0) - 5));
+    return ` data-clip="${esc(cam === "cam2" && c.pip ? c.pip : c.url)}" data-at="${at.toFixed(1)}"`;
+  }
+  (function hoverPreview() {
+    if (!window.matchMedia || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData)) return;
+    let cur = null, waiting = null, timer = null;
+    const boxOf = el => el.querySelector(".cardimg, .thumbwrap") || el;
+    function stop() {
+      clearTimeout(timer); timer = null; waiting = null;
+      if (!cur) return;
+      cur.vid.pause(); cur.vid.removeAttribute("src"); cur.vid.load();
+      cur.vid.remove(); cur.bar.remove(); cur.box.classList.remove("previewing");
+      cur = null;
+    }
+    function start(el) {
+      const box = boxOf(el), at = Number(el.dataset.at) || 0;
+      const vid = document.createElement("video"), bar = document.createElement("span");
+      vid.className = "hoverclip"; vid.muted = true; vid.playsInline = true; vid.preload = "auto";
+      vid.setAttribute("aria-hidden", "true");
+      bar.className = "hoverbar";
+      const img = box.querySelector("img");
+      box.insertBefore(vid, img ? img.nextSibling : box.firstChild);   // under tid, stämpel och märken
+      box.append(bar);
+      cur = { el, box, vid, bar };
+      vid.addEventListener("loadedmetadata", () => { vid.currentTime = Math.min(at, Math.max(0, vid.duration - 1)); }, { once: true });
+      vid.addEventListener("seeked", () => vid.play().catch(() => {}), { once: true });
+      vid.addEventListener("playing", () => box.classList.add("previewing"));
+      vid.addEventListener("timeupdate", () => { if (vid.duration) bar.style.width = `${(vid.currentTime / vid.duration) * 100}%`; });
+      vid.addEventListener("ended", () => { vid.currentTime = Math.min(at, Math.max(0, vid.duration - 1)); vid.play().catch(() => {}); });
+      vid.addEventListener("error", stop);
+      vid.src = el.dataset.clip;
+    }
+    document.addEventListener("mouseover", ev => {
+      const el = ev.target.closest && ev.target.closest("[data-clip]");
+      if (!el || el === waiting || (cur && cur.el === el)) return;
+      stop();
+      waiting = el;
+      timer = setTimeout(() => { waiting = null; start(el); }, 300);
+    });
+    document.addEventListener("mouseout", ev => {
+      const el = ev.target.closest && ev.target.closest("[data-clip]");
+      if (el && !el.contains(ev.relatedTarget) && (el === waiting || (cur && cur.el === el))) stop();
+    });
+    window.addEventListener("blur", stop);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+  })();
 
   // ---------- highlights: valda klipp först, sedan de senaste besöken med klipp (repris och skärmen på huset) ----------
   let hlCache = null, hlCacheAt = 0;
@@ -1069,7 +1126,7 @@
       // Remsan: de viktigaste först (nekade, incidenter, namngivna och utvalda, med klipp), annars de senaste.
       const pick = evs.filter(e => e.img).map((e, i) => [e, i]).sort((a, b) => stripScore(b[0]) - stripScore(a[0]) || a[1] - b[1]).slice(0, STRIP).map(x => x[0]);
       const rest = evs.length - pick.length;
-      d.strip.innerHTML = pick.map(e => `<a class="dcthumb${e.kind === "denied" ? " denied" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}" title="${esc(clock(e.t))}">`
+      d.strip.innerHTML = pick.map(e => `<a class="dcthumb${e.kind === "denied" ? " denied" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}" title="${esc(clock(e.t))}"${previewAttrs(e)}>`
         + `<img src="${esc(e.img)}" alt="" loading="lazy" width="160" height="90"><span>${esc(clock(e.t))}</span></a>`).join("")
         + (rest > 0 ? `<button type="button" class="dcmore">+${rest}</button>` : "");
       const m = d.strip.querySelector(".dcmore");
