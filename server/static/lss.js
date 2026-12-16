@@ -1081,25 +1081,37 @@
       main.onerror = () => { if (t === token) setTimeout(() => { if (t === token) go(idx + 1); }, 800); };
       main.src = v[mainCam].url; main.load();
       if (!paused) main.play().catch(() => {});
+      // En flytt av den lilla bilden tar en stund medan den stora spelar vidare. Därför siktar den så långt
+      // framåt som förra flytten tog (som på händelsesidan), annars hamnar den en bit efter (0,1–0,15 s, 2026-12-16).
+      let lastSeek = 0, lead = 0, seekAt = 0;
+      const seekPip = want => {
+        seekAt = performance.now(); lastSeek = Date.now();
+        pip.currentTime = Math.max(0, Math.min(want + (main.paused ? 0 : lead), (pip.duration || v[other].dur) - 0.1));
+      };
+      pip.onseeked = () => { if (t === token && seekAt) { lead = Math.min(1, (performance.now() - seekAt) / 1000); seekAt = 0; } };
+      // Utanför den lilla bildens klipp (den kameran startade senare eller slutade tidigare) göms den, i stället
+      // för att stå still eller visa fel ögonblick. Den visas igen när den spelar i takt (pip.onplaying).
+      const outside = want => want < 0 || want > (pip.duration || v[other].dur);
       if (other) {
         pipBox.querySelector(".piplabel").textContent = label(other).split(" · ")[0];
         pip.onplaying = () => {
           if (t !== token || !pipBox.hidden) return;
           const want = main.currentTime + offset;
+          if (outside(want)) { pip.pause(); return; }
           if (Math.abs(pip.currentTime - want) > SYNC_TOL) {
             pip.addEventListener("seeked", () => { if (t === token) pipBox.hidden = false; }, { once: true });
-            pip.currentTime = want;
+            seekPip(want);
           } else pipBox.hidden = false;
         };
         pip.onerror = () => { pipBox.hidden = true; };
         pip.src = v[other].pip || v[other].url; pip.load();
       } else { pip.pause(); pip.removeAttribute("src"); pip.load(); }
       clearInterval(sync);
-      let lastSeek = 0;
       sync = other ? setInterval(() => {
         if (t !== token || pip.readyState < 1 || pip.seeking) return;
         const want = main.currentTime + offset;
-        if (Math.abs(pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) { pip.currentTime = want; lastSeek = Date.now(); }
+        if (outside(want)) { if (!pip.paused) pip.pause(); pipBox.hidden = true; return; }
+        if (Math.abs(pip.currentTime - want) > SYNC_TOL && Date.now() - lastSeek > 2000) seekPip(want);
         const running = !main.paused && main.readyState >= 3;
         if (running && pip.paused) pip.play().catch(() => {});
         else if (!running && !pip.paused) pip.pause();

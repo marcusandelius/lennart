@@ -190,7 +190,12 @@ threading.Thread(target=_omklassa_och_affischer, name="omklassa", daemon=True).s
 _today_cache: dict = {"at": 0.0, "data": None}
 MAX_EVENT = 2_200_000         # händelse med bild och delningskort, base64
 MEDIA = re.compile(r"^/media/e/([0-9a-f]{8,32})(-card|-cam2|-face)?\.jpg$")
-MEDIA_VIDEO = re.compile(r"^/media/e/([0-9a-f]{8,32})-(cam1|cam2|cam2s)\.mp4$")
+# Klippen har adresser utan .mp4 sedan 2026-12-16 (events.py). Cloudflare ser en .mp4-adress som en fil att spara:
+# första frågorna från varje Cloudflare-nod fick då hela filen (200, utan Accept-Ranges) i stället för den bit som
+# efterfrågades (206), och ett sådant klipp går inte att spola i. Kamera 2 i Lennarts dag hoppade tillbaka till
+# början om och om igen. En adress utan filändelse skickar Cloudflare rakt hit (DYNAMIC), med Range orörd.
+# Gamla adresser med .mp4 fungerar fortfarande, till exempel i sidor som redan ligger i någons webbläsare.
+MEDIA_VIDEO = re.compile(r"^/media/e/([0-9a-f]{8,32})-(cam1|cam2|cam2s)(?:\.mp4)?$")
 EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
 EVENT_WRONG = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/wrong$")

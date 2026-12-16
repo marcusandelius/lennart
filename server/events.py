@@ -544,9 +544,10 @@ class EventStore:
                 "featured": bool(e.get("featured")),
                 "hidden": bool(e.get("hidden")),
                 "incident": e["id"] == INCIDENT_EVENT,
-                # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
-                "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4{rev(e)}", "start": v["start"], "dur": v["dur"],
-                                 **({"pip": f"/media/e/{e['id']}-{cam}s.mp4{rev(e)}"} if v.get("small") else {})}
+                # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns).
+                # Adresserna saknar .mp4, så att Cloudflare släpper igenom Range (se MEDIA_VIDEO i app.py).
+                "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}{rev(e)}", "start": v["start"], "dur": v["dur"],
+                                 **({"pip": f"/media/e/{e['id']}-{cam}s{rev(e)}"} if v.get("small") else {})}
                            for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}
 
