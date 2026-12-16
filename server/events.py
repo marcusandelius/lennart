@@ -257,7 +257,10 @@ class EventStore:
         os.replace(tmp, self.index)
 
     def _make_face(self, e: dict) -> bool:
-        """Spara närbilden <id>-face.jpg och märk händelsen. Anropas med låset taget eller vid start."""
+        """Spara närbilden <id>-face.jpg och märk händelsen. Anropas med låset taget eller vid start.
+        En handplockad affischbild (affischer.py) skrivs aldrig över."""
+        if e.get("poster"):
+            return True
         try:
             face = face_jpeg((self.dir / f"{e['id']}.jpg").read_bytes(), e["box"])
         except OSError:
@@ -642,7 +645,9 @@ class EventStore:
                 if e["kind"] != "denied" or e.get("hidden"):
                     continue
                 names = species.names(e["class"], e["group"])
-                img = (f"/media/e/{e['id']}-face.jpg{rev(e)}" if e.get("face")
+                # p=: ny adress när affischbilden handplockats (affischer.py), så att ingen cache visar den gamla
+                poster = (("&" if rev(e) else "?") + f"p={e['poster']}") if e.get("poster") else ""
+                img = (f"/media/e/{e['id']}-face.jpg{rev(e)}{poster}" if e.get("face")
                        else f"/media/e/{e['id']}.jpg{rev(e)}" if e.get("img") else None)
                 visits.append({"id": e["id"], "no": e["no"], "t": e["t"], "species": names, "img": img,
                                "title": e.get("title") or "", "video": bool(e.get("videos")),
