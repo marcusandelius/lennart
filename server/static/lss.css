@@ -384,6 +384,30 @@ button { font:inherit; color:inherit; }
 .adminchip { font-family:var(--mono); font-weight:700; font-size:.76rem; letter-spacing:.08em; text-decoration:none; color:var(--bg);
              background:var(--green); border-radius:8px; padding:.45rem .65rem; min-height:40px; display:inline-flex; align-items:center; }
 .adminchip:hover { color:var(--bg); background:#B8FFD0; }
+/* Meny under ADMIN (2026-12-16): kontrollrummet, och att se sidan som besökare eller som admin. */
+.adminmenu { position:relative; }
+.adminmenu .adminchip { gap:.35rem; border:0; cursor:pointer; }
+.adminmenu.visitor .adminchip { background:transparent; color:var(--green); box-shadow:inset 0 0 0 1px var(--green); }
+.adminmenu.visitor .adminchip:hover { background:rgba(124,255,163,.12); }
+.admindrop { position:absolute; right:0; top:calc(100% + 6px); z-index:50; min-width:15rem; display:grid; padding:.35rem;
+  background:var(--bg); border:1px solid var(--line-2); border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+.admindrop[hidden] { display:none; }
+.admindrop a, .admindrop button { display:flex; align-items:center; gap:.5rem; width:100%; padding:.6rem .7rem; border:0; border-radius:6px;
+  background:none; color:var(--text); font:inherit; font-size:.9rem; text-align:left; text-decoration:none; cursor:pointer; }
+.admindrop a:hover, .admindrop button:hover, .admindrop a:focus-visible, .admindrop button:focus-visible { background:var(--panel, rgba(255,255,255,.06)); color:var(--bright); }
+.admindrop a { padding-left:calc(.7rem + 1.4rem); border-bottom:1px solid var(--line); border-radius:6px 6px 0 0; margin-bottom:.25rem; }
+.admindrop button::before { content:""; width:.9rem; flex:none; text-align:center; color:var(--green); }
+.admindrop button[aria-pressed="true"]::before { content:"✓"; }
+/* Dolda besök (2026-12-16): bara admin ser dem, nedtonade och med märket DOLT. */
+.hidetag { font-style:normal; font-family:var(--mono); font-weight:700; font-size:.66rem; letter-spacing:.06em; color:var(--bg);
+  background:var(--dim); border-radius:3px; padding:0 4px; }
+.evrow.hiddenev, .evcard.hiddenev, .dcthumb.hiddenev { opacity:.5; }
+.evrow.hiddenev:hover, .evcard.hiddenev:hover, .dcthumb.hiddenev:hover { opacity:1; }
+.cardhide { position:absolute; left:.45rem; bottom:2rem; z-index:3; font-family:var(--mono); font-weight:700; font-size:.68rem; letter-spacing:.06em;
+  color:var(--bg); background:var(--bright); border-radius:4px; padding:2px 6px; }
+.hiddenbanner { margin:0 0 .8rem; padding:.6rem .9rem; border:1px dashed var(--line-2); border-radius:8px; font-family:var(--mono); font-weight:700;
+  font-size:.78rem; letter-spacing:.05em; color:var(--bright); background:rgba(255,255,255,.04); }
+.hiddenbanner[hidden] { display:none; }
 
 /* ---------- huset i 3D (Om Lennart) ---------- */
 .house3d { position:relative; aspect-ratio:3 / 2; max-height:70vh; width:100%; border-radius:8px; overflow:hidden; background:#0A1A10; border:1px solid var(--line-2); }
@@ -507,20 +531,40 @@ a.trailer:hover { border-color:var(--green); }
 .evangle .short { display:none; }
 @media (max-width:600px) { .evangle .long { display:none; } .evangle .short { display:inline; } .evangle { height:22px; padding:0 .4rem; font-size:.6rem; } }
 @media (max-width:600px) { .evpip { width:40%; } }
-/* Helskärm för hela spelaren, med den andra vinkeln kvar i hörnet (2026-12-10). Knappen sitter till vänster om den lilla bilden. */
-.evfs { position:absolute; top:8px; right:calc(32% + 16px); z-index:4; width:34px; height:34px; display:grid; place-items:center; padding:0;
-  border:1px solid var(--line-2); border-radius:6px; background:rgba(6,18,11,.78); color:var(--text); cursor:pointer; }
-.evfs:hover, .evfs:focus-visible, .evfs.on { border-color:var(--green); color:var(--green); }
-.evplayer.solo .evfs { right:8px; }
-@media (max-width:600px) { .evfs { right:calc(40% + 14px); width:30px; height:30px; } .evplayer:not(.evfull):not(:fullscreen) .evlong { display:none; } }
+/* Egen kontrollrad längst ner (2026-12-16): spela/pausa, tid, tidslinje och helskärm. Webbläsarens egna knappar visade
+   ljud och helskärm utgråade. Raden göms när klippet spelar och musen står still, och syns alltid när det är pausat. */
+.evplayer .evmain { cursor:pointer; }
+.evbar { position:absolute; left:0; right:0; bottom:0; z-index:4; display:flex; align-items:center; gap:.6rem;
+  padding:1.6rem .6rem .5rem; background:linear-gradient(to top, rgba(2,6,4,.88), rgba(2,6,4,.55) 55%, transparent);
+  transition:opacity .25s ease; }
+.evplayer.evidle .evbar { opacity:0; pointer-events:none; }
+.evplayer.evidle .evmain { cursor:none; }
+.evbar button { flex:none; width:34px; height:34px; display:grid; place-items:center; padding:0; border:1px solid var(--line-2);
+  border-radius:6px; background:rgba(6,18,11,.78); color:var(--text); cursor:pointer; }
+.evbar button:hover, .evbar button:focus-visible, .evbar .evfs.on { border-color:var(--green); color:var(--green); }
+.evtime { flex:none; font-family:var(--mono); font-size:.72rem; color:var(--bright); font-variant-numeric:tabular-nums; min-width:5.6em; }
+.evseek { --p:0%; flex:1; min-width:0; height:24px; margin:0; background:transparent; cursor:pointer; -webkit-appearance:none; appearance:none; }
+.evseek::-webkit-slider-runnable-track { height:4px; border-radius:2px;
+  background:linear-gradient(to right, var(--green) var(--p), rgba(255,255,255,.22) var(--p)); }
+.evseek::-moz-range-track { height:4px; border-radius:2px; background:rgba(255,255,255,.22); }
+.evseek::-moz-range-progress { height:4px; border-radius:2px; background:var(--green); }
+.evseek::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; margin-top:-5px; border-radius:50%; background:var(--bright);
+  border:2px solid var(--green); }
+.evseek::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:var(--bright); border:2px solid var(--green); }
+.evseek:focus-visible { outline:2px solid var(--green); outline-offset:2px; border-radius:4px; }
+@media (max-width:600px) {
+  .evbar { gap:.45rem; padding:1.2rem .45rem .4rem; }
+  .evbar button { width:30px; height:30px; }
+  .evtime { font-size:.66rem; min-width:0; }
+  .evplayer:not(.evfull):not(:fullscreen) .evlong { display:none; }
+}
 .evplayer:fullscreen, .evplayer:-webkit-full-screen { background:#020604; }
 .evplayer:fullscreen .evpip, .evplayer:-webkit-full-screen .evpip, .evplayer.evfull .evpip { top:14px; right:14px; }
-.evplayer:fullscreen .evfs, .evplayer:-webkit-full-screen .evfs, .evplayer.evfull .evfs { top:14px; right:calc(40% + 22px); }
+.evplayer:fullscreen .evbar, .evplayer:-webkit-full-screen .evbar, .evplayer.evfull .evbar {
+  padding:2.4rem max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); gap:.8rem; }
 @media (min-width:601px) {
   .evplayer:fullscreen .evpip, .evplayer:-webkit-full-screen .evpip, .evplayer.evfull .evpip { width:24%; }
-  .evplayer:fullscreen .evfs, .evplayer:-webkit-full-screen .evfs, .evplayer.evfull .evfs { right:calc(24% + 24px); }
 }
-.evplayer.solo:fullscreen .evfs, .evplayer.solo:-webkit-full-screen .evfs, .evplayer.solo.evfull .evfs { right:14px; }
 /* iPhone: spelaren fyller fönstret i stället för riktig helskärm */
 .evplayer.evfull { position:fixed; inset:0; z-index:1000; background:#020604; }
 html.evfullopen, html.evfullopen body { overflow:hidden; }
@@ -733,13 +777,17 @@ html.evfullopen, html.evfullopen body { overflow:hidden; }
 .case .lucka { margin-top:1.25rem; }
 .case .lucka h2 { margin:0 0 .6rem; font-family:var(--mono); font-size:1.05rem; color:var(--green); letter-spacing:.04em; }
 .case .lucka p { margin:0 0 .6rem; }
-.noticelink { color:var(--amber); font-weight:700; white-space:nowrap; }
-.noticelink:hover { color:#FFE0A0; }
+.notice p { flex:1 1 18rem; }
+.noticelink { flex:none; margin-left:auto; display:inline-flex; align-items:center; padding:.35rem .8rem; border:1px solid var(--amber-line);
+  border-radius:6px; color:var(--amber); font-family:var(--mono); font-weight:700; font-size:.78rem; letter-spacing:.04em; text-decoration:none;
+  white-space:nowrap; }
+.noticelink:hover, .noticelink:focus-visible { color:#FFE0A0; border-color:var(--amber); }
 /* Meddelandets rubrik Incident eller Varning: rött i stället för gult (2026-12-01). */
 .notice.alert { border-color:var(--red-row-line); border-left-color:var(--red); background:var(--red-bg); }
 .notice.alert .noticelabel { color:var(--red-text); }
 .notice.alert .noticelabel::before { background:var(--red); box-shadow:0 0 0 3px rgba(255,107,92,.2); }
-.notice.alert .noticelink { color:var(--red-text); }
+.notice.alert .noticelink { color:var(--red-text); border-color:rgba(255,154,143,.45); }
+.notice.alert .noticelink:hover, .notice.alert .noticelink:focus-visible { border-color:var(--red); }
 /* På incidentens rapport räcker rubriken och klippet: faktarutan och rapporttexten döljs, så att avsnittet
    om luckan kommer direkt efter, och Dela hamnar längst ner (2026-12-01). */
 .case.incident .paper .facts, .case.incident .paper .report, .case.incident .paper .note { display:none; }

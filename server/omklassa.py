@@ -14,6 +14,9 @@ För varje besök i OMGJORDA görs följande, bara om besöket fortfarande är i
    <id>-fore.jpg och <id>-card-fore.jpg och visas inte längre.
 3. Besöket blir nekat: nästa ärendenummer, djuret som Marcus angav, ingen nöt. Insläppta besök efter det får
    ett nummer lägre, så att numren fortsätter utan lucka. Modellens gissning sparas i "late.seen_as".
+4. Kamera 1:s klipp kortas så att det slutar i samma ögonblick som kamera 2:s (2026-12-16). Det var 22 s och
+   kamera 2:s bara 6 s, så den lilla bilden stod still medan den stora spelade vidare. Det hela klippet sparas
+   som <id>-cam1-hel.mp4. Steget görs också för besök som redan gjorts om.
 """
 
 import io
@@ -44,6 +47,11 @@ def run(store, get_detector) -> None:
                 print(f"Omgjort: besök {item['no']:04d} ({item['id']}) är nu nekat ({item['class']})", flush=True)
         except Exception as e:
             print(f"Omgjort {item['id']}: {type(e).__name__}: {e}", flush=True)
+        try:
+            if _trim_cam1(store, item):
+                print(f"Omgjort: kamera 1:s klipp i besök {item['id']} slutar nu med kamera 2:s", flush=True)
+        except Exception as e:
+            print(f"Omgjort {item['id']} kamera 1: {type(e).__name__}: {e}", flush=True)
 
 
 def _new_address(store, eid: str) -> None:
@@ -147,5 +155,38 @@ def _convert(store, get_detector, item: dict) -> bool:
         e.pop("face", None)
         e["videos"]["cam2"]["dur"] = round(float(item["cam2_end"]), 2)
         store._make_face(e)
+        store._save()
+    return True
+
+
+def _trim_cam1(store, item: dict) -> bool:
+    """Steg 4: kamera 1 slutar när kamera 2 slutar, räknat i klocktid (klippen börjar inte exakt samtidigt).
+    Kamera 1:s klipp har inga B-bilder (kontrollerat med ffprobe 2026-12-16) och kortas utan omkodning."""
+    eid = item["id"]
+    with store.lock:
+        e = store.by_id.get(eid)
+        if e is None or e["kind"] != "denied" or not (e.get("late") or {}).get("from"):
+            return False
+        videos = e.get("videos") or {}
+        if "cam1" not in videos or "cam2" not in videos:
+            return False
+        end = videos["cam2"]["start"] + item["cam2_end"] - videos["cam1"]["start"]
+        if videos["cam1"].get("dur", 0) <= end + 0.05:
+            return False                    # redan kortat
+    d = store.dir
+    clip, whole = d / f"{eid}-cam1.mp4", d / f"{eid}-cam1-hel.mp4"
+    if not whole.exists():
+        shutil.copyfile(clip, whole)
+    fps = _ffmpeg_fps(whole)
+    frames = int(round(end * fps))
+    tmp = clip.with_suffix(".tmp.mp4")
+    _ffmpeg("-i", str(whole), "-frames:v", str(frames), "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", "-y", str(tmp))
+    tmp.replace(clip)
+    with store.lock:
+        e = store.by_id.get(eid)
+        if e is None:
+            return False
+        e["videos"]["cam1"]["dur"] = round(frames / fps, 2)
+        e["rev"] = 2                         # nya adresser: webbläsarna har det långa klippet sparat
         store._save()
     return True

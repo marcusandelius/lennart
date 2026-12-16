@@ -14,6 +14,7 @@ Adresser:
   POST /api/admin/events/<id>/wrong   Markera eller avmarkera fel beslut ({"wrong": bool, "note": text}).
   POST /api/admin/events/<id>/title  Namnge besöket ({"title": text, högst 80 tecken, tom = ta bort}).
   POST /api/admin/events/<id>/featured  Lägg till eller ta bort i loggens Highlights ({"featured": bool}).
+  POST /api/admin/events/<id>/hidden    Dölj besöket för besökare, eller visa det igen ({"hidden": bool}).
   POST /api/admin/clips/<id>/keep  Spara klippet, så att det inte rensas efter 48 h ({"keep": bool}).
   GET  /api/cam2/alive         Ger kamera 2 bild? {"connected": true/false}, för vakten på datorn.
   POST /api/admin/clips/<id>/deny  Lägg in ett nekat besök i efterhand ur bilden vid {"at": sekunder, "species": klass} (efterhand.py).
@@ -187,6 +188,8 @@ EVENT_ONE = re.compile(r"^/api/event/([0-9a-f]{8,32})$")
 EVENT_DELETE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/delete$")
 EVENT_WRONG = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/wrong$")
 EVENT_FEATURED = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/featured$")
+VIEW_COOKIE = "lss_vy"     # "besokare" när admin ser sidan som en besökare (lss.js)
+EVENT_HIDDEN = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/hidden$")
 EVENT_TITLE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/title$")
 # Sökrobotar, förhandsvisningar och automatiska webbläsare räknas inte som besökare.
 BOT_UA = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|python|curl|wget", re.I)
@@ -291,9 +294,9 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "").lower()
         return host if HOST_OK.match(host) else "lennart.cam"
 
-    def _page(self, page: str, lang: str, status: int = 200, **kw) -> None:
+    def _page(self, page: str, lang: str, status: int = 200, cache: str = "no-cache", **kw) -> None:
         body = webbplats.render(page, lang, host=self._host(), server_version=SERVER_VERSION, **kw)
-        self._send(status, body.encode(), "text/html; charset=utf-8", "no-cache",
+        self._send(status, body.encode(), "text/html; charset=utf-8", cache,
                    [("X-Frame-Options", "DENY"), ("Referrer-Policy", "same-origin"), ("Content-Language", lang)])
 
     def _site(self, page: str, lang: str) -> None:
@@ -313,16 +316,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def _case(self, eid: str, lang: str) -> None:
         other = webbplats.other(lang)
-        e = events.get(eid)
+        as_admin = self._admin_view()
+        e = events.get(eid, admin=as_admin)
+        # Ett dolt besök (2026-12-16) sparas aldrig i någon cache: admin och besökare får olika svar på samma adress.
+        cache = "private, no-store" if events.is_hidden(eid) else "no-cache"
         if e is None:
             S = webbplats.STRINGS[lang]
-            self._page("missing", lang, 404, title=f"{S['missing_title']} · Lennart.cam", description=S["missing_text"],
+            self._page("missing", lang, 404, cache=cache, title=f"{S['missing_title']} · Lennart.cam", description=S["missing_text"],
                        alt_path=webbplats.CASE_PREFIX[other] + eid, canonical=webbplats.CASE_PREFIX[lang] + eid,
                        body_values={"log": webbplats.ROUTES["log"][lang]})
             return
-        older, newer = events.neighbors(eid)
+        older, newer = events.neighbors(eid, admin=as_admin)
         title, desc, values = webbplats.case_values(e, lang, older, newer)
-        self._page("case", lang, title=title, description=desc, alt_path=webbplats.CASE_PREFIX[other] + eid,
+        self._page("case", lang, cache=cache, title=title, description=desc, alt_path=webbplats.CASE_PREFIX[other] + eid,
                    canonical=webbplats.CASE_PREFIX[lang] + eid, body_values=values, og_image=e["card"] or e["img"] or "")
 
     def _redirect(self, location: str, cookie: str | None = None) -> None:
@@ -349,6 +355,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def _admin_ok(self) -> bool:
         return admin.valid(admin.token_from_cookie(self.headers.get("Cookie")))
+
+    def _admin_view(self) -> bool:
+        """Inloggad admin som ser sidan som admin. Under ADMIN uppe till höger kan admin välja att se sidan som
+        en besökare (2026-12-16). Valet sparas i kakan lss_vy, och då visas inga dolda besök. Inloggningen och
+        kontrollrummet påverkas inte."""
+        cookies = dict(part.strip().partition("=")[::2] for part in (self.headers.get("Cookie") or "").split(";"))
+        return cookies.get(VIEW_COOKIE) != "besokare" and self._admin_ok()
 
     def _device_ok(self) -> bool:
         if not DEVICE_TOKEN:
@@ -405,12 +418,18 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"fel": "Ogiltig fråga"})
                 return
             kind = query.get("kind", [""])[0]
+            # ?admin=1: med dolda besök (2026-12-16). En egen adress som aldrig sparas, så att ingen cache
+            # kan ge besökare adminsvaret.
+            as_admin = query.get("admin", [""])[0] == "1"
+            if as_admin and not self._admin_view():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
             if kind == "featured":   # Highlights: handplockade av admin, alla på en gång
-                found = events.featured_list()[:limit]
+                found = events.featured_list(admin=as_admin)[:limit]
             else:
-                found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None)
+                found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None, admin=as_admin)
             self._send(200, json.dumps({"events": found[:limit], "more": len(found) > limit}, ensure_ascii=False).encode(),
-                       "application/json; charset=utf-8", "public, max-age=10")
+                       "application/json; charset=utf-8", "private, no-store" if as_admin else "public, max-age=10")
         elif path == "/api/admin/wrong":
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})
@@ -441,12 +460,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_ranged(file, "video/mp4", "private, max-age=86400")
         elif EVENT_ONE.match(path):
             # En händelse, så att rapportsidan ser när videon är klar.
-            e = events.get(EVENT_ONE.match(path).group(1))
+            eid = EVENT_ONE.match(path).group(1)
+            e = events.get(eid, admin=self._admin_view())
+            # Dolda besök: samma adress ger olika svar för admin och besökare, så svaret sparas inte.
+            cache = "private, no-store" if events.is_hidden(eid) else "public, max-age=5"
             if e is None:
-                self._json(404, {"fel": "Finns inte"})
+                self._send(404, json.dumps({"fel": "Finns inte"}).encode(), "application/json; charset=utf-8", cache)
             else:
                 e.pop("report", None)
-                self._send(200, json.dumps(e, ensure_ascii=False).encode(), "application/json; charset=utf-8", "public, max-age=5")
+                self._send(200, json.dumps(e, ensure_ascii=False).encode(), "application/json; charset=utf-8", cache)
         elif MEDIA.match(path):
             m = MEDIA.match(path)
             data = events.image(m.group(1), m.group(2) == "-card", (m.group(2) or "")[1:] if m.group(2) in ("-cam2", "-face") else "")
@@ -814,7 +836,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = self._read_json(MAX_EVENT)
             if raw is None:
                 return
-            new = isinstance(raw.get("id"), str) and events.get(raw["id"]) is None
+            new = isinstance(raw.get("id"), str) and events.get(raw["id"], admin=True) is None
             ok, why = events.add(raw)
             if ok and new:
                 event_videos.schedule(raw["id"], float(raw["t"]))
@@ -867,6 +889,21 @@ class Handler(BaseHTTPRequestHandler):
             if not events.set_featured(EVENT_FEATURED.match(path).group(1), bool(data.get("featured"))):
                 self._json(404, {"fel": "Händelsen finns inte"})
                 return
+            self._json(200, {"ok": True})
+        elif EVENT_HIDDEN.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(1024)
+            if data is None:
+                return
+            if not events.set_hidden(EVENT_HIDDEN.match(path).group(1), bool(data.get("hidden"))):
+                self._json(404, {"fel": "Händelsen finns inte"})
+                return
+            _today_cache["data"] = None
             self._json(200, {"ok": True})
         elif EVENT_WRONG.match(path):
             if not self._admin_ok():

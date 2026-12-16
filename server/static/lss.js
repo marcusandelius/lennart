@@ -32,6 +32,8 @@
   const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
   // En rad i loggen: tid, vad som hände, ärende- eller besöksnummer.
+  const PAUSE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+  const REPLAY_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
   const PLAY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
   const FS_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
   const ANGLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>';
@@ -43,9 +45,9 @@
     const play = hasVideo ? `<span class="thumbplay" aria-hidden="true">${PLAY_SVG}</span>` : "";
     const thumb = !withThumb ? "" : e.img ? `<span class="thumbwrap"><img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">${play}</span>`
       : `<span class="thumbwrap"><span class="thumb none">${e.blocked ? "■■■" : "—"}</span>${play}</span>`;
-    return `<li><a class="evrow ${denied ? "denied" : ""}${e.incident ? " incident" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
+    return `<li><a class="evrow ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}">${thumb}`
       + `<span class="time">${esc(clock(e.t))}</span>`
-      + `<span class="what"><b>${esc(e.title || what)}</b><small>${e.incident ? `<i class="inctag">${esc(L.incident)}</i> ` : ""}`
+      + `<span class="what"><b>${esc(e.title || what)}</b><small>${e.hidden ? `<i class="hidetag">${esc(L.hidden_tag)}</i> ` : ""}${e.incident ? `<i class="inctag">${esc(L.incident)}</i> ` : ""}`
       + `${e.title ? `${esc(what)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span>${chevron}</a></li>`;
   }
   // Ett kort i loggen (bara loggsidan): stor bild med AI-rutan, stämpel, klockslag och om klipp finns.
@@ -66,8 +68,10 @@
     // Incidenten med luckan sticker ut: gul ram och märket INCIDENT (events.INCIDENT_EVENT).
     const inc = e.incident ? `<span class="cardinc">${esc(L.incident)}</span>` : "";
     const stamp = hl ? `<span class="cardstamp hlstar" aria-label="${esc(L.hl_title)}">★</span>` : `<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`;
-    return `<li><a class="evcard ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${hl ? " hl" : ""}" href="${esc(caseUrl(e.id))}">`
-      + `<span class="cardimg">${img}${box}${stamp}${inc}`
+    // Dolda besök (2026-12-16) ser bara admin, med märket DOLT.
+    const hid = e.hidden ? `<span class="cardhide">${esc(L.hidden_tag)}</span>` : "";
+    return `<li><a class="evcard ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${hl ? " hl" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}">`
+      + `<span class="cardimg">${img}${box}${stamp}${inc}${hid}`
       + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
       // Har besöket fått ett namn står det överst, och vem det var flyttar ner till raden under (2026-12-01).
       + `<span class="cardmeta"><b>${esc(e.title || who)}</b><small>${e.title ? `${esc(who)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span></a></li>`;
@@ -137,15 +141,42 @@
   // Besökare nu visas för alla från så många besökare. Admin ser den alltid.
   const NOW_MIN = 5;
   let adminSeen = false;
-  function isAdmin() {
+  // Visa sidan som besökare (2026-12-16): admin kan under ADMIN-knappen välja att se sidan som en besökare.
+  // Valet sparas i kakan lss_vy, som servern också läser (dolda besök visas inte). Inloggningen ligger kvar.
+  const VIEW_COOKIE = "lss_vy";
+  const asVisitor = () => document.cookie.split(";").some(c => c.trim() === `${VIEW_COOKIE}=besokare`);
+  function loggedIn() {
     return adminCheck ||= fetch("/api/admin/session", { cache: "no-store" }).then(r => r.json()).then(s => !!s.admin).catch(() => false);
   }
-  // Inloggad admin får en tydlig väg tillbaka till kontrollrummet. Andra ser bara låset i sidfoten.
-  isAdmin().then(admin => {
-    adminSeen = admin;
-    if (!admin) return;
-    const chip = document.getElementById("adminchip"); if (chip) chip.hidden = false;
-    const ver = document.getElementById("srvver"); if (ver) ver.hidden = false;   // versionen säger bara admin något
+  // Admin som ser sidan som admin. Allt som bara admin ser på de publika sidorna frågar den här.
+  function isAdmin() { return loggedIn().then(ok => ok && !asVisitor()); }
+  // ?admin=1 på /api/events ger även dolda besök (server/app.py), bara för admin som ser sidan som admin.
+  const adminQ = ok => ok ? "&admin=1" : "";
+  function setView(vy) {
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = vy === "besokare" ? `${VIEW_COOKIE}=besokare; path=/; max-age=2592000; SameSite=Lax${secure}`
+      : `${VIEW_COOKIE}=; path=/; max-age=0; SameSite=Lax${secure}`;
+    location.reload();
+  }
+  // Inloggad admin får en tydlig väg tillbaka till kontrollrummet, och under den en meny. Andra ser bara låset i sidfoten.
+  loggedIn().then(ok => {
+    const chip = document.getElementById("adminchip");
+    if (!ok || !chip) return;
+    const visitor = asVisitor();
+    adminSeen = !visitor;
+    chip.hidden = false;
+    chip.classList.toggle("visitor", visitor);
+    if (visitor) $("admintext").textContent = L.admin_chip_visitor;
+    const btn = $("adminbtn"), drop = $("admindrop");
+    drop.querySelectorAll("[data-vy]").forEach(b => {
+      b.setAttribute("aria-pressed", String((b.dataset.vy === "besokare") === visitor));
+      b.addEventListener("click", () => { if ((b.dataset.vy === "besokare") !== visitor) setView(b.dataset.vy); else open(false); });
+    });
+    function open(on) { drop.hidden = !on; btn.setAttribute("aria-expanded", String(on)); }
+    btn.addEventListener("click", ev => { ev.stopPropagation(); open(drop.hidden); });
+    document.addEventListener("click", ev => { if (!chip.contains(ev.target)) open(false); });
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !drop.hidden) { open(false); btn.focus(); } });
+    const ver = document.getElementById("srvver"); if (ver) ver.hidden = visitor;   // versionen säger bara admin något
   });
 
   // =====================================================================
@@ -766,7 +797,7 @@
     // Highlights (2026-12-01). Highlights som spelades inne i skärmen provades samma dag men togs bort:
     // det hände för mycket på startsidan.
     // "för 12 min sedan" den första timmen, sedan klockslaget.
-    // Äldre än i dag: "i går kl. 11.43" eller "30 nov kl. 11.43" (2026-12-01).
+    // Äldre än idag: "igår kl. 11.43" eller "30 nov kl. 11.43" (2026-12-01).
     function ago(s, t) {
       if (s < 60) return L.rel_now;
       if (s < 3600) return fmt(L.rel_min, { n: Math.floor(s / 60) });
@@ -814,16 +845,18 @@
         $("briefing").textContent = today.briefing[lang];
         $("s-nuts").textContent = num(today.nuts);
         $("noticetext").textContent = today.notice || "";
+        $("notice").querySelector(".noticelink")?.remove();
         const kind = today.notice_kind || "meddelande";      // rubriken: MEDDELANDE, INCIDENT, NYHET …
         $("noticelabel").textContent = L["nk_" + kind] || L.nk_meddelande;
         $("notice").classList.toggle("alert", kind === "incident" || kind === "varning");
         // Valfri länk efter meddelandet, till en sida på lennart.cam. Loggens adresser byts till engelska på /en.
+        // Länken är en egen knapp längst till höger i rutan, inte en del av texten (Marcus 2026-12-16: "så nära texten").
         if (today.notice_link) {
           let href = today.notice_link.replace(/^https:\/\/lennart\.cam/, "");
           if (lang === "en") href = href.replace(/^\/logg(\/|$)/, "/en/log$1").replace(/^\/om-lennart$/, "/en/about");
           const a = document.createElement("a");
           a.className = "noticelink"; a.href = href; a.textContent = `${L.notice_more} →`;
-          $("noticetext").append(" ", a);
+          $("notice").append(a);
         }
         $("noticewrap").hidden = !today.notice;
         $("s-denied").textContent = num(today.denied);
@@ -886,7 +919,7 @@
     const out = [];
     let before = newest + 0.001;
     for (let i = 0; i < 20; i++) {
-      const r = await getJSON(`/api/events?limit=100&before=${before}`);
+      const r = await getJSON(`/api/events?limit=100&before=${before}${adminQ(await isAdmin())}`);
       for (const e of r.events) if (dayKey(e.t) === k) out.push(e);
       const last = r.events[r.events.length - 1];
       if (!r.more || !last || dayKey(last.t) !== k) break;
@@ -1036,7 +1069,7 @@
       // Remsan: de viktigaste först (nekade, incidenter, namngivna och utvalda, med klipp), annars de senaste.
       const pick = evs.filter(e => e.img).map((e, i) => [e, i]).sort((a, b) => stripScore(b[0]) - stripScore(a[0]) || a[1] - b[1]).slice(0, STRIP).map(x => x[0]);
       const rest = evs.length - pick.length;
-      d.strip.innerHTML = pick.map(e => `<a class="dcthumb${e.kind === "denied" ? " denied" : ""}${e.incident ? " incident" : ""}" href="${esc(caseUrl(e.id))}" title="${esc(clock(e.t))}">`
+      d.strip.innerHTML = pick.map(e => `<a class="dcthumb${e.kind === "denied" ? " denied" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}" title="${esc(clock(e.t))}">`
         + `<img src="${esc(e.img)}" alt="" loading="lazy" width="160" height="90"><span>${esc(clock(e.t))}</span></a>`).join("")
         + (rest > 0 ? `<button type="button" class="dcmore">+${rest}</button>` : "");
       const m = d.strip.querySelector(".dcmore");
@@ -1069,8 +1102,9 @@
         const dd = d;
         d.btn.addEventListener("click", () => toggle(dd));
         sec.querySelector(".playday").addEventListener("click", () => playDay(k, dd.newest));
-        // Den senaste dagen är öppen. Under Nekade och Fel beslut är alla dagar öppna, eftersom de är få.
-        if (days.size === 1 || kind === "denied" || kind === "wrong") toggle(d, true);
+        // Alla dagar är stängda från början, även idag (Marcus 2026-12-16). Under Nekade och Fel beslut är alla
+        // dagar öppna, eftersom de är få.
+        if (kind === "denied" || kind === "wrong") toggle(d, true);
       }
       d.evs.push(e);
       if (d.built) d.rows.insertAdjacentHTML("beforeend", rowHtml(e, true));
@@ -1082,13 +1116,14 @@
       const myKind = kind;
       if (reset) { list.innerHTML = `<p class="empty">${esc(L.loading)}</p>`; days.clear(); oldest = null; more = false; }
       try {
+        const adm = adminQ(await isAdmin());
         const r = kind === "wrong" ? { ...(await getJSON("/api/admin/wrong")), more: false }
-          : await getJSON(`/api/events?limit=${kind === "featured" ? 100 : 60}${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}`);
+          : await getJSON(`/api/events?limit=${kind === "featured" ? 100 : 60}${kind ? `&kind=${kind}` : ""}${oldest ? `&before=${oldest}` : ""}${adm}`);
         if (myKind !== kind) return;
         if (reset) list.innerHTML = "";
         // Highlights överst under Alla: de klipp som valts i adminvyn, högst fyra, med länk till fliken
         if (reset && kind === "") {
-          const hl = await getJSON("/api/events?kind=featured&limit=4").catch(() => ({ events: [] }));
+          const hl = await getJSON(`/api/events?kind=featured&limit=4${adm}`).catch(() => ({ events: [] }));
           if (hl.events.length && kind === "") {
             const sec = document.createElement("section");
             sec.className = "daygroup hlstrip";
@@ -1162,6 +1197,7 @@
       if (!ok || !box.dataset.id) return;
       wrongMark(box.dataset.id);
       featuredMark(box.dataset.id);
+      hiddenMark(box.dataset.id);
       titleForm(box.dataset.id);
       const del = $("delete");
       del.hidden = false;
@@ -1198,6 +1234,25 @@
     btn.addEventListener("click", async () => {
       const r = await fetch(`/api/admin/events/${id}/featured`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ featured: !on }) });
+      if (!r.ok) return;
+      on = !on;
+      show();
+    });
+    show();
+  }
+  // Admin döljer besöket för besökare en tid (2026-12-16). Det ligger kvar i loggen för admin, med märket DOLT.
+  async function hiddenMark(id) {
+    const btn = $("hidebtn"), state = $("hidestate");
+    let on = false;
+    try { on = !!(await getJSON(`/api/event/${id}`)).hidden; } catch (e) {}
+    function show() {
+      btn.textContent = on ? L.admin_unhide : L.admin_hide;
+      state.textContent = on ? L.admin_hidden_on : "";
+      $("hiddenbanner").hidden = !on;
+    }
+    btn.addEventListener("click", async () => {
+      const r = await fetch(`/api/admin/events/${id}/hidden`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hidden: !on }) });
       if (!r.ok) return;
       on = !on;
       show();
@@ -1280,9 +1335,14 @@
   function startPlayer(photo, v, cams) {
     photo.classList.add("playing");
     photo.innerHTML = `<div class="evplayer">
-        <video class="evmain" playsinline muted autoplay controls controlslist="nofullscreen"></video>
+        <video class="evmain" playsinline muted autoplay disablepictureinpicture></video>
         <span class="osd tl evlabel"></span>
-        <button type="button" class="evfs" aria-label="${esc(L.clip_fullscreen)}" title="${esc(L.clip_fullscreen)}">${FS_SVG}</button>
+        <div class="evbar">
+          <button type="button" class="evplay" aria-label="${esc(L.clip_pause)}">${PAUSE_SVG}</button>
+          <span class="evtime">0:00 / 0:00</span>
+          <input type="range" class="evseek" min="0" max="1" step="0.1" value="0" aria-label="${esc(L.clip_seek)}">
+          <button type="button" class="evfs" aria-label="${esc(L.clip_fullscreen)}" title="${esc(L.clip_fullscreen)}">${FS_SVG}</button>
+        </div>
         <div class="evpip" hidden><video playsinline muted preload="auto"></video><span class="piplabel"></span>
           ${cams.length > 1 ? `<button type="button" class="evangle" aria-label="${esc(L.angle_btn)}">${ANGLE_SVG}<span class="long">${esc(L.angle_btn)}</span><span class="short">${esc(L.angle_short)}</span></button>` : ""}</div>
       </div>`;
@@ -1391,6 +1451,74 @@
     main.addEventListener("play", sync);
     main.addEventListener("pause", sync);
     main.addEventListener("seeked", sync);
+    // ---- Egen kontrollrad (2026-12-16) ----
+    // Webbläsarens egna knappar visade ljud och helskärm utgråade (klippen har inget ljud, och helskärmen ska gälla
+    // hela spelaren). Raden styr bara den stora videon. Den lilla följer den genom sync() ovan, också när man spolar.
+    const player = photo.querySelector(".evplayer"), playBtn = photo.querySelector(".evplay");
+    const seek = photo.querySelector(".evseek"), timeEl = photo.querySelector(".evtime");
+    const clock = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+    let dragging = false;
+    function showTime() {
+      const d = isFinite(main.duration) ? main.duration : (v[order[0]].dur || 0);
+      seek.max = String(d || 1);
+      if (!dragging) seek.value = String(main.currentTime);
+      seek.style.setProperty("--p", `${d ? Math.min(100, (Number(seek.value) / d) * 100) : 0}%`);
+      timeEl.textContent = `${clock(seek.value)} / ${clock(d)}`;
+    }
+    function showPlay() {
+      const playing = (!main.paused || heldByPip) && !main.ended;     // väntar den stora på den lilla spelar den ändå
+      playBtn.innerHTML = playing ? PAUSE_SVG : (main.ended ? REPLAY_SVG : PLAY_SVG);
+      playBtn.setAttribute("aria-label", playing ? L.clip_pause : L.clip_play);
+      player.classList.toggle("evpaused", !playing);
+      if (playing) idle(); else player.classList.remove("evidle");
+    }
+    // Spelar klippet göms raden efter en stund utan att musen rör sig, och visas igen vid rörelse eller tryck.
+    let idleTimer = null;
+    function idle() {
+      player.classList.remove("evidle");
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { if (!main.paused && !dragging) player.classList.add("evidle"); }, 2500);
+    }
+    const toggle = () => {
+      if (heldByPip) { release(); return; }     // väntar den stora på den lilla räknas klicket som spela
+      if (main.paused || main.ended) main.play().catch(() => {}); else main.pause();
+    };
+    playBtn.addEventListener("click", ev => { ev.stopPropagation(); toggle(); });
+    main.addEventListener("click", () => {
+      // Första trycket på en mobil när raden är gömd visar bara raden, som i andra spelare.
+      if (player.classList.contains("evidle") && matchMedia("(hover: none)").matches) { idle(); return; }
+      toggle();
+    });
+    player.addEventListener("pointermove", idle);
+    player.addEventListener("pointerdown", idle);
+    // Spola: den stora flyttas direkt medan man drar. Den lilla pausas och flyttas till samma ögonblick när man
+    // släpper, utan att vänta på de två sekunderna mellan flyttarna som gäller under uppspelning.
+    let wasPlaying = false;
+    seek.addEventListener("pointerdown", () => { dragging = true; wasPlaying = !main.paused; });
+    seek.addEventListener("input", () => {
+      dragging = true;
+      if (order[1] && !pip.paused) pip.pause();
+      main.currentTime = Number(seek.value);
+      showTime();
+    });
+    seek.addEventListener("change", () => {
+      dragging = false;
+      main.currentTime = Number(seek.value);
+      lastSeek = 0; seekGap = 2000; seekLead = 0;
+      if (wasPlaying && main.paused) main.play().catch(() => {});
+      wasPlaying = false;
+      showTime();
+    });
+    seek.addEventListener("keydown", ev => ev.stopPropagation());
+    main.addEventListener("seeking", () => { if (order[1] && !pip.paused) pip.pause(); });
+    ["timeupdate", "durationchange", "loadedmetadata", "seeked"].forEach(t => main.addEventListener(t, showTime));
+    ["play", "pause", "ended", "playing"].forEach(t => main.addEventListener(t, showPlay));
+    // Mjuk tidslinje medan klippet spelar (timeupdate kommer bara några gånger per sekund).
+    (function frame() {
+      if (!photo.isConnected) return;
+      if (!main.paused) showTime();
+      requestAnimationFrame(frame);
+    })();
     function swapAngle() {
       const wall = v[order[0]].start + main.currentTime;
       tries.clear();
@@ -1399,13 +1527,13 @@
     }
     // Knappen Ändra kameravinkel ligger i den lilla bilden (2026-12-02), så ett klick på den räknas som ett klick på
     // den lilla bilden och byter vinkel en gång.
-    pipBox.addEventListener("click", swapAngle);
+    pipBox.addEventListener("click", ev => { ev.stopPropagation(); swapAngle(); });
     if (cams.length < 2) photo.querySelector(".evplayer").classList.add("solo");
     fullscreen(photo.querySelector(".evplayer"), main);
     load(null);
   }
   // Helskärm för hela spelaren, inte bara den stora videon, så att den andra kameravinkeln finns kvar i hörnet
-  // (Marcus 2026-12-10). Videons egen helskärmsknapp är dold där webbläsaren tillåter det (Chrome, Edge).
+  // (Marcus 2026-12-10). Knappen sitter i spelarens egen kontrollrad (2026-12-16), och videon har inga egna knappar.
   // iPhone kan bara visa en ensam video i helskärm, så där fyller spelaren i stället hela fönstret.
   function fullscreen(player, video) {
     const btn = player.querySelector(".evfs");
@@ -1416,7 +1544,12 @@
       document.documentElement.classList.toggle("evfullopen", on);
     }
     const isOn = () => fsEl() === player || player.classList.contains("evfull");
-    function mark() { btn.classList.toggle("on", isOn()); }
+    function mark() {
+      const on = isOn();
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-label", on ? L.clip_fs_exit : L.clip_fullscreen);
+      btn.title = on ? L.clip_fs_exit : L.clip_fullscreen;
+    }
     btn.addEventListener("click", ev => {
       ev.stopPropagation();
       if (player.classList.contains("evfull")) { fake(false); mark(); return; }

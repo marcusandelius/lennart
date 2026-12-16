@@ -425,10 +425,30 @@ class EventStore:
             self._save()
             return True
 
-    def featured_list(self) -> list[dict]:
+    def set_hidden(self, eid: str, hidden: bool) -> bool:
+        """Admin döljer ett besök för besökarna en tid (2026-12-16). Besöket finns kvar med sitt nummer och sina
+        klipp, och syns för admin med märket DOLT. Inget tas bort (Marcus 2026-12-11)."""
+        with self.lock:
+            e = self.by_id.get(eid)
+            if e is None:
+                return False
+            if hidden:
+                e.setdefault("hidden", round(time.time(), 3))
+            else:
+                e.pop("hidden", None)
+            self._save()
+            return True
+
+    def is_hidden(self, eid: str) -> bool:
+        with self.lock:
+            e = self.by_id.get(eid)
+            return bool(e and e.get("hidden"))
+
+    def featured_list(self, admin: bool = False) -> list[dict]:
         """Händelserna i Highlights, senaste besöket först (2026-12-10). Förut i den ordning de valdes, först vald överst."""
         with self.lock:
-            picked = sorted((e for e in self.events if e.get("featured")), key=lambda e: e["t"], reverse=True)
+            picked = sorted((e for e in self.events if e.get("featured") and (admin or not e.get("hidden"))),
+                            key=lambda e: e["t"], reverse=True)
             return [self.public(e) for e in picked]
 
     def set_title(self, eid: str, title: str) -> bool:
@@ -519,6 +539,7 @@ class EventStore:
                 "box2": e.get("box2"),
                 "title": e.get("title", ""),
                 "featured": bool(e.get("featured")),
+                "hidden": bool(e.get("hidden")),
                 "incident": e["id"] == INCIDENT_EVENT,
                 # pip: den lätta kopian för den lilla bilden (bara kamera 2, när den finns)
                 "videos": {cam: {"url": f"/media/e/{e['id']}-{cam}.mp4{rev(e)}", "start": v["start"], "dur": v["dur"],
@@ -526,20 +547,22 @@ class EventStore:
                            for cam, v in (e.get("videos") or {}).items()},
                 "threat": species.info(e["class"], e["group"])[3]}
 
-    def neighbors(self, eid: str) -> tuple[str | None, str | None]:
-        """Händelsen före och efter i tid (äldre, nyare), för pilarna på rapportsidan."""
+    def neighbors(self, eid: str, admin: bool = False) -> tuple[str | None, str | None]:
+        """Händelsen före och efter i tid (äldre, nyare), för pilarna på rapportsidan. Dolda besök hoppas över
+        för besökare."""
         with self.lock:
-            ids = [e["id"] for e in self.events]      # äldst först
+            ids = [e["id"] for e in self.events if admin or not e.get("hidden") or e["id"] == eid]      # äldst först
         try:
             i = ids.index(eid)
         except ValueError:
             return None, None
         return (ids[i - 1] if i > 0 else None), (ids[i + 1] if i + 1 < len(ids) else None)
 
-    def get(self, eid: str) -> dict | None:
+    def get(self, eid: str, admin: bool = False) -> dict | None:
+        """Ett besök, eller None om det inte finns. Ett dolt besök finns bara för admin."""
         with self.lock:
             e = self.by_id.get(eid)
-            if e is None:
+            if e is None or (e.get("hidden") and not admin):
                 return None
             attempt = sum(1 for x in self.events if x["kind"] == e["kind"] and x["class"] == e["class"] and x["t"] <= e["t"])
         out = self.public(e)
@@ -547,11 +570,13 @@ class EventStore:
         out["report"] = {lang: report(e, lang) for lang in ("sv", "en")}
         return out
 
-    def page(self, before: float | None = None, limit: int = 50, kind: str | None = None) -> list[dict]:
+    def page(self, before: float | None = None, limit: int = 50, kind: str | None = None, admin: bool = False) -> list[dict]:
         with self.lock:
             found = []
             for e in reversed(self.events):
                 if before is not None and e["t"] >= before:
+                    continue
+                if e.get("hidden") and not admin:
                     continue
                 if kind and e["kind"] != kind:
                     continue
@@ -569,8 +594,10 @@ class EventStore:
                       "nuts": sum(1 for e in self.events if e["nut"]),
                       "denied": sum(1 for e in self.events if e["kind"] == "denied"),
                       "since": self.events[0]["t"] if self.events else None}
-            last = self.public(self.events[-1]) if self.events else None
-            recent = [self.public(e) for e in reversed(self.events[-5:]) if e["t"] >= start]
+            # Dolda besök visas inte som senaste besöket, men räknas (nötterna åts ändå).
+            shown = [e for e in self.events if not e.get("hidden")]
+            last = self.public(shown[-1]) if shown else None
+            recent = [self.public(e) for e in reversed(shown[-5:]) if e["t"] >= start]
         granted = [e for e in day if e["kind"] == "granted"]
         denied = [e for e in day if e["kind"] == "denied"]
         night = [e for e in day if local(e["t"]).hour < 6]
@@ -612,7 +639,7 @@ class EventStore:
         visits, by_class = [], {}
         with self.lock:
             for e in reversed(self.events):
-                if e["kind"] != "denied":
+                if e["kind"] != "denied" or e.get("hidden"):
                     continue
                 names = species.names(e["class"], e["group"])
                 img = (f"/media/e/{e['id']}-face.jpg{rev(e)}" if e.get("face")
@@ -688,9 +715,9 @@ def briefing(night: list[dict], granted_today: list[dict], now: float, lang: str
         if after_sunset:
             parts.append(f"Solen gick ner kl. {clock(sset, 'sv')}. Ekorrar ser dåligt i mörker, så Lennart har gått och lagt sig.")
             if n:
-                parts.append(f"I dag kom han {'en gång' if n == 1 else f'{n} gånger'}.")
+                parts.append(f"Idag kom han {'en gång' if n == 1 else f'{n} gånger'}.")
             else:
-                parts.append("Han syntes inte i dag.")
+                parts.append("Han syntes inte idag.")
             if nxt:
                 parts.append(f"Solen går upp igen kl. {clock(nxt, 'sv')}.")
             return " ".join(parts)
@@ -707,12 +734,12 @@ def briefing(night: list[dict], granted_today: list[dict], now: float, lang: str
         elif n and local(granted_today[0]["t"]).hour < 11:
             parts.append(f"Lennart åt frukost kl. {clock(granted_today[0]['t'], 'sv')}. Solen är uppe till kl. {clock(sset, 'sv')}.")
         elif n:
-            parts.append(f"Lennart har varit här {'en gång' if n == 1 else f'{n} gånger'} i dag, senast kl. "
+            parts.append(f"Lennart har varit här {'en gång' if n == 1 else f'{n} gånger'} idag, senast kl. "
                          f"{clock(granted_today[-1]['t'], 'sv')}. Solen är uppe till kl. {clock(sset, 'sv')}.")
         elif rise is not None:
             parts.append(f"Solen gick upp kl. {clock(rise, 'sv')} och Lennart har inte synts än. Det är ljust till kl. {clock(sset, 'sv')}.")
         else:
-            parts.append("Lennart har inte synts i dag.")
+            parts.append("Lennart har inte synts idag.")
     else:
         if after_sunset:
             parts.append(f"The sun set at {clock(sset, 'en')}. Squirrels see poorly in the dark, so Lennart has gone to bed.")

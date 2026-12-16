@@ -19,7 +19,14 @@
   <div class="topright">
     <span class="livedot" id="livedot" hidden>{{t:live_badge}}</span>
     <span class="viewers" id="viewers" hidden></span>
-    <a class="adminchip" id="adminchip" href="/admin" hidden>ADMIN</a>
+    <div class="adminmenu" id="adminchip" hidden>
+      <button type="button" class="adminchip" id="adminbtn" aria-haspopup="true" aria-expanded="false" aria-controls="admindrop"><span id="admintext">ADMIN</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="admindrop" id="admindrop" hidden>
+        <a href="/admin">{{t:admin_menu_room}}</a>
+        <button type="button" data-vy="admin" aria-pressed="true">{{t:admin_view_admin}}</button>
+        <button type="button" data-vy="besokare" aria-pressed="false">{{t:admin_view_visitor}}</button>
+      </div>
+    </div>
     <a class="langlink" href="{{v:alt_path}}" hreflang="{{v:other}}" lang="{{v:other}}" title="{{t:lang_label}}" aria-label="{{t:lang_label}}">{{t:lang_short}}</a>
   </div>
 </header>
