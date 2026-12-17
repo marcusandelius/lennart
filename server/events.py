@@ -220,17 +220,11 @@ class EventStore:
         if fixed:
             self._save()
             print(f"Loggen: kamera 2:s starttid rättad i {fixed} händelser", flush=True)
-        # Marcus 2026-12-14: alla nekade besök fram till dess var skator, men modellen kallade dem bara "Fågel".
-        # De byts en gång till Magpie. Bara de här besöken, så att nya fåglar räknas som vanligt. Modellens
-        # gissning sparas i "seen_as" och vem som valde arten i "set_by".
-        renamed = 0
-        for e in self.events:
-            if e["id"] in MAGPIES_20261214 and e["kind"] == "denied" and e["class"] == "Bird":
-                e["seen_as"], e["class"], e["set_by"] = "Bird", "Magpie", "admin 2026-12-14"
-                renamed += 1
+        # Alla fåglar är skator (Marcus 2026-12-17, se _magpie). Gäller också besöken från före regeln.
+        renamed = sum(_magpie(e) for e in self.events)
         if renamed:
             self._save()
-            print(f"Loggen: {renamed} nekade besök ändrade från fågel till skata", flush=True)
+            print(f"Loggen: {renamed} fåglar ändrade till skata", flush=True)
         faces = 0
         for e in self.events:
             if e["kind"] == "denied" and e.get("img") and not e.get("face") and self._make_face(e):
@@ -326,6 +320,7 @@ class EventStore:
                      "img": bool(photo), "card": bool(card)}
             if box2:
                 event["box2"] = [round(float(v), 4) for v in box2]
+            _magpie(event)
             if kind == "denied" and photo:
                 self._make_face(event)
             self.events.append(event)
@@ -660,12 +655,19 @@ class EventStore:
         return {"wanted": visits, "species": sorted(by_class.values(), key=lambda c: -c["count"])}
 
 
-# Nekade besök som Marcus 2026-12-14 sa var skator ("det är nämligen skator"). Modellen kallade dem "Bird".
-MAGPIES_20261214 = frozenset({
-    "73eeb181e4137b4d", "bd9d1646bd15f59d", "3d8ddb91e6cdedab", "cac0d9d0302bcffa", "da810aa3a1452509",
-    "b7f90fac4c67dea9", "2811516035b5ad6b", "488c88ea65447d85", "add102fbf61134f9", "599d49675bce1cce",
-    "f38df030bc20f781", "146c4ecc19af91c3", "35f36d66f9e8a5ab",
-})
+# Alla fåglar är skator (Marcus 2026-12-17: "Kör på skata för alla fåglar"). Modellen säger oftast bara "Bird", men
+# fåglarna vid stationen har hittills varit skator (de 13 första bekräftade av Marcus 2026-12-14). En fågel blir
+# därför skata när den kommer in, och modellens gissning sparas i "seen_as", så att det går att redovisa vad
+# stationen själv såg. En fågel som admin själv valt i rullistan (efterhand.py, late.chosen) ändras inte.
+MAGPIE_RULE = "regel 2026-12-17: alla fåglar är skator"
+
+
+def _magpie(e: dict) -> bool:
+    """Gör en fågel till skata. Sant om händelsen ändrades."""
+    if e.get("group") != "fågel" or e.get("class") == "Magpie" or (e.get("late") or {}).get("chosen"):
+        return False
+    e["seen_as"], e["class"], e["set_by"] = e.get("class"), "Magpie", MAGPIE_RULE
+    return True
 
 
 # Ungefärlig plats för solens tider: en ort, aldrig stationens exakta position.
