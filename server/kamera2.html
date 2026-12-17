@@ -130,18 +130,26 @@
 
   function startRecorder() {
     const mime = pickMime();
-    session = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
-    seq = 0; queue = []; lastSent = Date.now();
-    recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 1500000 });
-    recorder.ondataavailable = e => {
-      if (!e.data || !e.data.size) return;
-      queue.push({ seq: seq++, blob: e.data, session });
+    // Varje inspelare har sin egen ström och sina egna nummer (2026-12-17). En inspelare som stoppas lämnar sin sista
+    // bit först efter att nästa har startat. Förut fick den biten nummer 0 i den nya strömmen, och eftersom den saknar
+    // filens början kunde servern inte läsa strömmen (ffmpeg: EBML header parsing failed). Servern bad om en ny
+    // omstart, och samma sak hände igen, tills sidan laddades om efter några minuter. Så var kamera 2 borta
+    // 2026-12-17 kl. 00.47–00.51 och i sex minuter efter deployen kl. 00.55. Bitar från en stoppad inspelare kastas nu.
+    const mySession = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+    let mySeq = 0;
+    session = mySession; seq = 0; queue = []; lastSent = Date.now();
+    const rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 1500000 });
+    recorder = rec;
+    rec.ondataavailable = e => {
+      if (rec !== recorder || !e.data || !e.data.size) return;
+      queue.push({ seq: mySeq++, blob: e.data, session: mySession });
+      seq = mySeq;
       // Kön får inte växa i minnet: blir den för lång börjar strömmen om och de gamla bitarna kastas.
       if (queue.length > MAX_QUEUE) { restartRecorder(); return; }
       upload();
     };
-    recorder.onerror = () => { setState("INSPELNINGEN STANNADE", "bad"); setTimeout(restartRecorder, 2000); };
-    recorder.start(2000);   // en bit varannan sekund, alla bitar hör ihop till en ström
+    rec.onerror = () => { if (rec !== recorder) return; setState("INSPELNINGEN STANNADE", "bad"); setTimeout(restartRecorder, 2000); };
+    rec.start(2000);   // en bit varannan sekund, alla bitar hör ihop till en ström
     setState("SÄNDER", "ok");
   }
 
