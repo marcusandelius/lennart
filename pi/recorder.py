@@ -42,6 +42,9 @@ TEST_STATE = Path(os.environ.get("LENNART_STATE_DIR", str(Path.home() / ".local"
 PART_S = 300                # testinspelningen delas i klipp på högst så här många sekunder
 LOCAL_MAX_BYTES = float(os.environ.get("LENNART_CLIP_LOCAL_GB", "5")) * 1024 ** 3
 MIN_FREE_BYTES = 1024 ** 3        # lämna minst 1 GB ledigt på minneskortet
+# Servern raderar klipp 48 timmar efter inspelningen (server/clips.py, KEEP_HOURS). Ett äldre klipp laddas därför
+# inte upp alls, utan räknas som klart (2026-12-17). Annars tog en lång kö av gamla klipp uppkopplingen från livebilden.
+UPLOAD_MAX_AGE_S = 48 * 3600
 PIXEL_CHANGE = 25                 # så mycket (av 255) en bildpunkt ska ändras för att räknas som rörelse
 WARMUP_S = 3                      # lär in bakgrunden innan något får starta ett klipp
 SMALL_STEP = 16                   # 1280 × 720 → 80 × 45 för rörelsedetekteringen
@@ -53,6 +56,23 @@ DEFAULTS = {"recording_enabled": False, "rec_resolution": "1280x720", "rec_fps":
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _size(f: Path) -> int:
+    """Filens storlek, eller 0 om den inte finns (längre)."""
+    try:
+        return f.stat().st_size
+    except OSError:
+        return 0
+
+
+def too_old(clip_id: str, now: float | None = None) -> bool:
+    """Spelades klippet in för mer än UPLOAD_MAX_AGE_S sedan? Id:t börjar med starttiden i UTC (20261217-101500-ab12)."""
+    try:
+        started = datetime.strptime(clip_id[:15], "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return False
+    return (time.time() if now is None else now) - started > UPLOAD_MAX_AGE_S
 
 
 def playable(path: Path) -> bool:
@@ -509,7 +529,10 @@ class ClipUploader:
             files = [f for f in CLIP_DIR.iterdir() if f.is_file()]
         except OSError:
             return
-        total = sum(f.stat().st_size for f in files)
+        # En fil kan försvinna mellan listan och storleken: inspelningen byter namn på .mp4.part och .json.tmp när
+        # ett klipp blir klart. Förut gav det FileNotFoundError, och uppladdningstråden dog utan att säga något
+        # (2026-12-17: 251 klipp i kön och inget uppladdat på flera dygn).
+        total = sum(_size(f) for f in files)
         if total <= LOCAL_MAX_BYTES:
             return
         ids = sorted({f.name.split(".")[0] for f in files if f.suffix == ".json"})
@@ -521,32 +544,29 @@ class ClipUploader:
                 print(f"Tar bort klipp {clip_id} som inte hunnit laddas upp, utrymmet är slut", flush=True)
             for suffix in (".mp4", ".jpg", ".json", ".done"):
                 f = CLIP_DIR / f"{clip_id}{suffix}"
-                if f.exists():
-                    total -= f.stat().st_size
-                    f.unlink()
+                total -= _size(f)
+                f.unlink(missing_ok=True)
 
     def _run(self) -> None:
         backoff = 5
         while not self._stop.is_set():
-            if self._clear.is_set():
-                self._clear_queue()
-            self.cleanup()
-            waiting = self.waiting()
-            if not waiting:
+            # Ett oväntat fel får aldrig stoppa tråden: då slutar alla klipp att laddas upp tills stationen startar om.
+            # Felet syns i kontrollrummet, och tråden försöker igen om en minut.
+            try:
+                status = self._step()
+            except Exception as e:
+                self.last_error = f"Uppladdningen stannade: {type(e).__name__}: {e}"
+                print(f"{self.last_error} – försöker igen om 60 s", flush=True)
+                self._stop.wait(60)
+                continue
+            if status is None:
                 self._stop.wait(5)
                 continue
-            try:
-                status = self.upload(waiting[0])
-            except (OSError, http.client.HTTPException, ValueError) as e:
-                self.last_error = f"Uppladdningen misslyckades: {type(e).__name__}: {e}"
-                status = 0
             if status == 200:
                 backoff = 5
                 continue
             if status in (400, 413):
-                # Servern tar aldrig emot just det här klippet. Markera det, så att kön inte fastnar.
-                waiting[0].with_suffix(".done").write_text(self.last_error)
-                continue
+                continue     # klippet är markerat i _step, nästa i kön
             # Nätverksfel, fullt på servern (507) eller servern nere: försök igen senare.
             wait = 600 if status == 507 else backoff
             print(f"{self.last_error} – försöker igen om {wait} s", flush=True)
@@ -556,6 +576,26 @@ class ClipUploader:
             if self._clear.is_set():
                 backoff = 5
             backoff = min(backoff * 2, 300)
+
+    def _step(self) -> int | None:
+        """Ett varv: töm kön om admin bett om det, städa, och ladda upp det äldsta klippet. None när kön är tom."""
+        if self._clear.is_set():
+            self._clear_queue()
+        self.cleanup()
+        waiting = self.waiting()
+        while waiting and too_old(waiting[0].stem):
+            waiting.pop(0).with_suffix(".done").write_text("Äldre än 48 timmar, laddas inte upp (servern raderar det ändå)")
+        if not waiting:
+            return None
+        try:
+            status = self.upload(waiting[0])
+        except (OSError, http.client.HTTPException, ValueError) as e:
+            self.last_error = f"Uppladdningen misslyckades: {type(e).__name__}: {e}"
+            return 0
+        if status in (400, 413):
+            # Servern tar aldrig emot just det här klippet. Markera det, så att kön inte fastnar.
+            waiting[0].with_suffix(".done").write_text(self.last_error)
+        return status
 
     def start(self) -> None:
         if not self.enabled:

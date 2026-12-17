@@ -60,6 +60,16 @@ Första gången rensningen finns på servern börjar den först efter 24 timmar,
 
 Loggen på lennart.cam rörs inte. Dess klipp och bilder är egna kopior i `/data/events`.
 
+## Stationens uppladdning av klipp (rättad 2026-12-17)
+
+Stationen sparar varje klipp på Pi:n och laddar sedan upp dem ett i taget till klippbiblioteket (`ClipUploader` i `pi/recorder.py`). 2026-12-17 låg 251 klipp i kön, och bara 46 av 297 klipp sedan start hade laddats upp. Uppladdningstråden hade dött utan att säga något: städningen räknade ihop filernas storlek, och om inspelningen samtidigt bytte namn på en fil (`.mp4.part` till `.mp4`, `.json.tmp` till `.json`) gav det `FileNotFoundError`, som ingen fångade. Därefter laddades inget upp förrän stationen startade om. Nu:
+
+- tål städningen att en fil försvinner;
+- kan tråden inte dö: ett oväntat fel visas i kontrollrummet (*Uppladdningen stannade: …*) och tråden försöker igen efter en minut;
+- laddas klipp som är äldre än 48 timmar inte upp, eftersom servern raderar dem ändå (`KEEP_HOURS`). De märks som klara och städas bort först när utrymmet behövs.
+
+Provat med en låtsad uppladdning i en tillfällig klippmapp. Samma dag gick stationens uppkoppling ner flera gånger (namnuppslagningen av lennart.cam misslyckades, livebilden stannade i upp till fem minuter). Efter att Marcus flyttat routern tog uppladdningen av livebilden 11–12 % av realtid i stället för 50–134 %, och inga bitar kastades.
+
 ## Lägg in ett nekat besök i efterhand (2026-12-09)
 
 Har vakten missat ett djur går det att lägga in besöket i loggen i efterhand. Pausa klippet där djuret syns tydligt, välj djuret i rullistan och tryck **Lägg in som ACCESS DENIED** (`server/efterhand.py`). Rullistan har Skata, Kråka, Korp, Nötskrika, Duva, Sparv, Annan fågel, Katt och Annat djur. Den börjar på klippets märkning (Skata, Annan fågel eller Annat djur), annars Skata. Servern gör då följande:
