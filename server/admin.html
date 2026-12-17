@@ -2272,7 +2272,7 @@
 
     // Livebild
     setDots("live", S.live_enabled ? on : undefined);
-    $("viewers").textContent = `${s.live.viewers} av högst ${s.live.max_viewers}`;
+    $("viewers").textContent = `${s.live.viewers} (ingen gräns för HLS, högst ${s.live.max_viewers} i reservläget med JPEG-bilder)`;
     $("lastframe").textContent = s.live.last_frame_age_s == null ? "ingen än" : `${s.live.last_frame_age_s} s sedan`;
     const streamState = on && S.stream_enabled ? rep.stream_ok : undefined;
     setStatus("streamstatus", streamState,

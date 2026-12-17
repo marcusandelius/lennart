@@ -175,7 +175,9 @@ UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 MAX_ADMIN_VIEWERS = 3       # adminvyns kamerabild räknas för sig och fungerar även när livebilden är av
 COMMAND_MAX_AGE_S = 20      # äldre kommandon kastas, så att inget servo rör sig långt senare
 
-MAX_VIEWERS = 25            # skyddar Pi:ns uppkoppling och servern
+# Bara reservläget med JPEG-bilder (/live.mjpg) har en gräns. HLS, som nästan alla tittare får, har ingen.
+# Höjd från 25 till 100 inför SweClockers nyhet 2026-12-17 (Marcus: "25 är för lite").
+MAX_VIEWERS = 100           # skyddar servern: varje tittare i reservläget får en egen ström av JPEG-bilder
 NO_FRAME_GIVE_UP_S = 20     # ingen bild från Pi:n på så här länge = avsluta strömmen
 
 
