@@ -485,8 +485,16 @@
       <div class="card">
         <h2>Lucka och spärrar</h2>
           <div class="field">
-          <label for="guard_open_s">Luckan öppen</label>
-          <div><span class="inline"><input type="number" id="guard_open_s" data-key="guard_open_s" data-label="Tiden luckan är öppen"><span class="unit">sekunder</span></span><p class="hint">Så länge luckan står öppen efter nöten. Sedan stängs den långsamt.</p></div>
+          <label for="guard_open_s">Luckan öppen minst</label>
+          <div><span class="inline"><input type="number" id="guard_open_s" data-key="guard_open_s" data-label="Minsta tiden luckan är öppen"><span class="unit">sekunder</span></span><p class="hint">Luckan står öppen så länge Lennart syns i någon av kamerorna, men aldrig kortare än så här.</p></div>
+        </div>
+          <div class="field">
+          <label for="guard_gone_s">Stäng när Lennart är borta</label>
+          <div><span class="inline"><input type="number" id="guard_gone_s" data-key="guard_gone_s" data-label="Tiden innan luckan stängs när Lennart är borta"><span class="unit">sekunder</span></span><p class="hint">Luckan stängs långsamt när Lennart inte har synts i någon kamera på så här länge. Syns en fågel eller ett annat djur, och inte Lennart, stängs den direkt.</p></div>
+        </div>
+          <div class="field">
+          <label for="guard_max_open_s">Luckan öppen högst</label>
+          <div><span class="inline"><input type="number" id="guard_max_open_s" data-key="guard_max_open_s" data-label="Längsta tiden luckan är öppen" step="10"><span class="unit">sekunder</span></span><p class="hint">Stängs ändå efter så här lång tid, om modellen skulle ta något annat för Lennart.</p></div>
         </div>
           <div class="field">
           <label for="guard_denied_s">ACCESS DENIED</label>

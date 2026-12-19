@@ -100,8 +100,11 @@ DEFAULTS = {
     # Fågel och andra djur ger ACCESS DENIED. Människor ignoreras. Se pi/guard.py.
     "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, i två av tre tittar
     "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, i två av tre tittar
-    "guard_open_s": 20,        # så länge luckan står öppen efter en nöt (20 s sedan 2026-11-29, förut 15)
-    "settings_rev": 3,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
+    # Luckan efter en nöt (2026-12-19, Marcus): står öppen så länge Lennart syns i någon kamera, se pi/guard.py.
+    "guard_open_s": 10,        # minst så länge (10 s sedan 2026-12-19; förut en fast tid, 20 s)
+    "guard_gone_s": 5,         # stängs när Lennart inte synts så här länge
+    "guard_max_open_s": 180,   # stängs ändå efter så här länge
+    "settings_rev": 4,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
     "guard_denied_s": 15,      # så länge ACCESS DENIED visas
     "guard_cooldown_s": 60,    # spärrtid mellan två nötter [provas fram]
     "guard_max_per_day": 20,   # högst så många nötter per dygn [provas fram]
@@ -138,6 +141,7 @@ LIMITS = {
     "doser_up_ms": (50, 20000), "doser_rev_ms": (300, 20000),
     "doser_up_back_ms": (50, 20000), "doser_rev_back_ms": (300, 20000), "doser_pause_ms": (0, 2000),
     "guard_squirrel_pct": (30, 95), "guard_other_pct": (30, 95), "guard_open_s": (5, 120), "settings_rev": (0, 1000),
+    "guard_gone_s": (2, 60), "guard_max_open_s": (30, 1800),
     "guard_denied_s": (5, 120), "guard_cooldown_s": (0, 3600), "guard_max_per_day": (0, 500),
     "recog_squirrel_min_pct": (5, 95), "cam2_motion_sensitivity": (2, 200),
     "rec_fps": (5, 15), "motion_sensitivity": (2, 200), "pre_roll_s": (0, 5),
@@ -160,7 +164,7 @@ CHOICES = {"resolution": tuple(RESOLUTIONS), "camera_rotation": CAMERA_ROTATIONS
            "recog_method": ("topp", "ekorrpoang", "ekorrkoll"), "recog_model": RECOG_MODELS, "cam2_rotation": CAMERA_ROTATIONS, "site_notice_kind": NOTICE_KINDS}
 
 # Vad Pi:n behöver veta om inställningarna (allt utom livebildens egna).
-DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_denied_s",
+DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_people", "stream_enabled", "stream_quality", "guard_squirrel_pct", "guard_other_pct", "guard_open_s", "guard_gone_s", "guard_max_open_s", "guard_denied_s",
                "guard_cooldown_s", "guard_max_per_day", "camera_rotation", "display_mode", "lcd_spi_mhz", "lcd_gamma", "lcd_glitch", "servo_doser_channel", "servo_lucka_channel",
                "servo_min_us", "servo_max_us", "dispense_angle", "pick_angle", "dispense_move_ms",
                "doser_servo", "doser_neutral_us", "doser_speed_us", "doser_up_ms", "doser_rev_ms", "doser_up_back_ms", "doser_rev_back_ms", "doser_alternate", "doser_pause_ms", "doser_reverse", "lucka_closed_angle", "lucka_open_angle", "lucka_hold", "lucka_speed",
@@ -261,6 +265,10 @@ def tolerant(saved: dict) -> tuple[dict, list[str]]:
         # 2026-11-29: Ekorrkoll är standard (Marcus). Toppklass var standardvärdet förut, så den byts en gång.
         # Väljs Toppklass igen i adminvyn efter det står den kvar.
         result["recog_method"] = "ekorrkoll"
+    if rev < 4 and result["guard_open_s"] == 20:
+        # 2026-12-19: luckan stängs när Lennart inte synts på 5 s (Marcus). Luckan öppen blir minsta tiden, 10 s.
+        # Bara om det tidigare standardvärdet 20 s gällde, så att en egen inställning aldrig skrivs över.
+        result["guard_open_s"] = 10
     result["settings_rev"] = DEFAULTS["settings_rev"]
     return result, reset
 

@@ -3,8 +3,13 @@
 Gäller när skärmläget är "Igenkänning" (display_mode "auto") i adminvyn. Skärmen visar då
 VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungefär en gång i sekunden.
 
-- **Ekorre** i två av de tre senaste tittarna: ACCESS GRANTED, luckan öppnas, en nöt matas ut, och luckan
-  stängs efter en stund (guard_open_s, 20 s som standard). Sedan VÄNTAR PÅ BESÖKARE… igen.
+- **Ekorre** i två av de tre senaste tittarna: ACCESS GRANTED, luckan öppnas och en nöt matas ut. Luckan
+  står öppen så länge Lennart syns i någon av kamerorna, och stängs när han inte synts på guard_gone_s sekunder
+  (5 s). Den står öppen minst guard_open_s (Luckan öppen, 10 s) och högst guard_max_open_s (3 minuter).
+  Stannar han får han en ny nöt efter spärrtiden, utan att luckan stängs emellan. Syns en fågel eller ett annat
+  djur medan luckan är öppen, och inte Lennart, stängs luckan direkt och skärmen visar ACCESS DENIED.
+  (Marcus beslut 2026-12-19. Förut stängdes luckan alltid efter guard_open_s, oavsett om Lennart var kvar.)
+  Sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Fågel eller annat djur** i två av de tre senaste tittarna: ACCESS DENIED en stund (guard_denied_s, 15 s),
   sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Människa:** ingenting händer. Syns en ekorre samtidigt räknas det ändå som en ekorre
@@ -33,6 +38,10 @@ CAM2_HOLD_S = 6.0   # så länge en titt från kamera 2 räknas (bilden därifr�
 SQ_LOOK_HOLD_S = 4.0  # en ekorre i kamera 1 så här nyss: den bilden används i loggen även om kamera 2 avgjorde
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
 CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRANTED efter att den börjat stängas
+# Luckan efter en nöt (2026-12-19), standardvärden om servern inte skickat inställningarna:
+OPEN_MIN_S = 10     # guard_open_s: minst så länge, så att nöten hinner ut och han hinner vända tillbaka
+GONE_S = 5          # guard_gone_s: stängs när Lennart inte synts i någon kamera så här länge
+OPEN_MAX_S = 180    # guard_max_open_s: stängs ändå efter så här länge, om modellen tar något annat för Lennart
 # Händelser till loggen på lennart.cam (events.py): samma djur som nekas om och om igen, eller en
 # ekorre som känns igen igen utan ny nöt, blir en händelse i stället för en var tjugonde sekund.
 # Varje nöt som matas ut blir alltid en egen händelse.
@@ -74,6 +83,10 @@ class Guard:
         self.cam2_other_used = 0                    # nekade tittar från kamera 2 som räknats, för adminvyn
         self.last_sq: tuple | None = None           # (monotonic, fyndet, (fynd, bild, tid)) senaste ekorren i kamera 1
         self.busy_until = 0.0         # under en pågående visning tittar vakten inte
+        # Luckan öppen efter en nöt: {"opened": monotonic, "close": kommandot som stänger den}, annars None.
+        self.door: dict | None = None
+        self.seen_at = -1e9           # när kamera 1 senast såg Lennart (monotonic)
+        self.cam2_seen_at = -1e9      # när servern senast sa att kamera 2 ser honom (bilden kommer några sekunder sent)
         self.last_feed = -1e9
         self.fed_today = 0
         self.today = time.strftime("%Y-%m-%d")
@@ -96,6 +109,7 @@ class Guard:
         """Servern såg Lennart i kamera 2 (kommandot cam2_look). box: rutan i kamera 2:s bild, om modellen ritade en."""
         try:
             self.cam2_votes.append((time.monotonic(), float(score), _share_box(box)))
+            self.cam2_seen_at = time.monotonic()
         except (TypeError, ValueError):
             pass
 
@@ -142,6 +156,8 @@ class Guard:
             parts.append(f"tittar från kamera 2: {self.cam2_used}")
         if self.cam2_other_used:
             parts.append(f"nekade tittar från kamera 2: {self.cam2_other_used}")
+        if self.door:
+            parts.append(f"luckan öppen sedan {time.monotonic() - self.door['opened']:.0f} s")
         parts.append(f"nötter i dag {self.fed_today} av {self.device.get('guard_max_per_day', 20)}")
         if self.last_event:
             parts.append(f"senast: {self.last_event}")
@@ -171,6 +187,9 @@ class Guard:
         cmds = self.device.get("guard_cmds") or {}
         open_s = self.device.get("guard_open_s", 20)
         clock = time.strftime("%H.%M")
+        if self.door is not None:
+            self._granted_while_open(score, item, look, cmds, now, clock)
+            return
         if now - self.last_feed < self.device.get("guard_cooldown_s", 60):
             # Lennart igen inom spärrtiden: han känns igen, men får ingen ny nöt.
             self.flash("granted", 5)
@@ -184,24 +203,73 @@ class Guard:
             self.last_event = f"ekorre {score:.2f} kl. {clock}, ingen nöt (dygnets nötter är slut)"
             self._event("granted", item, look, False, "daylimit")
             return
-        self.flash("granted", open_s + CLOSE_MARGIN_S)
         if cmds.get("open"):
             self.servo.submit(cmds["open"])
         if cmds.get("dispense"):
             self.servo.submit(cmds["dispense"])
             self.fed_today += 1
             self.last_feed = now
-        if cmds.get("close"):
-            timer = threading.Timer(open_s, self.servo.submit, args=(cmds["close"],))
-            timer.daemon = True
-            timer.start()
-        self.busy_until = now + open_s + CLOSE_MARGIN_S
+        if cmds.get("open") and cmds.get("close"):
+            # Luckan står öppen så länge Lennart syns (_door_tick). Vakten fortsätter titta under tiden.
+            self.door = {"opened": now, "close": cmds["close"]}
+            self.seen_at = now
+            self.flash("granted", self._door_limits()[2] + CLOSE_MARGIN_S)   # kortas när luckan stängs
+            self.busy_until = now
+        else:
+            self.flash("granted", open_s + CLOSE_MARGIN_S)
+            self.busy_until = now + open_s + CLOSE_MARGIN_S
         what = "en nöt" if cmds.get("dispense") else "ingen nöt (utmatningen är inte inställd)"
         if not cmds.get("open"):
             what += ", luckan rördes inte (dess lägen är inte sparade)"
         self.last_event = f"ekorre {score:.2f} kl. {clock}, {what}"
         self._event("granted", item, look, bool(cmds.get("dispense")), "" if cmds.get("dispense") else "no_dispense")
         print(f"Vakten: ekorre ({score:.2f}), ACCESS GRANTED, {what}", flush=True)
+
+    def _granted_while_open(self, score: float, item, look, cmds: dict, now: float, clock: str) -> None:
+        """Lennart känns igen igen medan luckan står öppen: en ny nöt efter spärrtiden, luckan står kvar.
+        Inom spärrtiden händer ingenting, och skärmen visar redan ACCESS GRANTED."""
+        if now - self.last_feed < self.device.get("guard_cooldown_s", 60) or not cmds.get("dispense"):
+            return
+        if self.fed_today >= self.device.get("guard_max_per_day", 20):
+            return
+        self.servo.submit(cmds["dispense"])
+        self.fed_today += 1
+        self.last_feed = now
+        self.last_event = f"ekorre {score:.2f} kl. {clock}, en nöt till (luckan står öppen)"
+        self._event("granted", item, look, True)
+        print(f"Vakten: ekorre ({score:.2f}), luckan står öppen, en nöt till", flush=True)
+
+    def _door_limits(self) -> tuple[float, float, float]:
+        """(minst öppen, stängs när Lennart varit borta så här länge, högst öppen) i sekunder."""
+        d = self.device
+        return (d.get("guard_open_s", OPEN_MIN_S), d.get("guard_gone_s", GONE_S), d.get("guard_max_open_s", OPEN_MAX_S))
+
+    def _door_tick(self) -> None:
+        """Stäng luckan när Lennart inte synts på en stund i någon av kamerorna, eller när den stått öppen för länge."""
+        if self.door is None:
+            return
+        if not self.active:
+            self._close("skärmläget är inte längre Igenkänning")
+            return
+        now = time.monotonic()
+        least, gone_s, most = self._door_limits()
+        opened_for = now - self.door["opened"]
+        gone_for = now - max(self.seen_at, self.cam2_seen_at)
+        if opened_for >= most:
+            self._close(f"öppen i {most:g} s, längsta tiden")
+        elif opened_for >= least and gone_for >= gone_s:
+            self._close(f"Lennart har inte synts på {gone_s:g} s")
+
+    def _close(self, why: str) -> None:
+        door, self.door = self.door, None
+        if door is None:
+            return
+        self.servo.submit(door["close"])
+        self.flash("granted", CLOSE_MARGIN_S)     # ACCESS GRANTED medan luckan stängs, sedan VÄNTAR PÅ BESÖKARE…
+        self.busy_until = time.monotonic() + CLOSE_MARGIN_S
+        self.recent.clear()
+        self.last_event += f", luckan stängd efter {time.monotonic() - door['opened']:.0f} s"
+        print(f"Vakten: luckan stängs ({why})", flush=True)
 
     def _denied(self, group: str, score: float, item: dict | None = None, look: tuple | None = None) -> None:
         seconds = self.device.get("guard_denied_s", 15)
@@ -245,10 +313,11 @@ class Guard:
 
     def _run(self) -> None:
         while True:
+            self._door_tick()
             started = time.monotonic()
             frame, frame_t = self.frame, self.frame_t
             deciding = self.active and started >= self.busy_until
-            if frame is None or not (deciding or self.look_always()):
+            if frame is None or not (deciding or self.look_always() or self.door):
                 self.recent.clear()
                 time.sleep(0.3)
                 continue
@@ -309,6 +378,8 @@ class Guard:
             look = (found, frame, frame_t)
             if "ekorre" in best_item and squirrel_ok:
                 self.last_sq = (time.monotonic(), best_item["ekorre"], look)
+            if squirrel_ok:
+                self.seen_at = time.monotonic()    # Lennart syns i kamera 1: luckan får stå kvar
             # Kamera 2: såg servern Lennart där räknas det som en ekorretitt, om kamera 1 inte redan såg honom.
             via_cam2 = False
             if not squirrel_ok:
@@ -345,8 +416,10 @@ class Guard:
                 elif via_cam2:
                     item = {**item, "via": "cam2"}
                 self._granted(squirrel, item, used)
-            elif self.recent.count("nekad") >= CONFIRM:
+            elif self.recent.count("nekad") >= CONFIRM and not (self.door and squirrel_ok):
                 self.recent.clear()
+                # Ett annat djur, och inte Lennart, medan luckan står öppen: stäng den direkt (2026-12-19).
+                self._close(f"{other_group} vid luckan")
                 self.cam2_others.clear()
                 item = best_item.get(other_group)
                 if item is None and cam2_other is not None:
