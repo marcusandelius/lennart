@@ -6,8 +6,8 @@ VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungef
 - **Ekorre** i två av de tre senaste tittarna: ACCESS GRANTED, luckan öppnas och en nöt matas ut. Luckan
   står öppen så länge Lennart syns i någon av kamerorna, och stängs när han inte synts på guard_gone_s sekunder
   (5 s). Den står öppen minst guard_open_s (Luckan öppen minst, 30 s) och högst guard_max_open_s (3 minuter).
-  Stannar han får han en ny nöt efter spärrtiden, utan att luckan stängs emellan. Syns en fågel eller ett annat
-  djur medan luckan är öppen, och inte Lennart, stängs luckan direkt och skärmen visar ACCESS DENIED.
+  Stannar han får han en ny nöt efter spärrtiden, utan att luckan stängs emellan. Medan luckan är öppen nekas
+  inga djur: en fågel stänger inte luckan (Marcus 2026-12-19, så att luckan inte stängs på någon).
   (Marcus beslut 2026-12-19. Förut stängdes luckan alltid efter guard_open_s, oavsett om Lennart var kvar.)
   Rörelse håller också luckan öppen (2026-12-19): den stängs bara när varken Lennart eller någon rörelse har
   synts i kamera 1 eller kamera 2 på guard_gone_s sekunder. En ekorre som modellen tappar rör sig nästan
@@ -436,10 +436,9 @@ class Guard:
                 elif via_cam2:
                     item = {**item, "via": "cam2"}
                 self._granted(squirrel, item, used)
-            elif self.recent.count("nekad") >= CONFIRM and not (self.door and squirrel_ok):
+            elif self.recent.count("nekad") >= CONFIRM and not self.door:
+                # Medan luckan står öppen nekas inga djur, och luckan stängs inte för dem (2026-12-19).
                 self.recent.clear()
-                # Ett annat djur, och inte Lennart, medan luckan står öppen: stäng den direkt (2026-12-19).
-                self._close(f"{other_group} vid luckan")
                 self.cam2_others.clear()
                 item = best_item.get(other_group)
                 if item is None and cam2_other is not None:
