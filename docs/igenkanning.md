@@ -64,7 +64,7 @@ Byggt i `pi/guard.py`. Slås på genom att välja skärmläget **Igenkänning** 
 
 | Kameran ser | I två av de tre senaste tittarna, över tröskeln | Vad händer |
 |---|---|---|
-| Ekorre | 50 % som standard | ACCESS GRANTED, luckan öppnas och en nöt matas ut. Luckan står öppen så länge Lennart syns i någon av kamerorna och stängs när han inte synts på 5 s, men står öppen minst 30 s och högst 3 minuter (allt inställbart, sedan 2026-12-19; förut en fast tid, 20 s). Stannar han får han en ny nöt efter spärrtiden. Syns en fågel eller ett annat djur, och inte Lennart, medan luckan är öppen stängs den direkt och skärmen visar ACCESS DENIED. Sedan VÄNTAR PÅ BESÖKARE… |
+| Ekorre | 50 % som standard | ACCESS GRANTED, luckan öppnas och en nöt matas ut. Luckan står öppen så länge Lennart eller någon rörelse syns i någon av kamerorna och stängs när ingetdera synts på 5 s, men står öppen minst 30 s. Efter 3 minuter räcker det att det varit stilla i 5 s, även om modellen tror att Lennart är kvar; så länge något rör sig står den öppen (allt inställbart, sedan 2026-12-19; förut en fast tid, 20 s). Det är bara en givare i öppningen som helt kan hindra att luckan stängs på hans tassar. Stannar han får han en ny nöt efter spärrtiden. Syns en fågel eller ett annat djur, och inte Lennart, medan luckan är öppen stängs den direkt och skärmen visar ACCESS DENIED. Sedan VÄNTAR PÅ BESÖKARE… |
 | Fågel eller annat djur | 45 % som standard | ACCESS DENIED i 15 s (inställbart), sedan VÄNTAR PÅ BESÖKARE… |
 | Människa | 45 % | Ingenting, och aldrig ACCESS DENIED. Syns en ekorre samtidigt räknas det som en ekorre (Marcus beslut 2026-11-28). |
 

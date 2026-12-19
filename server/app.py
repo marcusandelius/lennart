@@ -177,6 +177,7 @@ _fixed = clips.fix_cam2_lag(CAM2_LAG_S)
 if _fixed:
     print(f"Klippen: kamera 2:s starttid rättad i {_fixed} klipp", flush=True)
 events = EventStore(DATA_DIR)
+_cam2_motion_sent = 0.0       # när rörelse i kamera 2 senast skickades till stationen
 event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse
 # Besök 0243 var en katt, inte Lennart: görs om till nekat en gång (omklassa.py, Marcus 2026-12-15).
 # Efter det: handplockade bilder till affischerna under Efterlysta (affischer.py, Marcus 2026-12-16). I samma tråd,
@@ -962,6 +963,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             level = raw.get("level") if isinstance(raw.get("level"), int) else 0
             cam2.motion(raw["state"], level, settings.values)
+            # Rörelse i kamera 2 håller stationens lucka öppen (pi/guard.py, 2026-12-19). Högst varannan sekund.
+            global _cam2_motion_sent
+            if cam2.motion_since is not None and time.time() - _cam2_motion_sent >= 2:
+                _cam2_motion_sent = time.time()
+                relay.add_command({"action": "cam2_motion"})
             self._json(200, {"ok": True})
         elif path in ("/api/admin/cam2/pair", "/api/admin/cam2/revoke"):
             if not self._admin_ok():

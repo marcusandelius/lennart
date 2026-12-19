@@ -9,6 +9,11 @@ VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungef
   Stannar han får han en ny nöt efter spärrtiden, utan att luckan stängs emellan. Syns en fågel eller ett annat
   djur medan luckan är öppen, och inte Lennart, stängs luckan direkt och skärmen visar ACCESS DENIED.
   (Marcus beslut 2026-12-19. Förut stängdes luckan alltid efter guard_open_s, oavsett om Lennart var kvar.)
+  Rörelse håller också luckan öppen (2026-12-19): den stängs bara när varken Lennart eller någon rörelse har
+  synts i kamera 1 eller kamera 2 på guard_gone_s sekunder. En ekorre som modellen tappar rör sig nästan
+  alltid. Vid den längsta tiden stängs luckan även om modellen tror att Lennart är kvar, men bara när det har
+  varit stilla i guard_gone_s sekunder. Det är bara en givare i öppningen som helt kan hindra att luckan
+  stängs på hans tassar.
   Sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Fågel eller annat djur** i två av de tre senaste tittarna: ACCESS DENIED en stund (guard_denied_s, 15 s),
   sedan VÄNTAR PÅ BESÖKARE… igen.
@@ -41,7 +46,7 @@ CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRA
 # Luckan efter en nöt (2026-12-19), standardvärden om servern inte skickat inställningarna:
 OPEN_MIN_S = 30     # guard_open_s: minst så länge, så att luckan inte stängs på hans tassar om kameran tappar honom
 GONE_S = 5          # guard_gone_s: stängs när Lennart inte synts i någon kamera så här länge
-OPEN_MAX_S = 180    # guard_max_open_s: stängs ändå efter så här länge, om modellen tar något annat för Lennart
+OPEN_MAX_S = 180    # guard_max_open_s: efter så här länge räcker det att det är stilla, om modellen tar något annat för Lennart
 # Händelser till loggen på lennart.cam (events.py): samma djur som nekas om och om igen, eller en
 # ekorre som känns igen igen utan ny nöt, blir en händelse i stället för en var tjugonde sekund.
 # Varje nöt som matas ut blir alltid en egen händelse.
@@ -60,7 +65,8 @@ def _share_box(raw) -> list[float] | None:
 
 
 class Guard:
-    def __init__(self, servo, device: dict, flash, on_look=None, look_always=lambda: False, on_event=None) -> None:
+    def __init__(self, servo, device: dict, flash, on_look=None, look_always=lambda: False, on_event=None,
+                 is_moving=lambda: False) -> None:
         self.servo = servo
         self.device = device          # inställningarna från adminvyn
         self.flash = flash            # flash(skärmbild, sekunder): visa en ACCESS-bild en stund
@@ -87,6 +93,9 @@ class Guard:
         self.door: dict | None = None
         self.seen_at = -1e9           # när kamera 1 senast såg Lennart (monotonic)
         self.cam2_seen_at = -1e9      # när servern senast sa att kamera 2 ser honom (bilden kommer några sekunder sent)
+        self.is_moving = is_moving    # is_moving(): rör sig något i kamera 1 just nu (inspelningens rörelsemätning)
+        self.moved_at = -1e9          # när något senast rörde sig i kamera 1
+        self.cam2_moved_at = -1e9     # när servern senast sa att något rör sig i kamera 2
         self.last_feed = -1e9
         self.fed_today = 0
         self.today = time.strftime("%Y-%m-%d")
@@ -112,6 +121,10 @@ class Guard:
             self.cam2_seen_at = time.monotonic()
         except (TypeError, ValueError):
             pass
+
+    def cam2_motion(self) -> None:
+        """Något rör sig i kamera 2 (kommandot cam2_motion). Håller luckan öppen."""
+        self.cam2_moved_at = time.monotonic()
 
     def cam2_other(self, cmd: dict) -> None:
         """Servern såg en fågel eller ett annat djur i kamera 2 (kommandot cam2_other)."""
@@ -245,9 +258,15 @@ class Guard:
         return (d.get("guard_open_s", OPEN_MIN_S), d.get("guard_gone_s", GONE_S), d.get("guard_max_open_s", OPEN_MAX_S))
 
     def _door_tick(self) -> None:
-        """Stäng luckan när Lennart inte synts på en stund i någon av kamerorna, eller när den stått öppen för länge."""
+        """Stäng luckan när varken Lennart eller någon rörelse har synts på en stund i någon av kamerorna.
+        Efter den längsta tiden räcker det att det har varit stilla."""
         if self.door is None:
             return
+        try:
+            if self.is_moving():
+                self.moved_at = time.monotonic()
+        except Exception:
+            self.moved_at = time.monotonic()    # osäkert om något rör sig: låt luckan stå
         if not self.active:
             self._close("skärmläget är inte längre Igenkänning")
             return
@@ -255,10 +274,11 @@ class Guard:
         least, gone_s, most = self._door_limits()
         opened_for = now - self.door["opened"]
         gone_for = now - max(self.seen_at, self.cam2_seen_at)
-        if opened_for >= most:
-            self._close(f"öppen i {most:g} s, längsta tiden")
-        elif opened_for >= least and gone_for >= gone_s:
-            self._close(f"Lennart har inte synts på {gone_s:g} s")
+        still_for = now - max(self.moved_at, self.cam2_moved_at)
+        if opened_for >= least and gone_for >= gone_s and still_for >= gone_s:
+            self._close(f"varken Lennart eller rörelse på {gone_s:g} s")
+        elif opened_for >= most and still_for >= gone_s:
+            self._close(f"öppen i {most:g} s, längsta tiden, och stilla i {gone_s:g} s")
 
     def _close(self, why: str) -> None:
         door, self.door = self.door, None

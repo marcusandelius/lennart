@@ -226,7 +226,9 @@ def main() -> int:
     guard = Guard(servo, device, flash, on_look=sightings.on_look,
                   look_always=lambda: streamer.wants_frames or live.active,
                   on_event=lambda kind, item, found, frame, t, nut, reason:
-                  events.report(kind, item, found, frame, t, nut, reason))
+                  events.report(kind, item, found, frame, t, nut, reason),
+                  # Rörelse håller luckan öppen (2026-12-19). Halva gränsen, som när ett klipp fortsätter: hellre öppen.
+                  is_moving=lambda: recorder.motion >= device.get("motion_sensitivity", 10) / 2)
 
     def status() -> dict:
         # Felmeddelandet skickas med, så att fel kan felsökas från lennart.cam utan att logga in på Pi:n.
@@ -283,6 +285,10 @@ def main() -> int:
             if action == "cam2_other":
                 # Servern såg en fågel eller ett annat djur i kamera 2 (sedan 2026-12-09). Loggas inte heller.
                 guard.cam2_other(cmd)
+                continue
+            if action == "cam2_motion":
+                # Något rör sig i kamera 2 (sedan 2026-12-19). Håller luckan öppen. Loggas inte.
+                guard.cam2_motion()
                 continue
             print(f"Kommando från lennart.cam: {wifi.masked(cmd)}", flush=True)  # aldrig wifilösenord i loggen
             if action == "display_restart":
