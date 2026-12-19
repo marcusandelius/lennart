@@ -101,7 +101,7 @@ DEFAULTS = {
     "guard_squirrel_pct": 50,  # så säker modellen måste vara på ekorre, i två av tre tittar
     "guard_other_pct": 45,     # så säker den måste vara på fågel eller annat djur, i två av tre tittar
     # Luckan efter en nöt (2026-12-19, Marcus): står öppen så länge Lennart syns i någon kamera, se pi/guard.py.
-    "guard_open_s": 10,        # minst så länge (10 s sedan 2026-12-19; förut en fast tid, 20 s)
+    "guard_open_s": 30,        # minst så länge (30 s sedan 2026-12-19; förut en fast tid, 20 s)
     "guard_gone_s": 5,         # stängs när Lennart inte synts så här länge
     "guard_max_open_s": 180,   # stängs ändå efter så här länge
     "settings_rev": 4,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
@@ -266,9 +266,10 @@ def tolerant(saved: dict) -> tuple[dict, list[str]]:
         # Väljs Toppklass igen i adminvyn efter det står den kvar.
         result["recog_method"] = "ekorrkoll"
     if rev < 4 and result["guard_open_s"] == 20:
-        # 2026-12-19: luckan stängs när Lennart inte synts på 5 s (Marcus). Luckan öppen blir minsta tiden, 10 s.
-        # Bara om det tidigare standardvärdet 20 s gällde, så att en egen inställning aldrig skrivs över.
-        result["guard_open_s"] = 10
+        # 2026-12-19: luckan stängs när Lennart inte synts på 5 s (Marcus). Luckan öppen blir minsta tiden, 30 s,
+        # så att den inte stängs på hans tassar om kameran tappar honom. Bara om det tidigare standardvärdet 20 s
+        # gällde, så att en egen inställning aldrig skrivs över.
+        result["guard_open_s"] = 30
     result["settings_rev"] = DEFAULTS["settings_rev"]
     return result, reset
 

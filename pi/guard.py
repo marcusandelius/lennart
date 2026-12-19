@@ -5,7 +5,7 @@ VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungef
 
 - **Ekorre** i två av de tre senaste tittarna: ACCESS GRANTED, luckan öppnas och en nöt matas ut. Luckan
   står öppen så länge Lennart syns i någon av kamerorna, och stängs när han inte synts på guard_gone_s sekunder
-  (5 s). Den står öppen minst guard_open_s (Luckan öppen, 10 s) och högst guard_max_open_s (3 minuter).
+  (5 s). Den står öppen minst guard_open_s (Luckan öppen minst, 30 s) och högst guard_max_open_s (3 minuter).
   Stannar han får han en ny nöt efter spärrtiden, utan att luckan stängs emellan. Syns en fågel eller ett annat
   djur medan luckan är öppen, och inte Lennart, stängs luckan direkt och skärmen visar ACCESS DENIED.
   (Marcus beslut 2026-12-19. Förut stängdes luckan alltid efter guard_open_s, oavsett om Lennart var kvar.)
@@ -39,7 +39,7 @@ SQ_LOOK_HOLD_S = 4.0  # en ekorre i kamera 1 så här nyss: den bilden används 
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
 CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRANTED efter att den börjat stängas
 # Luckan efter en nöt (2026-12-19), standardvärden om servern inte skickat inställningarna:
-OPEN_MIN_S = 10     # guard_open_s: minst så länge, så att nöten hinner ut och han hinner vända tillbaka
+OPEN_MIN_S = 30     # guard_open_s: minst så länge, så att luckan inte stängs på hans tassar om kameran tappar honom
 GONE_S = 5          # guard_gone_s: stängs när Lennart inte synts i någon kamera så här länge
 OPEN_MAX_S = 180    # guard_max_open_s: stängs ändå efter så här länge, om modellen tar något annat för Lennart
 # Händelser till loggen på lennart.cam (events.py): samma djur som nekas om och om igen, eller en
