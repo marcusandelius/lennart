@@ -9,6 +9,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | Claude (Anthropic) i claude.ai | All konstruktion av 3D-modellen, kod, analys och text i chatten om matstationen. 11–15 nov var modellen Claude Opus 5.5. Modell 27 okt–11 nov [osäkert]. | 2026-10-27–11-15 | https://claude.ai |
 | Funktioner i claude.ai | Artifacts (publicerade sidor), Claude Docs (projektdokumentet), webbsökning och webbhämtning, minne, kodkörning i Linux-miljö, visning av bilder | 2026-10-27–11-15 | https://claude.ai |
 | Claude Code (Anthropic), molnsession | Repo-uppsättning, deploy, Pi-guide, flytt av koden från HANDOFF, beslutsunderlag | 2026-11-15– | https://claude.ai/code |
+| Claude med koppling till Blender | Trailern: Claude styrde Blender när filmen gjordes. Rösten är Marcus egen, ingen AI (uppgift från Marcus 2026-12-21). | [verifiera] | https://www.blender.org |
 | Higgsfield, via koppling i claude.ai | 12 demobilder till besöksliggaren med bildmodellen GPT Image 2.5 (`gpt_image_2_5`) | 2026-10-27 | https://higgsfield.ai |
 | Higgsfield, via koppling i Claude Code | Kamerabilderna i delningsbilden och tävlingsbilden (`tools/og/cam1.jpg` och `cam2.jpg`) med bildmodellen GPT Image 2.6 (`gpt_image_2_6`). Referenser: friläggningar av Marcus två foton av Lennart (bara ekorren), Marcus foto av tv-vyn från uteplatsen och en rendering av 3D-modellen. CAM 02 gjordes om med ett montage där huset kommer direkt ur 3D-modellen som grund, så att proportionerna stämmer med det riktiga huset. Därefter byttes hyllan under huset mot den rektangulära betongpelare som huset står på, med gräsplattan hängande utanför. Åtta bilder genererades och två användes. Bilderna är alltså AI-genererade, inte riktiga bilder från stationen. | 2026-11-29 | https://higgsfield.ai |
 | Externt bildverktyg för konceptskisserna | Marcus genererade konceptbilder av huset. Claude skrev promptarna. Verktyg [osäkert vilket]. | 2026-10-27 | [osäkert] |
@@ -36,7 +37,7 @@ Allt som bidraget bygger på och som inte är Marcus eget arbete. Lägg till en 
 | pymeshfix | MIT [verifiera] | Provades 2026-11-13, förstörde geometrin och **användes inte** | https://github.com/pyvista/pymeshfix |
 | three.js r128 | MIT | 3D i förhandsgranskningen och minihusen, från cdnjs.cloudflare.com | https://threejs.org |
 | Bambu Studio | AGPL-3.0 [verifiera] | Skivning, gjord av Marcus | https://bambulab.com/en/download/studio |
-| Blender | GPL | Planerat för trailern | https://www.blender.org |
+| Blender | GPL | Trailern gjordes i Blender, styrt av Claude via en koppling till Blender (uppgift från Marcus 2026-12-21; vilken koppling och när [verifiera]). Rösten i trailern är Marcus egen, ingen AI-röst. | https://www.blender.org |
 | YouTube | Tjänst, YouTubes villkor | Trailern ligger på YouTube (publicerad av Marcus, länkad 2026-11-30) och visas på Om Lennart via youtube-nocookie.com först när besökaren trycker på play. Stillbilden `server/static/trailer-poster.jpg` är YouTubes förhandsbild av Marcus egen film. | https://youtu.be/sU3NMdMlPzM |
 | Python 3, standardbiblioteket | PSF-licens | Webbdelen (`server/app.py`) och heartbeat på Pi:n | https://www.python.org |
 | Docker-avbildningen `python:3.12-slim` | PSF-licens och Debians licenser [verifiera] | Grund för webbdelens container i Coolify | https://hub.docker.com/_/python |
