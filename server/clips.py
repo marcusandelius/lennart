@@ -154,6 +154,21 @@ class ClipStore:
                 fixed += 1
         return fixed
 
+    def fix_cam2_drift(self, start: float, end: float, seconds: float) -> int:
+        """Kamera 2:s klipp som spelades in medan ffmpegs klockslag hade glidit (2026-12-23, se CAM2_DRIFT_FIX
+        i events.py): starttiden flyttas seconds bakåt en gång och klippet märks med drift_s."""
+        fixed = 0
+        with self.lock:
+            for meta in self.list():
+                ts = meta.get("started_ts")
+                if (meta.get("camera") != "kamera2" or "drift_s" in meta or not meta.get("id")
+                        or not isinstance(ts, (int, float)) or not start <= ts <= end):
+                    continue
+                meta.update({"started_ts": round(ts - seconds, 3), "drift_s": seconds})
+                self._write_meta(meta["id"], meta)
+                fixed += 1
+        return fixed
+
     def set_extra(self, clip_id: str, extra: dict) -> None:
         """Extra uppgifter om ett klipp, t.ex. vilken kamera och vilket klipp det hör ihop med."""
         with self.lock:

@@ -69,7 +69,7 @@ import admin
 import webbplats
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
-from events import EventStore
+from events import CAM2_DRIFT_FIX, EventStore
 import efterhand
 import omklassa
 import affischer
@@ -176,6 +176,9 @@ cam2.configure(settings.values)
 _fixed = clips.fix_cam2_lag(CAM2_LAG_S)
 if _fixed:
     print(f"Klippen: kamera 2:s starttid rättad i {_fixed} klipp", flush=True)
+_fixed = clips.fix_cam2_drift(*CAM2_DRIFT_FIX)
+if _fixed:
+    print(f"Klippen: kamera 2 flyttad {CAM2_DRIFT_FIX[2]:g} s i {_fixed} klipp (klockslagen hade glidit)", flush=True)
 events = EventStore(DATA_DIR)
 _cam2_motion_sent = 0.0       # när rörelse i kamera 2 senast skickades till stationen
 event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse

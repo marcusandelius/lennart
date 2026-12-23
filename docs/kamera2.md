@@ -76,7 +76,7 @@ Besöken 23 december visade kamera 2 cirka 11 s efter kamera 1 (till exempel bes
 
 Orsaken var klockslagen i kamera 2:s HLS-lista. ffmpeg räknar fram dem från när strömmen började plus bitarnas längd, i stället för att läsa klockan när biten är klar. Efter åtta timmar i samma ström låg klockslagen cirka 11 s före verkligheten: en ny bit dök upp i listan 11 s innan dess klockslag. Klippen klipps ut efter klockslagen, så de fick bilder från 11 s senare än kamera 1.
 
-Nu används när biten skrevs klart (filens ändringstid), om den är tidigare än ffmpegs klockslag (`segments()` i `server/cam2.py`). Livevyn får samma klockslag (`live_playlist()`). `CAM2_LAG_S` (4,8 s) gäller som förut: med en ny bit klar vid tid T togs bilden i bitens början ungefär vid T − 4,8 s. Det stämmer med mätningen 23 december (4,5 s). Besök som redan sparats ändras inte av rättelsen.
+Nu används när biten skrevs klart (filens ändringstid), om den är tidigare än ffmpegs klockslag (`segments()` i `server/cam2.py`). Livevyn får samma klockslag (`live_playlist()`). `CAM2_LAG_S` (4,8 s) gäller som förut: med en ny bit klar vid tid T togs bilden i bitens början ungefär vid T − 4,8 s. Det stämmer med mätningen 23 december (4,5 s). Besöken och klippen från strömmen med det glidna klockslaget (23 december ca kl. 05.10 till deployen strax efter kl. 13) rättades i efterhand: kamera 2:s starttid flyttades 11 s bakåt en gång (`CAM2_DRIFT_FIX` i `server/events.py`, märkt `drift` i besöken och `drift_s` i klippen). Kamera 2:s bild i kortets hörn gjordes om ur klippet. Inga klipp togs bort.
 
 ## Lägg in ett nekat besök i efterhand (2026-12-09)
 

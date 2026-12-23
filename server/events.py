@@ -144,6 +144,11 @@ def report(e: dict, lang: str) -> str:
     return texts[e["reason"] or "granted"].format(**values)
 
 
+# Kamera 2:s klockslag hade glidit 11 s (se EventStore). Från, till (Unix-tid för besöket) och sekunder.
+# 1797998400 = 2026-12-23 04.00 UTC, 1798027500 = 12.05 UTC (efter sista besöket före deployen, före den nya strömmen).
+CAM2_DRIFT_FIX = (1797998400, 1798027500, 11.0)
+
+
 def rev(e: dict) -> str:
     """?r=<n> på adresserna till ett besöks bilder och klipp när filerna bytts ut (omklassa.py, 2026-12-15).
     Cloudflare och webbläsarna sparar bilder och klipp i timmar, och visade annars de gamla filerna."""
@@ -220,6 +225,23 @@ class EventStore:
         if fixed:
             self._save()
             print(f"Loggen: kamera 2:s starttid rättad i {fixed} händelser", flush=True)
+        # 2026-12-23: ffmpegs klockslag för kamera 2 låg 11 s före verkligheten i strömmen som gick från ca kl. 05.10
+        # till deployen samma dag strax efter kl. 13 (svensk tid, uppskattat ur listans löpnummer). Rörelsen i klippen jämfördes i besök 0329–0360: kamera 2 kom 11,0 s
+        # efter kamera 1 i nästan alla. Starttiden flyttas 11 s bakåt en gång och märks med "drift". Kamera 2:s bild
+        # i kortets hörn görs om (img2 tas bort, _backfill_images i eventvideo.py gör en ny ur klippet), och rev
+        # räknas upp så att webbläsare och Cloudflare hämtar de nya filerna. Se docs/kamera2.md.
+        drifted = 0
+        for e in self.events:
+            v = (e.get("videos") or {}).get("cam2")
+            if (isinstance(v, dict) and not v.get("drift") and isinstance(v.get("start"), (int, float))
+                    and CAM2_DRIFT_FIX[0] <= e.get("t", 0) <= CAM2_DRIFT_FIX[1]):
+                v["start"], v["drift"] = round(v["start"] - CAM2_DRIFT_FIX[2], 3), CAM2_DRIFT_FIX[2]
+                e.pop("img2", None)
+                e["rev"] = int(e.get("rev") or 0) + 1
+                drifted += 1
+        if drifted:
+            self._save()
+            print(f"Loggen: kamera 2 flyttad {CAM2_DRIFT_FIX[2]:g} s i {drifted} händelser (klockslagen hade glidit)", flush=True)
         # Alla fåglar är skator (Marcus 2026-12-17, se _magpie). Gäller också besöken från före regeln.
         renamed = sum(_magpie(e) for e in self.events)
         if renamed:
