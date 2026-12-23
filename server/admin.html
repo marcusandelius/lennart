@@ -257,6 +257,14 @@
   button.flash-timeout { background:#3a2a0d; color:#FFC35C; border:1px solid #FFC35C; }
   button.denied { background:var(--red-bg) !important; color:var(--red) !important; border:1px solid var(--red); }
   button.granted { background:var(--green) !important; color:#04140a !important; }
+  .nutlimit { display:grid; grid-template-columns:auto 1fr; gap:.4rem 1rem; align-items:center; background:#3a2a0d22;
+    border:1px solid #FFC35C66; border-radius:12px; padding:.7rem .85rem; margin:.3rem 0 .8rem; }
+  .nutlimit .nl-count b { display:block; font-family:var(--mono); font-size:2rem; line-height:1.05; color:#FFC35C; }
+  .nutlimit .nl-count span { color:var(--dim); font-size:.82rem; }
+  .nutlimit .nl-set { display:grid; gap:.3rem; justify-items:end; }
+  .nutlimit .nl-set label { font-weight:600; font-size:.9rem; }
+  .nutlimit .hint { grid-column:1 / -1; margin:0; }
+  .nutlimit.full { border-color:#FFC35C; background:#3a2a0d55; }
   .todaystats { display:grid; grid-template-columns:repeat(3, 1fr); gap:.5rem; margin:.3rem 0 .8rem; }
   .todaystats div { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:.55rem .7rem; }
   .todaystats b { display:block; font-family:var(--mono); font-size:1.6rem; line-height:1.1; color:var(--bright); }
@@ -403,8 +411,16 @@
       </div>
       <div class="card" id="todaycard">
         <h2>I dag</h2>
+        <div class="nutlimit">
+          <div class="nl-count"><b id="td-station">–</b><span id="td-stationtxt">nötter från stationen i dag</span></div>
+          <div class="nl-set">
+            <label for="ov_max_per_day">Nötter per dag innan timeout</label>
+            <span class="stepper"><button type="button" class="secondary" data-step="-1" data-for="ov_max_per_day" aria-label="En nöt färre per dag">−</button><input type="number" id="ov_max_per_day" data-key="guard_max_per_day" data-label="Nötter per dag innan timeout" aria-label="Nötter per dag innan timeout"><button type="button" class="secondary" data-step="1" data-for="ov_max_per_day" aria-label="En nöt fler per dag">+</button></span>
+          </div>
+          <p class="hint">När gränsen är nådd öppnas luckan ändå, men ingen nöt matas ut och skärmen visar INGA FLER NÖTTER IDAG. Räkningen börjar om vid midnatt. Ge nöt räknas inte. Samma inställning finns under Igenkänning.</p>
+        </div>
         <div class="todaystats">
-          <div><b id="td-nuts">–</b><span>nötter</span></div>
+          <div><b id="td-nuts">–</b><span>nötter i loggen</span></div>
           <div><b id="td-granted" class="text-granted">–</b><span>insläppta</span></div>
           <div><b id="td-denied" class="text-denied">–</b><span>nekade</span></div>
         </div>
@@ -2080,7 +2096,7 @@
     if (currentTab !== "kontrollrum" || document.hidden) return;
     try {
       const d = await (await fetch("/api/today", { cache: "no-store" })).json();
-      $("td-nuts").textContent = `${d.nuts} / ${d.max}`;
+      $("td-nuts").textContent = d.nuts;
       $("td-granted").textContent = d.granted; $("td-denied").textContent = d.denied;
       const list = $("td-list"); list.replaceChildren();
       if (!d.recent.length) { const li = document.createElement("li"); li.className = "hint"; li.textContent = "Inga besök i dag än."; list.append(li); }
@@ -2236,6 +2252,14 @@
     const runnerBad = on && rep.runner && rep.runner !== "active";
     $("ov-runnerwarn").hidden = !runnerBad;
     $("ov-runnerwarn").textContent = runnerBad ? `GitHub-runnern: ${rep.runner_info || runnerNames[rep.runner] || rep.runner} Nya versioner når inte stationen förrän den fungerar igen.` : "";
+
+    // Dagens nötter och timeouten (rapporten nuts_today från vakten)
+    const fed = on && Number.isInteger(rep.nuts_today) ? rep.nuts_today : null, cap = S ? S.guard_max_per_day : null;
+    $("td-station").textContent = fed === null ? `– / ${cap ?? "–"}` : `${fed} / ${cap}`;
+    const full = fed !== null && cap !== null && fed >= cap;
+    $("td-stationtxt").textContent = fed === null ? (on ? "stationen har inte skickat sin räkning än" : "stationen hörs inte av")
+      : full ? "timeout: inga fler nötter i dag" : `nötter från stationen i dag, ${cap - fed} kvar`;
+    $("td-station").closest(".nutlimit").classList.toggle("full", full);
 
     // Kamera
     setDots("camera", known(rep.camera_ok));

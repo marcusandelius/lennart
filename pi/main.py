@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 import glitch
 from guard import Guard
@@ -74,10 +74,18 @@ FONT_BIG = load_font(26)
 ACCESS_SCREENS = {
     "granted": ("#0d3a1f", "#5CFF8F", True, 46, (("ACCESS", 100), ("GRANTED", 152))),
     "denied": ("#3a0d0d", "#FF6B5C", True, 46, (("ACCESS", 100), ("DENIED", 152))),
-    "waiting": ("#06120b", "#5fe08f", True, 32, (("VÄNTAR PÅ", 102), ("BESÖKARE…", 144))),
+    "waiting": ("#06120b", "#5fe08f", True, 32, (("VÄNTAR PÅ", 90), ("BESÖKARE…", 131))),
 }
 # VÄNTAR PÅ BESÖKARE… var mörkgrön (#3f8f5f), tunn och 24 px som i trailern, men syntes knappt i videoströmmen.
 # Sedan 2026-12-23 ljusare grön, fet stil och 32 px (Marcus godkände förhandsvisningen).
+# Skanner-linjen under texten (Marcus valde alternativ A, 2026-12-23): en ljus markör med svans sveper fram och
+# tillbaka på en mörk linje, ett varv på 2,4 s, med SKANNAR under. Bara linjens ruta (200 × 16 bildpunkter)
+# skickas till skärmen, fem gånger i sekunden, så att kameran, igenkänningen och rörelsemätningen inte märker något.
+SCAN_BOX = (60, 164, 200, 16)            # x, y, bredd, höjd på skärmen
+SCAN_TRACK = (70, 250)                   # linjens ändar i x
+SCAN_PERIOD_S = 2.4
+SCAN_STEP_S = 0.2
+SCAN_DIM = (30, 80, 50)
 TRAILER_H = 248                          # trailerns yta är 336 × 248
 FONT_DIR = Path(__file__).parent / "fonts"
 
@@ -136,6 +144,32 @@ def access_screen(mode: str) -> np.ndarray:
     for text, y in lines:
         # anchor "mm" i Pillow ligger 1 px lägre än webbläsarens textBaseline "middle", därav -1.
         draw.text((WIDTH / 2, (y - 1) * scale), text, font=font, fill=color, anchor="mm")
+    if mode == "waiting":
+        x, y, w, h = SCAN_BOX
+        img.paste(Image.fromarray(scanner_strip(None)), (x, y))
+        draw.text((WIDTH / 2, 196), "SKANNAR", font=trailer_font(13, False), fill=SCAN_DIM, anchor="mm")
+    return np.asarray(img)
+
+
+def scanner_strip(t: float | None) -> np.ndarray:
+    """Skanner-linjens ruta vid tiden t (sekunder). None: bara den mörka linjen, utan markör."""
+    x0, y0, w, h = SCAN_BOX
+    background, color = ACCESS_SCREENS["waiting"][:2]
+    bg, fg = ImageColor.getrgb(background), ImageColor.getrgb(color)
+    img = Image.new("RGB", (w, h), bg)
+    draw = ImageDraw.Draw(img)
+    mid = h // 2
+    left, right = SCAN_TRACK[0] - x0, SCAN_TRACK[1] - x0
+    draw.line((left, mid, right, mid), fill=SCAN_DIM, width=2)
+    if t is not None:
+        phase = t * 2 * math.pi / SCAN_PERIOD_S
+        x = left + (math.sin(phase) + 1) / 2 * (right - left)
+        back = -1 if math.cos(phase) > 0 else 1       # svansen ligger bakom markören
+        for k in range(18, 0, -1):
+            share = (1 - k / 18) * 0.6
+            c = tuple(round(bg[i] + (fg[i] - bg[i]) * share) for i in range(3))
+            draw.line((x + back * k * 3, mid - 4, x + back * k * 3, mid + 4), fill=c, width=3)
+        draw.rectangle((x - 2, mid - 6, x + 2, mid + 6), fill=fg)
     return np.asarray(img)
 
 
@@ -294,6 +328,7 @@ def main() -> int:
                                          device.get("min_brightness", 15))[:200]
                   if device["display_mode"] == "demo" else None,
                   "servo_ok": servo.ok, "servo_info": servo.info()[:200],
+                  "nuts_today": guard.nuts_today,   # kontrollrummet visar den bredvid gränsen för timeouten
                   "guard_info": (guard.info() + (f" · {events.info()}" if events.enabled else ""))[:200]}
         rec_info = recorder.info(len(uploader.waiting()))
         if uploader.last_error:
@@ -386,6 +421,7 @@ def main() -> int:
 
     frames, fps_since = 0, time.monotonic()
     shown = None  # vad skärmen senast fick, så att ACCESS-bilderna bara skickas när läget ändras
+    scan_next, scan_failed = 0.0, False   # skanner-linjen under VÄNTAR PÅ BESÖKARE…
     last_image = {"img": None}  # senast visade bilden, som glitch-övergången börjar från
 
     def show(img: np.ndarray, transition: bool) -> None:
@@ -447,6 +483,15 @@ def main() -> int:
                 img = access_screen(mode)
             show(img, transition=shown is not None)
             shown = screen_key
+        if display is not None and shown == "waiting" and now >= scan_next:
+            # Skanner-linjen: bara linjens ruta, några kB, så att kameran i samma slinga inte väntar.
+            scan_next = now + SCAN_STEP_S
+            try:
+                display.show_region(SCAN_BOX[0], SCAN_BOX[1], scanner_strip(now))
+            except Exception as e:
+                if not scan_failed:
+                    print(f"Skärmen: skanner-linjen: {type(e).__name__}: {e}", flush=True)
+                scan_failed = True
         if camera is None and now - camera_tried > CAMERA_RETRY_S:
             camera_tried = now
             try:

@@ -160,8 +160,24 @@ button { font:inherit; color:inherit; }
 /* VÄNTAR PÅ BESÖKARE…: ljusare grön, fet och större sedan 2026-12-23, som på stationen (pi/main.py). */
 .stamp.waiting .big { color:#5FE08F; }
 .stamp.waiting .big span { font-size:9.7cqw; text-shadow:0 0 .1em rgba(95,224,143,.5); }
-.stamp.waiting .big span:first-child { top:40.7%; }
-.stamp.waiting .big span:last-child { top:57.7%; }
+.stamp.waiting .big span:first-child { top:35.6%; }
+.stamp.waiting .big span:last-child { top:52.7%; }
+/* Skanner-linjen (2026-12-23, Marcus valde alternativ A): markören med svans sveper fram och tillbaka på 2,4 s.
+   Markören står i elementets vänstra kant; framåt speglas det kring den kanten, så att svansen hamnar bakom. */
+.stamp .big .scan { position:absolute; left:21.9%; right:21.9%; top:71.7%; height:.62cqw; background:#1E5032; transform:translateY(-50%); }
+.stamp .big .scan i { position:absolute; left:0; top:50%; width:30%; height:2.8cqw; margin-top:-1.4cqw; transform-origin:left center;
+  background:linear-gradient(to right, rgba(95,224,143,.6), rgba(95,224,143,0)); animation:scan 2.4s infinite; }
+.stamp .big .scan i::after { content:""; position:absolute; left:-.62cqw; top:-.6cqw; width:1.25cqw; height:4cqw; background:#5FE08F; }
+@keyframes scan {
+  0% { left:0; transform:scaleX(-1); animation-timing-function:ease-in-out; }
+  50% { left:100%; transform:scaleX(-1); }
+  50.01% { left:100%; transform:scaleX(1); animation-timing-function:ease-in-out; }
+  100% { left:0; transform:scaleX(1); }
+}
+.stamp .big .scanlabel { position:absolute; left:0; right:0; top:81.7%; transform:translateY(-50%); text-align:center;
+  font-size:4.1cqw; font-weight:400; color:#1E5032; }
+.stamp.off .big .scan, .stamp.off .big .scanlabel { display:none; }
+@media (prefers-reduced-motion: reduce) { .stamp .big .scan i { animation:none; left:50%; } }
 /* Timeoutsidorna (2026-12-23), som på stationen: rubrikens rader lika breda, texten mitt på skärmen. */
 .stamp.timeout { background:#3A2A0D; } .stamp.timeout .big { color:#FFC35C; }
 .stamp.timeout .big span.rows { position:absolute; inset:0; top:0; transform:none; display:flex; flex-direction:column;

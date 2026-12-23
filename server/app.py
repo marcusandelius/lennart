@@ -111,6 +111,7 @@ ALLOWED_FIELDS = {
     "servo_ok": bool,
     "servo_info": str,
     "guard_info": str,
+    "nuts_today": int,       # dagens nötter enligt vakten på stationen (timeouten räknar på den)
     "recording_ok": bool,
     "recording_info": str,
     "stream_ok": bool,

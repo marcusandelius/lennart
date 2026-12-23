@@ -164,6 +164,17 @@ class Display:
         """Visa en bild med formen (240, 320, 3) i RGB-ordning."""
         self._command(RAMWR, to_rgb565(rgb))
 
+    def show_region(self, x: int, y: int, rgb: np.ndarray) -> None:
+        """Skriv bara en ruta av skärmen, med övre vänstra hörnet i (x, y). Används av skanner-linjen under
+        VÄNTAR PÅ BESÖKARE… (2026-12-23): rutan är några kB i stället för en hel bild på 150 kB, så den tar
+        under ett par millisekunder och kameran i samma slinga märker inget. Fönstret ställs tillbaka efteråt."""
+        h, w = rgb.shape[:2]
+        self._command(CASET, bytes([x >> 8, x & 0xFF, (x + w - 1) >> 8, (x + w - 1) & 0xFF]))
+        self._command(RASET, bytes([y >> 8, y & 0xFF, (y + h - 1) >> 8, (y + h - 1) & 0xFF]))
+        self._command(RAMWR, to_rgb565(rgb))
+        self._command(CASET, bytes([0, 0, (WIDTH - 1) >> 8, (WIDTH - 1) & 0xFF]))
+        self._command(RASET, bytes([0, 0, (HEIGHT - 1) >> 8, (HEIGHT - 1) & 0xFF]))
+
     def close(self) -> None:
         try:
             self.show(np.zeros((HEIGHT, WIDTH, 3), np.uint8))

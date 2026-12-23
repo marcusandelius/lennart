@@ -183,7 +183,7 @@ class Guard:
             parts.append(f"nekade tittar från kamera 2: {self.cam2_other_used}")
         if self.door:
             parts.append(f"luckan öppen sedan {time.monotonic() - self.door['opened']:.0f} s")
-        parts.append(f"nötter i dag {self.fed_today} av {self.limit}" + (" (timeout)" if self.fed_today >= self.limit else ""))
+        parts.append(f"nötter i dag {self.nuts_today} av {self.limit}" + (" (timeout)" if self.fed_today >= self.limit else ""))
         if self.last_event:
             parts.append(f"senast: {self.last_event}")
         return " · ".join(parts)
@@ -222,15 +222,24 @@ class Guard:
         except OSError as e:
             print(f"Vakten: dagens nötter kunde inte sparas: {type(e).__name__}: {e}", flush=True)
 
+    def _roll_day(self) -> None:
+        today = time.strftime("%Y-%m-%d")
+        if today != self.today:
+            self.today, self.fed_today = today, 0
+
+    @property
+    def nuts_today(self) -> int:
+        """Dagens nötter från vakten, till kontrollrummet (rapporten nuts_today)."""
+        self._roll_day()
+        return self.fed_today
+
     @property
     def limit(self) -> int:
         return self.device.get("guard_max_per_day", 18)
 
     def _granted(self, score: float, item: dict | None = None, look: tuple | None = None) -> None:
         now = time.monotonic()
-        today = time.strftime("%Y-%m-%d")
-        if today != self.today:
-            self.today, self.fed_today = today, 0
+        self._roll_day()
         cmds = self.device.get("guard_cmds") or {}
         open_s = self.device.get("guard_open_s", 20)
         clock = time.strftime("%H.%M")
