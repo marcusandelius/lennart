@@ -74,8 +74,10 @@ FONT_BIG = load_font(26)
 ACCESS_SCREENS = {
     "granted": ("#0d3a1f", "#5CFF8F", True, 46, (("ACCESS", 100), ("GRANTED", 152))),
     "denied": ("#3a0d0d", "#FF6B5C", True, 46, (("ACCESS", 100), ("DENIED", 152))),
-    "waiting": ("#06120b", "#3f8f5f", False, 24, (("VÄNTAR PÅ", 104), ("BESÖKARE…", 138))),
+    "waiting": ("#06120b", "#5fe08f", True, 32, (("VÄNTAR PÅ", 102), ("BESÖKARE…", 144))),
 }
+# VÄNTAR PÅ BESÖKARE… var mörkgrön (#3f8f5f), tunn och 24 px som i trailern, men syntes knappt i videoströmmen.
+# Sedan 2026-12-23 ljusare grön, fet stil och 32 px (Marcus godkände förhandsvisningen).
 TRAILER_H = 248                          # trailerns yta är 336 × 248
 FONT_DIR = Path(__file__).parent / "fonts"
 

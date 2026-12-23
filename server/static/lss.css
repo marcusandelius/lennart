@@ -157,10 +157,11 @@ button { font:inherit; color:inherit; }
 .stamp .big span:last-child { top:60.9%; }
 .stamp.granted { background:#0D3A1F; } .stamp.granted .big { color:#5CFF8F; }
 .stamp.denied { background:#3A0D0D; } .stamp.denied .big { color:#FF6B5C; }
-.stamp.waiting .big { font-weight:400; }
-.stamp.waiting .big span { font-size:7.3cqw; text-shadow:0 0 .1em rgba(63,143,95,.6); }
-.stamp.waiting .big span:first-child { top:41.5%; }
-.stamp.waiting .big span:last-child { top:55.2%; }
+/* VÄNTAR PÅ BESÖKARE…: ljusare grön, fet och större sedan 2026-12-23, som på stationen (pi/main.py). */
+.stamp.waiting .big { color:#5FE08F; }
+.stamp.waiting .big span { font-size:9.7cqw; text-shadow:0 0 .1em rgba(95,224,143,.5); }
+.stamp.waiting .big span:first-child { top:40.7%; }
+.stamp.waiting .big span:last-child { top:57.7%; }
 /* Timeoutsidorna (2026-12-23), som på stationen: rubrikens rader lika breda, texten mitt på skärmen. */
 .stamp.timeout { background:#3A2A0D; } .stamp.timeout .big { color:#FFC35C; }
 .stamp.timeout .big span.rows { position:absolute; inset:0; top:0; transform:none; display:flex; flex-direction:column;
