@@ -79,7 +79,7 @@ ACCESS_SCREENS = {
 # VÄNTAR PÅ BESÖKARE… var mörkgrön (#3f8f5f), tunn och 24 px som i trailern, men syntes knappt i videoströmmen.
 # Sedan 2026-12-23 ljusare grön, fet stil och 32 px (Marcus godkände förhandsvisningen).
 # Skanner-linjen under texten (Marcus valde alternativ A, 2026-12-23): en ljus markör med svans sveper fram och
-# tillbaka på en mörk linje, ett varv på 2,4 s, med SKANNAR under. Bara linjens ruta (200 × 16 bildpunkter)
+# tillbaka på en mörk linje, ett varv på 2,4 s, med SKANNAR under. Svansen följer farten och stannar på strecket. Bara linjens ruta (200 × 16 bildpunkter)
 # skickas till skärmen, fem gånger i sekunden, så att kameran, igenkänningen och rörelsemätningen inte märker något.
 SCAN_BOX = (60, 164, 200, 16)            # x, y, bredd, höjd på skärmen
 SCAN_TRACK = (70, 250)                   # linjens ändar i x
@@ -164,11 +164,18 @@ def scanner_strip(t: float | None) -> np.ndarray:
     if t is not None:
         phase = t * 2 * math.pi / SCAN_PERIOD_S
         x = left + (math.sin(phase) + 1) / 2 * (right - left)
-        back = -1 if math.cos(phase) > 0 else 1       # svansen ligger bakom markören
+        speed = math.cos(phase)                       # markörens fart, -1 till 1
+        back = -1 if speed > 0 else 1                 # svansen ligger bakom markören
+        # Svansen följer farten (Marcus 2026-12-23): den krymper till ingenting där markören vänder och växer
+        # ut på andra sidan, i stället för att hoppa över. Den ritas bara på strecket, aldrig utanför.
+        length = 54 * abs(speed)
         for k in range(18, 0, -1):
+            tx = x + back * k / 18 * length
+            if not left <= tx <= right:
+                continue
             share = (1 - k / 18) * 0.6
             c = tuple(round(bg[i] + (fg[i] - bg[i]) * share) for i in range(3))
-            draw.line((x + back * k * 3, mid - 4, x + back * k * 3, mid + 4), fill=c, width=3)
+            draw.line((tx, mid - 4, tx, mid + 4), fill=c, width=3)
         draw.rectangle((x - 2, mid - 6, x + 2, mid + 6), fill=fg)
     return np.asarray(img)
 

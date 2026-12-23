@@ -162,22 +162,74 @@ button { font:inherit; color:inherit; }
 .stamp.waiting .big span { font-size:9.7cqw; text-shadow:0 0 .1em rgba(95,224,143,.5); }
 .stamp.waiting .big span:first-child { top:35.6%; }
 .stamp.waiting .big span:last-child { top:52.7%; }
-/* Skanner-linjen (2026-12-23, Marcus valde alternativ A): markören med svans sveper fram och tillbaka på 2,4 s.
-   Markören står i elementets vänstra kant; framåt speglas det kring den kanten, så att svansen hamnar bakom. */
-.stamp .big .scan { position:absolute; left:21.9%; right:21.9%; top:71.7%; height:.62cqw; background:#1E5032; transform:translateY(-50%); }
-.stamp .big .scan i { position:absolute; left:0; top:50%; width:30%; height:2.8cqw; margin-top:-1.4cqw; transform-origin:left center;
-  background:linear-gradient(to right, rgba(95,224,143,.6), rgba(95,224,143,0)); animation:scan 2.4s infinite; }
-.stamp .big .scan i::after { content:""; position:absolute; left:-.62cqw; top:-.6cqw; width:1.25cqw; height:4cqw; background:#5FE08F; }
-@keyframes scan {
-  0% { left:0; transform:scaleX(-1); animation-timing-function:ease-in-out; }
-  50% { left:100%; transform:scaleX(-1); }
-  50.01% { left:100%; transform:scaleX(1); animation-timing-function:ease-in-out; }
-  100% { left:0; transform:scaleX(1); }
+/* Skanner-linjen (2026-12-23, Marcus valde alternativ A): markören sveper fram och tillbaka på 2,4 s. Svansen följer
+   farten, som på stationen: den krymper till ingenting där markören vänder och växer ut på andra sidan, och den
+   klipps vid strecket (b har overflow hidden). Nyckelbilderna är räknade ur samma sinus som pi/main.py. */
+.stamp .big .scan { position:absolute; left:21.9%; right:21.9%; top:71.7%; height:4cqw; transform:translateY(-50%);
+  background:linear-gradient(#1E5032, #1E5032) center / 100% .62cqw no-repeat; }
+.stamp .big .scan b { position:absolute; inset:0; overflow:hidden; }
+.stamp .big .scan i { position:absolute; left:0; top:50%; width:0; height:2.8cqw; margin-top:-1.4cqw; transform-origin:left center;
+  background:linear-gradient(to right, rgba(95,224,143,.6), rgba(95,224,143,0)); animation:scantail 2.4s linear infinite; }
+.stamp .big .scan s { position:absolute; left:0; top:50%; width:1.25cqw; height:4cqw; margin:-2cqw 0 0 -.62cqw; background:#5FE08F;
+  animation:scanhead 2.4s linear infinite; }
+@keyframes scantail {
+  0.00% { left:0.00%; width:0.00%; transform:scaleX(-1); }
+  4.17% { left:1.70%; width:7.76%; transform:scaleX(-1); }
+  8.33% { left:6.70%; width:15.00%; transform:scaleX(-1); }
+  12.50% { left:14.64%; width:21.21%; transform:scaleX(-1); }
+  16.67% { left:25.00%; width:25.98%; transform:scaleX(-1); }
+  20.83% { left:37.06%; width:28.98%; transform:scaleX(-1); }
+  25.00% { left:50.00%; width:30.00%; transform:scaleX(-1); }
+  29.17% { left:62.94%; width:28.98%; transform:scaleX(-1); }
+  33.33% { left:75.00%; width:25.98%; transform:scaleX(-1); }
+  37.50% { left:85.36%; width:21.21%; transform:scaleX(-1); }
+  41.67% { left:93.30%; width:15.00%; transform:scaleX(-1); }
+  45.83% { left:98.30%; width:7.76%; transform:scaleX(-1); }
+  50.00% { left:100.00%; width:0.00%; transform:scaleX(1); }
+  54.17% { left:98.30%; width:7.76%; transform:scaleX(1); }
+  58.33% { left:93.30%; width:15.00%; transform:scaleX(1); }
+  62.50% { left:85.36%; width:21.21%; transform:scaleX(1); }
+  66.67% { left:75.00%; width:25.98%; transform:scaleX(1); }
+  70.83% { left:62.94%; width:28.98%; transform:scaleX(1); }
+  75.00% { left:50.00%; width:30.00%; transform:scaleX(1); }
+  79.17% { left:37.06%; width:28.98%; transform:scaleX(1); }
+  83.33% { left:25.00%; width:25.98%; transform:scaleX(1); }
+  87.50% { left:14.64%; width:21.21%; transform:scaleX(1); }
+  91.67% { left:6.70%; width:15.00%; transform:scaleX(1); }
+  95.83% { left:1.70%; width:7.76%; transform:scaleX(1); }
+  100.00% { left:0.00%; width:0.00%; transform:scaleX(1); }
+}
+@keyframes scanhead {
+  0.00% { left:0.00%; }
+  4.17% { left:1.70%; }
+  8.33% { left:6.70%; }
+  12.50% { left:14.64%; }
+  16.67% { left:25.00%; }
+  20.83% { left:37.06%; }
+  25.00% { left:50.00%; }
+  29.17% { left:62.94%; }
+  33.33% { left:75.00%; }
+  37.50% { left:85.36%; }
+  41.67% { left:93.30%; }
+  45.83% { left:98.30%; }
+  50.00% { left:100.00%; }
+  54.17% { left:98.30%; }
+  58.33% { left:93.30%; }
+  62.50% { left:85.36%; }
+  66.67% { left:75.00%; }
+  70.83% { left:62.94%; }
+  75.00% { left:50.00%; }
+  79.17% { left:37.06%; }
+  83.33% { left:25.00%; }
+  87.50% { left:14.64%; }
+  91.67% { left:6.70%; }
+  95.83% { left:1.70%; }
+  100.00% { left:0.00%; }
 }
 .stamp .big .scanlabel { position:absolute; left:0; right:0; top:81.7%; transform:translateY(-50%); text-align:center;
   font-size:4.1cqw; font-weight:400; color:#1E5032; }
 .stamp.off .big .scan, .stamp.off .big .scanlabel { display:none; }
-@media (prefers-reduced-motion: reduce) { .stamp .big .scan i { animation:none; left:50%; } }
+@media (prefers-reduced-motion: reduce) { .stamp .big .scan i { animation:none; } .stamp .big .scan s { animation:none; left:50%; } }
 /* Timeoutsidorna (2026-12-23), som på stationen: rubrikens rader lika breda, texten mitt på skärmen. */
 .stamp.timeout { background:#3A2A0D; } .stamp.timeout .big { color:#FFC35C; }
 .stamp.timeout .big span.rows { position:absolute; inset:0; top:0; transform:none; display:flex; flex-direction:column;

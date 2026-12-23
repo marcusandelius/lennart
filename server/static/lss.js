@@ -866,7 +866,7 @@
       } else {
         key = "waiting"; cls = "waiting";
         // Skanner-linjen under texten, som på stationen (2026-12-23). em och small, så att span-reglerna inte gäller.
-        big = `<span>${esc(L.waiting1)}</span><em class="scan" aria-hidden="true"><i></i></em><small class="scanlabel">${esc(L.scanning)}</small><span>${esc(L.waiting2)}</span>`;
+        big = `<span>${esc(L.waiting1)}</span><em class="scan" aria-hidden="true"><b><i></i></b><s></s></em><small class="scanlabel">${esc(L.scanning)}</small><span>${esc(L.waiting2)}</span>`;
         // Senaste besöket, kort: utan nöten (Marcus, 2026-12-01). Nekade behåller ärendenumret.
         sub = e ? `${L.latest} ${ago(now - e.t, e.t)} · ${e.kind === "denied" ? eventText(e) : L.ev_seen}` : L.none_yet;
       }
