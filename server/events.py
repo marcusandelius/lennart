@@ -117,7 +117,7 @@ REPORTS = {
         ],
         "granted": "Kl. {time} identifierades Lennart. Luckan öppnades och en hasselnöt delades ut. Allt enligt protokollet.",
         "cooldown": "Kl. {time} identifierades Lennart, bara en kort stund efter förra nöten. Han släpptes in, men spärrtiden gäller även honom. Ingen ny nöt.",
-        "daylimit": "Kl. {time} identifierades Lennart. Dagens nötter är slut. ACCESS GRANTED, men ingen nöt. Ett hårt men rättvist beslut.",
+        "daylimit": "Kl. {time} identifierades Lennart. Timeout: dagens nötter är slut. Luckan öppnades så att han fick se den tomma skålen. Ett hårt men rättvist beslut.",
         "no_dispense": "Kl. {time} identifierades Lennart. Utmatningen var inte inställd, så ingen nöt kom ut. Teknikavdelningen är underrättad.",
     },
     "en": {
@@ -129,7 +129,7 @@ REPORTS = {
         ],
         "granted": "At {time}, Lennart was identified. The hatch opened and one hazelnut was dispensed. All according to protocol.",
         "cooldown": "At {time}, Lennart was identified, shortly after his last nut. He was let in, but the cooldown applies to him too. No new nut.",
-        "daylimit": "At {time}, Lennart was identified. Today's nuts are gone. ACCESS GRANTED, but no nut. Harsh but fair.",
+        "daylimit": "At {time}, Lennart was identified. Timeout: today's nuts are gone. The hatch opened so he could see the empty bowl. Harsh but fair.",
         "no_dispense": "At {time}, Lennart was identified. The dispenser was not set up, so no nut came out. Engineering has been notified.",
     },
 }

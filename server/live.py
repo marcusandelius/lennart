@@ -104,10 +104,10 @@ DEFAULTS = {
     "guard_open_s": 30,        # minst så länge (30 s sedan 2026-12-19; förut en fast tid, 20 s)
     "guard_gone_s": 5,         # stängs när Lennart inte synts så här länge
     "guard_max_open_s": 180,   # stängs ändå efter så här länge
-    "settings_rev": 4,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
+    "settings_rev": 5,         # vilka engångsändringar av sparade inställningar som är gjorda, se tolerant()
     "guard_denied_s": 15,      # så länge ACCESS DENIED visas
     "guard_cooldown_s": 60,    # spärrtid mellan två nötter [provas fram]
-    "guard_max_per_day": 20,   # högst så många nötter per dygn [provas fram]
+    "guard_max_per_day": 18,   # nötter per dag innan timeouten (Marcus 2026-12-23: 18 till att börja med)
     # Hur ekorren känns igen (pi/guard.py, pi/detect.py). "topp": bara modellens högsta klass i varje ruta
     # räknas, som från början. "ekorrpoang": ekorrens egen poäng räknas även när en annan klass (ofta katt) vinner.
     # "ekorrkoll": som ekorrpoäng, plus en andra bedömning med MobileNetV2. Standard sedan 2026-11-29 (Marcus).
@@ -173,7 +173,7 @@ DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_pe
 
 SERVOS = ("doser", "lucka")
 TEST_S = 3                      # så länge servona rör sig vid ett test från statussidan
-FLASH_SCREENS = ("granted", "denied")
+FLASH_SCREENS = ("granted", "denied", "timeout")   # timeout: de tre timeoutsidorna (2026-12-23)
 FLASH_S = (2, 30)               # så länge ACCESS-bilden får visas, i sekunder
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 MAX_ADMIN_VIEWERS = 3       # adminvyns kamerabild räknas för sig och fungerar även när livebilden är av
@@ -270,6 +270,10 @@ def tolerant(saved: dict) -> tuple[dict, list[str]]:
         # så att den inte stängs på hans tassar om kameran tappar honom. Bara om det tidigare standardvärdet 20 s
         # gällde, så att en egen inställning aldrig skrivs över.
         result["guard_open_s"] = 30
+    if rev < 5:
+        # 2026-12-23: timeouten efter dagens nötter (Marcus: "börja med en limit på 18 nötter"). Marcus bad
+        # uttryckligen om 18, så den sparade gränsen (50) byts en gång. Ändras den i adminvyn efter det står den kvar.
+        result["guard_max_per_day"] = 18
     result["settings_rev"] = DEFAULTS["settings_rev"]
     return result, reset
 
@@ -347,7 +351,7 @@ def validate_command(cmd: dict, values: dict) -> dict:
             raise ValueError("Bara luckan kan svepas. Plockskivan testas med Testa utmatning.")
         return {"action": action, "servo": cmd["servo"], "seconds": TEST_S}
     if action == "display_flash":
-        # Visa ACCESS GRANTED eller ACCESS DENIED en kort stund, sedan tillbaka till det vanliga läget.
+        # Visa ACCESS GRANTED, ACCESS DENIED eller timeoutsidorna en kort stund, sedan tillbaka till det vanliga läget.
         if cmd.get("screen") not in FLASH_SCREENS:
             raise ValueError("Okänd skärmbild")
         out = {"action": "display_flash", "screen": cmd["screen"]}

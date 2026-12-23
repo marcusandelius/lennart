@@ -15,6 +15,10 @@ VÄNTAR PÅ BESÖKARE…, och modellen i detect.py tittar på kamerabilden ungef
   varit stilla i guard_gone_s sekunder. Det är bara en givare i öppningen som helt kan hindra att luckan
   stängs på hans tassar.
   Sedan VÄNTAR PÅ BESÖKARE… igen.
+- **Timeout** (2026-12-23, Marcus): när dagens nötter är utdelade (guard_max_per_day, "Nötter per dag innan
+  timeout") öppnas luckan ändå när Lennart känns igen, med samma regler för när den stängs, så att han ser att
+  skålen är tom. Ingen nöt matas ut, och skärmen visar timeoutsidorna (timeout_screen i main.py) i stället för
+  ACCESS GRANTED. Räkningen sparas på stationen (nuts_today.json) och börjar om vid midnatt, inte vid omstart.
 - **Fågel eller annat djur** i två av de tre senaste tittarna: ACCESS DENIED en stund (guard_denied_s, 15 s),
   sedan VÄNTAR PÅ BESÖKARE… igen.
 - **Människa:** ingenting händer. Syns en ekorre samtidigt räknas det ändå som en ekorre
@@ -32,9 +36,13 @@ maxantal skyddar mot för många nötter. Kommandona för luckan och utmatningen
 servern (guard_commands i server/live.py), så de följer inställningarna i adminvyn.
 """
 
+import json
+import os
 import threading
 import time
 from collections import deque
+
+from settings_backup import STATE_DIR
 
 INTERVAL_S = 1.0    # så ofta modellen tittar
 CONFIRM = 2         # så många av de senaste WINDOW tittarna som måste se samma sak
@@ -42,6 +50,7 @@ WINDOW = 3          # två av tre (Marcus 2026-11-29). Förut två i rad.
 CAM2_HOLD_S = 6.0   # så länge en titt från kamera 2 räknas (bilden därifrån kommer fram några sekunder sent)
 SQ_LOOK_HOLD_S = 4.0  # en ekorre i kamera 1 så här nyss: den bilden används i loggen även om kamera 2 avgjorde
 PERSON_THRESHOLD = 0.45  # syns en människa så här säkert blir det ingen ACCESS DENIED
+TIMEOUT_SHOW_S = 12  # timeoutsidorna utan lucka: alla tre sidorna en gång (4 s var)
 CLOSE_MARGIN_S = 4  # luckan stängs långsamt; så länge till visas ACCESS GRANTED efter att den börjat stängas
 # Luckan efter en nöt (2026-12-19), standardvärden om servern inte skickat inställningarna:
 OPEN_MIN_S = 30     # guard_open_s: minst så länge, så att luckan inte stängs på hans tassar om kameran tappar honom
@@ -51,6 +60,8 @@ OPEN_MAX_S = 180    # guard_max_open_s: efter så här länge räcker det att de
 # ekorre som känns igen igen utan ny nöt, blir en händelse i stället för en var tjugonde sekund.
 # Varje nöt som matas ut blir alltid en egen händelse.
 EVENT_GAP_S = 120
+# Dagens nötter, så att timeouten håller även när stationen startar om (varje deploy startar om den).
+COUNT_PATH = STATE_DIR / "nuts_today.json"
 
 
 def _share_box(raw) -> list[float] | None:
@@ -99,6 +110,7 @@ class Guard:
         self.last_feed = -1e9
         self.fed_today = 0
         self.today = time.strftime("%Y-%m-%d")
+        self._load_count()
         self.last_event = ""
         self.seconds_per_look = None
         self.model_name = None
@@ -171,7 +183,7 @@ class Guard:
             parts.append(f"nekade tittar från kamera 2: {self.cam2_other_used}")
         if self.door:
             parts.append(f"luckan öppen sedan {time.monotonic() - self.door['opened']:.0f} s")
-        parts.append(f"nötter i dag {self.fed_today} av {self.device.get('guard_max_per_day', 20)}")
+        parts.append(f"nötter i dag {self.fed_today} av {self.limit}" + (" (timeout)" if self.fed_today >= self.limit else ""))
         if self.last_event:
             parts.append(f"senast: {self.last_event}")
         return " · ".join(parts)
@@ -192,6 +204,28 @@ class Guard:
         except Exception as e:
             print(f"Vakten: händelsen kunde inte skickas vidare: {type(e).__name__}: {e}", flush=True)
 
+    def _load_count(self) -> None:
+        try:
+            saved = json.loads(COUNT_PATH.read_text())
+            if saved.get("day") == self.today:
+                self.fed_today = max(0, int(saved.get("fed", 0)))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+
+    def _count_nut(self) -> None:
+        self.fed_today += 1
+        try:
+            COUNT_PATH.parent.mkdir(parents=True, exist_ok=True)
+            tmp = COUNT_PATH.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"day": self.today, "fed": self.fed_today}))
+            os.replace(tmp, COUNT_PATH)
+        except OSError as e:
+            print(f"Vakten: dagens nötter kunde inte sparas: {type(e).__name__}: {e}", flush=True)
+
+    @property
+    def limit(self) -> int:
+        return self.device.get("guard_max_per_day", 18)
+
     def _granted(self, score: float, item: dict | None = None, look: tuple | None = None) -> None:
         now = time.monotonic()
         today = time.strftime("%Y-%m-%d")
@@ -203,6 +237,9 @@ class Guard:
         if self.door is not None:
             self._granted_while_open(score, item, look, cmds, now, clock)
             return
+        if self.fed_today >= self.limit:
+            self._timeout(score, item, look, cmds, now, clock)
+            return
         if now - self.last_feed < self.device.get("guard_cooldown_s", 60):
             # Lennart igen inom spärrtiden: han känns igen, men får ingen ny nöt.
             self.flash("granted", 5)
@@ -210,17 +247,11 @@ class Guard:
             self.last_event = f"ekorre {score:.2f} kl. {clock}, ingen nöt (spärrtid)"
             self._event("granted", item, look, False, "cooldown")
             return
-        if self.fed_today >= self.device.get("guard_max_per_day", 20):
-            self.flash("granted", 5)
-            self.busy_until = now + 5
-            self.last_event = f"ekorre {score:.2f} kl. {clock}, ingen nöt (dygnets nötter är slut)"
-            self._event("granted", item, look, False, "daylimit")
-            return
         if cmds.get("open"):
             self.servo.submit(cmds["open"])
         if cmds.get("dispense"):
             self.servo.submit(cmds["dispense"])
-            self.fed_today += 1
+            self._count_nut()
             self.last_feed = now
         if cmds.get("open") and cmds.get("close"):
             # Luckan står öppen så länge Lennart syns (_door_tick). Vakten fortsätter titta under tiden.
@@ -243,14 +274,32 @@ class Guard:
         Inom spärrtiden händer ingenting, och skärmen visar redan ACCESS GRANTED."""
         if now - self.last_feed < self.device.get("guard_cooldown_s", 60) or not cmds.get("dispense"):
             return
-        if self.fed_today >= self.device.get("guard_max_per_day", 20):
+        if self.door.get("timeout") or self.fed_today >= self.limit:
             return
         self.servo.submit(cmds["dispense"])
-        self.fed_today += 1
+        self._count_nut()
         self.last_feed = now
         self.last_event = f"ekorre {score:.2f} kl. {clock}, en nöt till (luckan står öppen)"
         self._event("granted", item, look, True)
         print(f"Vakten: ekorre ({score:.2f}), luckan står öppen, en nöt till", flush=True)
+
+    def _timeout(self, score: float, item, look, cmds: dict, now: float, clock: str) -> None:
+        """Dagens nötter är utdelade: luckan öppnas ändå, så att Lennart ser att skålen är tom, men ingen nöt
+        matas ut. Skärmen visar timeoutsidorna. Luckan stängs med samma regler som annars (_door_tick)."""
+        if cmds.get("open") and cmds.get("close"):
+            self.servo.submit(cmds["open"])
+            self.door = {"opened": now, "close": cmds["close"], "timeout": True}
+            self.seen_at = now
+            self.flash("timeout", self._door_limits()[2] + CLOSE_MARGIN_S)   # kortas när luckan stängs
+            self.busy_until = now
+            what = "luckan öppen så att han ser den tomma skålen"
+        else:
+            self.flash("timeout", TIMEOUT_SHOW_S)
+            self.busy_until = now + TIMEOUT_SHOW_S
+            what = "luckan rördes inte (dess lägen är inte sparade)"
+        self.last_event = f"ekorre {score:.2f} kl. {clock}, timeout ({self.fed_today}/{self.limit} nötter), {what}"
+        self._event("granted", item, look, False, "daylimit")
+        print(f"Vakten: ekorre ({score:.2f}), timeout, {self.fed_today}/{self.limit} nötter, {what}", flush=True)
 
     def _door_limits(self) -> tuple[float, float, float]:
         """(minst öppen, stängs när Lennart varit borta så här länge, högst öppen) i sekunder."""
@@ -285,7 +334,8 @@ class Guard:
         if door is None:
             return
         self.servo.submit(door["close"])
-        self.flash("granted", CLOSE_MARGIN_S)     # ACCESS GRANTED medan luckan stängs, sedan VÄNTAR PÅ BESÖKARE…
+        # ACCESS GRANTED (eller timeoutsidorna) medan luckan stängs, sedan VÄNTAR PÅ BESÖKARE…
+        self.flash("timeout" if door.get("timeout") else "granted", CLOSE_MARGIN_S)
         self.busy_until = time.monotonic() + CLOSE_MARGIN_S
         self.recent.clear()
         self.last_event += f", luckan stängd efter {time.monotonic() - door['opened']:.0f} s"

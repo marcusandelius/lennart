@@ -78,6 +78,7 @@
   }
   function eventText(e) {
     if (e.kind === "denied") return fmt(L.ev_denied, { who: e.who[lang], no: no4(e.no) });
+    if (e.reason === "daylimit") return L.ev_timeout;
     return e.nut ? L.ev_nut : L.ev_nonut;
   }
 
@@ -827,7 +828,20 @@
 
     // ---------- stämpeln, briefingen och dagens läge ----------
     let today = null, stampKey = null;
-    const SHOW_S = { granted: 20, denied: 15 };   // som skärmen på stationen
+    const SHOW_S = { granted: 20, denied: 15, timeout: 30 };   // som skärmen på stationen
+    // Timeoutsidorna, som timeout_screen() i pi/main.py: tre sidor, fyra sekunder var, rubrikens rader lika breda
+    // (bredden i tecken, Liberation Mono har samma bredd på alla tecken) och texten mitt på skärmen.
+    function timeoutStamp(page) {
+      const fed = today.nuts, max = Math.max(today.nuts, today.max || 0);
+      const pages = [[[L.to_a, L.to_b], []], [[`${fed}/${max}`, L.to_nuts], [L.to_given]], [[L.to_bowl, L.to_empty], [L.to_see]]];
+      const [big, sub] = pages[page];
+      const shortest = Math.min(...big.map(t => t.length));
+      const share = Math.min(236 / 320, 0.6 * 46 * shortest / 320);   // radernas bredd som andel av skärmen
+      const rows = big.map(t => `<span style="font-size:${(share * 100 / (0.6 * t.length)).toFixed(2)}cqw">${esc(t)}</span>`)
+        .concat(sub.map(t => `<span class="s">${esc(t)}</span>`));
+      const dots = [0, 1, 2].map(k => `<i${k === page ? ' class="on"' : ""}></i>`).join("");
+      return `<span class="rows">${rows.join("")}</span><span class="dots">${dots}</span>`;
+    }
     function tick() {
       if (!today) return;
       const now = Date.now() / 1000 + clockOffset;
@@ -835,7 +849,12 @@
       const seen = watching && mode === "hls" && msg.hidden ? shownTime() + 0.5 : now;
       const e = today.last;
       let key, cls, big, sub;
-      if (e && e.t <= seen && seen - e.t < SHOW_S[e.kind]) {
+      if (e && e.reason === "daylimit" && e.kind === "granted" && e.t <= seen && seen - e.t < SHOW_S.timeout) {
+        const page = Math.floor((seen - e.t) / 4) % 3;
+        key = `timeout:${e.id}:${page}`; cls = "timeout";
+        big = timeoutStamp(page);
+        sub = `${clock(e.t)} · ${eventText(e)}`;
+      } else if (e && e.t <= seen && seen - e.t < SHOW_S[e.kind]) {
         key = `${e.kind}:${e.id}`; cls = e.kind;
         big = `<span>ACCESS</span><span>${e.kind === "granted" ? "GRANTED" : "DENIED"}</span>`;
         sub = `${clock(e.t)} · ${eventText(e)}`;

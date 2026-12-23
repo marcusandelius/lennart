@@ -254,6 +254,7 @@
   .flashrow { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
   .flashrow button { font-size:.92rem !important; padding:.75rem .4rem !important; }
   button.flash-granted { background:var(--green-bg); color:var(--green); border:1px solid var(--green); }
+  button.flash-timeout { background:#3a2a0d; color:#FFC35C; border:1px solid #FFC35C; }
   button.denied { background:var(--red-bg) !important; color:var(--red) !important; border:1px solid var(--red); }
   button.granted { background:var(--green) !important; color:#04140a !important; }
   .todaystats { display:grid; grid-template-columns:repeat(3, 1fr); gap:.5rem; margin:.3rem 0 .8rem; }
@@ -333,8 +334,9 @@
             <div class="flashrow">
               <button type="button" class="flash-granted" data-cmd='{"action":"display_flash","screen":"granted","seconds":8}' data-label="ACCESS GRANTED">ACCESS GRANTED</button>
               <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
+              <button type="button" class="flash-timeout" data-cmd='{"action":"display_flash","screen":"timeout","seconds":12}' data-label="Timeout" style="grid-column:1 / -1">TIMEOUT</button>
             </div>
-            <p class="hint" style="margin:-.2rem 0 0">Visar bara bilden på stationens skärm i 8 sekunder. Inget servo rör sig.</p>
+            <p class="hint" style="margin:-.2rem 0 0">Visar bara bilden på stationens skärm, ACCESS-bilderna i 8 sekunder och timeoutens tre sidor i 12. Inget servo rör sig.</p>
             <div class="testrec">
               <b>Testklipp</b>
               <div class="seg" role="radiogroup" aria-label="Testklippets längd">
@@ -505,8 +507,8 @@
             <div><span class="inline"><input type="number" id="guard_cooldown_s" data-key="guard_cooldown_s" data-label="Spärrtiden" step="10"><span class="unit">sekunder</span></span><p class="hint">Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut.</p></div>
           </div>
           <div class="field">
-            <label for="guard_max_per_day">Högst per dygn</label>
-            <div><span class="inline"><input type="number" id="guard_max_per_day" data-key="guard_max_per_day" data-label="Högsta antal nötter per dygn"><span class="unit">nötter</span></span><p class="hint">Skydd mot för mycket mat. Räkningen börjar om vid midnatt och när stationen startar om.</p></div>
+            <label for="guard_max_per_day">Nötter per dag innan timeout</label>
+            <div><span class="inline"><input type="number" id="guard_max_per_day" data-key="guard_max_per_day" data-label="Nötter per dag innan timeout"><span class="unit">nötter</span></span><p class="hint">När så många nötter är utdelade går timeouten igång: luckan öppnas fortfarande när Lennart känns igen, så att han ser att skålen är tom, men ingen nöt matas ut. Skärmen visar INGA FLER NÖTTER IDAG. Räkningen sparas på stationen och börjar om vid midnatt, inte när stationen startar om.</p></div>
           </div>
       </div>
       <div class="card">

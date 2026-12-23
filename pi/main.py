@@ -137,6 +137,52 @@ def access_screen(mode: str) -> np.ndarray:
     return np.asarray(img)
 
 
+# Timeoutsidorna (2026-12-23, Marcus): när dagens nötter är slut. Bärnstensgult, så att de skiljer sig från
+# ACCESS GRANTED (grönt) och ACCESS DENIED (rött). Tre sidor som byts var fjärde sekund. Rubrikens rader är
+# lika breda på varje sida, korta ord gör raderna smalare i stället för större, och texten står mitt på skärmen.
+# Prickarna längst ner visar vilken sida som syns. Förhandsvisningarna godkändes av Marcus i chatten.
+TIMEOUT_PAGE_S = 4
+TIMEOUT_COLORS = ("#3a2a0d", "#FFC35C", "#c99a48", "#6b5020")   # bakgrund, rubrik, undertext, släckt prick
+TIMEOUT_WIDTH = 236          # rubrikradernas bredd i px (bläcket)
+TIMEOUT_MAX_SIZE = 46        # ingen rubrikrad större än så
+
+
+def timeout_pages(fed: int, limit: int) -> list[tuple[tuple[str, ...], tuple[str, ...]]]:
+    """(rubrikens rader, undertextens rader) för de tre sidorna."""
+    return [(("INGA FLER", "NÖTTER IDAG"), ()),
+            ((f"{fed}/{max(fed, limit)}", "NÖTTER"), ("utdelade idag",)),
+            (("SKÅLEN", "ÄR TOM"), ("Se själv!",))]
+
+
+def timeout_screen(page: int, fed: int, limit: int) -> np.ndarray:
+    background, color, dim, off = TIMEOUT_COLORS
+    big, sub = timeout_pages(fed, limit)[page % 3]
+    img = Image.new("RGB", (WIDTH, HEIGHT), background)
+    draw = ImageDraw.Draw(img)
+
+    def ink_width(text: str, font) -> float:
+        left, _, right, _ = draw.textbbox((0, 0), text, font=font, anchor="ls")
+        return right - left or 1
+
+    ref = trailer_font(100, True)
+    width = min(TIMEOUT_WIDTH, min(ink_width(t, ref) for t in big) * TIMEOUT_MAX_SIZE / 100)
+    rows = [(t, trailer_font(100 * width / ink_width(t, ref), True), color) for t in big]
+    rows += [(t, trailer_font(22, False), dim) for t in sub]
+    gaps = [12] * (len(big) - 1) + ([18] if sub else []) + [10] * max(0, len(sub) - 1)
+    # Höjden räknas på radernas eget bläck, så att prickarna på Ö och Ä och ringen på Å inte krockar.
+    inks = [draw.textbbox((0, 0), t, font=f, anchor="ls") for t, f, _ in rows]
+    total = sum(b[3] - b[1] for b in inks) + sum(gaps)
+    y = (HEIGHT - total) / 2
+    for k, ((text, font, fill), box) in enumerate(zip(rows, inks)):
+        y -= box[1]
+        draw.text((WIDTH / 2, y), text, font=font, fill=fill, anchor="ms")
+        y += box[3] + (gaps[k] if k < len(gaps) else 0)
+    for k in range(3):
+        x = WIDTH / 2 + (k - 1) * 14
+        draw.ellipse((x - 3, 217, x + 3, 223), fill=color if k == page % 3 else off)
+    return np.asarray(img)
+
+
 def rotate(rgb: np.ndarray, degrees: int) -> np.ndarray:
     """Vrid bilden medsols i steg om 90°. np.rot90 vrider motsols, därav minustecknet."""
     turns = (degrees // 90) % 4
@@ -199,7 +245,7 @@ def main() -> int:
     # Skärmkommandon från adminvyn utförs i huvudslingan, som är den enda tråden som pratar
     # med skärmen. Annars kunde en omstart krocka med en bild som håller på att skickas.
     # "flash" är en ACCESS-bild som visas en kort stund (från statussidan), och "flash_until" när den slutar.
-    display_requests = {"restart": False, "flash": None, "flash_until": 0.0}
+    display_requests = {"restart": False, "flash": None, "flash_until": 0.0, "flash_from": 0.0}
     demo = DemoMode()
 
     # Efter varje servokommando skickas en rapport direkt, så att adminvyn ser resultatet.
@@ -212,8 +258,10 @@ def main() -> int:
 
     def flash(screen: str, seconds: float) -> None:
         """Visa en ACCESS-bild en stund. Används av adminvyn, statussidan och vakten."""
-        if screen in ACCESS_SCREENS:
+        if screen in ACCESS_SCREENS or screen == "timeout":
             # Sluttiden sätts först, så att huvudslingan aldrig ser bilden med en gammal sluttid.
+            if display_requests["flash"] != screen:
+                display_requests["flash_from"] = time.monotonic()   # timeoutsidorna börjar på första sidan
             display_requests["flash_until"] = time.monotonic() + seconds
             display_requests["flash"] = screen
 
@@ -361,7 +409,10 @@ def main() -> int:
             mode = display_requests["flash"]  # en ACCESS-bild från statussidan går före allt annat en stund
         else:
             display_requests["flash"] = None
-        show_camera = display is not None and mode not in ACCESS_SCREENS
+        show_camera = display is not None and mode not in ACCESS_SCREENS and mode != "timeout"
+        # Timeoutsidorna byts var fjärde sekund: varje sida är en egen skärmbild, med glitch emellan.
+        page = int((now - display_requests["flash_from"]) // TIMEOUT_PAGE_S) % 3
+        screen_key = f"timeout:{page}" if mode == "timeout" else mode
         if display is not None:
             # SPI-hastigheten väljs i adminvyn (i MHz). LCD_SPI_HZ i .env gäller tills servern svarat.
             wanted_hz = int(device.get("lcd_spi_mhz", display.speed_hz / 1e6) * 1_000_000)
@@ -387,9 +438,13 @@ def main() -> int:
             if changed or restart:
                 shown = None  # skicka ACCESS-bilden igen, i den nya hastigheten eller efter omstarten
                 threading.Thread(target=heartbeat.send_once, daemon=True).start()  # adminvyn ser ändringen direkt
-        if display is not None and not show_camera and shown != mode:
-            show(access_screen(mode), transition=shown is not None)
-            shown = mode
+        if display is not None and not show_camera and shown != screen_key:
+            if mode == "timeout":
+                img = timeout_screen(page, guard.fed_today, guard.limit)
+            else:
+                img = access_screen(mode)
+            show(img, transition=shown is not None)
+            shown = screen_key
         if camera is None and now - camera_tried > CAMERA_RETRY_S:
             camera_tried = now
             try:

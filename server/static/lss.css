@@ -161,6 +161,15 @@ button { font:inherit; color:inherit; }
 .stamp.waiting .big span { font-size:7.3cqw; text-shadow:0 0 .1em rgba(63,143,95,.6); }
 .stamp.waiting .big span:first-child { top:41.5%; }
 .stamp.waiting .big span:last-child { top:55.2%; }
+/* Timeoutsidorna (2026-12-23), som på stationen: rubrikens rader lika breda, texten mitt på skärmen. */
+.stamp.timeout { background:#3A2A0D; } .stamp.timeout .big { color:#FFC35C; }
+.stamp.timeout .big span.rows { position:absolute; inset:0; top:0; transform:none; display:flex; flex-direction:column;
+  justify-content:center; align-items:center; gap:.9cqw; font-size:inherit; text-shadow:none; }
+.stamp.timeout .big span.rows span { position:static; transform:none; line-height:1.02; text-shadow:0 0 .12em currentColor; }
+.stamp.timeout .big span.rows span.s { font-size:6.9cqw; font-weight:400; color:#C99A48; margin-top:2cqw; text-shadow:none; }
+.stamp.timeout .big span.dots { top:auto; bottom:6.5%; transform:none; display:flex; justify-content:center; gap:2.5cqw; text-shadow:none; }
+.stamp.timeout .big span.dots i { width:1.9cqw; height:1.9cqw; border-radius:50%; background:#6B5020; }
+.stamp.timeout .big span.dots i.on { background:#FFC35C; }
 .stamp.off { background:#0b0f0c; } .stamp.off .big { color:#5d7566; } .stamp.off .big span { text-shadow:none; }
 .screenbox .sub { margin:0; font-family:var(--mono); font-size:.86rem; color:var(--text); }
 /* Glitchen liknar stationens (pi/glitch.py): förskjutna band, rött och blått som glider isär och
