@@ -41,6 +41,10 @@ KEEP_SEGMENTS = 300            # 10 minuter med bitar på 2 s
 # Uppmätt 2026-11-30 på tre besök (rörelsen i båda kamerorna jämförd): 4,6–5,0 s. Används för klippen
 # (shot i segments()), händelsevideon (eventvideo.py) och livevyn (CAM2_LAG_S i static/lss.js).
 CAM2_LAG_S = 4.8
+# ffmpeg sätter inte klockslaget när biten är klar, utan räknar fram det: klockan när strömmen började plus
+# bitarnas längd. Det kan glida. 2026-12-23 låg klockslagen 11 s före verkligheten efter åtta timmar i samma
+# ström, så kamera 2 kom 11 s efter kamera 1 i varje besök. Därför används nu när biten skrevs klart (filens
+# ändringstid), om den är tidigare än ffmpegs klockslag. Se segments().
 LIVE_SEGMENTS = 6              # så många bitar står i spellistan för livebilden
 MAX_CHUNK = 4 * 1024 * 1024
 STALE_S = 15                   # ingen bit på så här länge = kamera 2 räknas som frånkopplad
@@ -415,7 +419,16 @@ class Cam2:
             elif line and not line.startswith("#"):
                 if dur:
                     start = pdt if pdt is not None else (out[-1]["start"] + out[-1]["dur"] if out else time.time())
-                    # start: klockslaget i listan. shot: ungefär när bilden i bitens början togs.
+                    # Klockslaget i listan kan ligga före verkligheten (se CAM2_LAG_S). När biten skrevs klart
+                    # går före. Ligger ffmpegs klockslag tidigare, till exempel när bitar kommit fram i en klump
+                    # efter ett nätavbrott, gäller det.
+                    try:
+                        start = min(start, (self.hls / line.strip()).stat().st_mtime)
+                    except OSError:
+                        pass
+                    if out:
+                        start = max(start, out[-1]["start"] + 0.1)   # klockslagen får aldrig gå bakåt
+                    # start: ungefär när biten blev klar. shot: ungefär när bilden i bitens början togs.
                     out.append({"name": line.strip(), "dur": dur, "start": start, "shot": start - CAM2_LAG_S})
                 pdt, dur = None, None
         return out
@@ -441,8 +454,14 @@ class Cam2:
         if not segs:
             return None
         tail = segs[-LIVE_SEGMENTS:]
+        # Samma klockslag som segments(), så att livevyn håller kamerorna i takt även när ffmpegs klockslag glidit.
+        starts = {seg["name"]: seg["start"] for seg in self.segments()[-LIVE_SEGMENTS:]}
         out = header + [f"#EXT-X-MEDIA-SEQUENCE:{media_seq + len(segs) - len(tail)}"]
         for seg in tail:
+            start = starts.get(seg[-1].rsplit("/", 1)[-1])
+            if start is not None:
+                when = datetime.fromtimestamp(start, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+                seg = [f"#EXT-X-PROGRAM-DATE-TIME:{when}" if line.startswith("#EXT-X-PROGRAM-DATE-TIME:") else line for line in seg]
             out += seg
         return "\n".join(out) + "\n"
 

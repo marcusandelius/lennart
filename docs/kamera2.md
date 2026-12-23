@@ -70,6 +70,14 @@ Stationen sparar varje klipp på Pi:n och laddar sedan upp dem ett i taget till 
 
 Provat med en låtsad uppladdning i en tillfällig klippmapp. Samma dag gick stationens uppkoppling ner flera gånger (namnuppslagningen av lennart.cam misslyckades, livebilden stannade i upp till fem minuter). Efter att Marcus flyttat routern tog uppladdningen av livebilden 11–12 % av realtid i stället för 50–134 %, och inga bitar kastades.
 
+## Kamera 2 i takt med kamera 1 (rättat 2026-12-23)
+
+Besöken 23 december visade kamera 2 cirka 11 s efter kamera 1 (till exempel besök 0358). Rörelsen i båda klippen jämfördes bild för bild, och förskjutningen var 11,0 s i varje besök den förmiddagen. Den 19 och 21 december var den under 1 s.
+
+Orsaken var klockslagen i kamera 2:s HLS-lista. ffmpeg räknar fram dem från när strömmen började plus bitarnas längd, i stället för att läsa klockan när biten är klar. Efter åtta timmar i samma ström låg klockslagen cirka 11 s före verkligheten: en ny bit dök upp i listan 11 s innan dess klockslag. Klippen klipps ut efter klockslagen, så de fick bilder från 11 s senare än kamera 1.
+
+Nu används när biten skrevs klart (filens ändringstid), om den är tidigare än ffmpegs klockslag (`segments()` i `server/cam2.py`). Livevyn får samma klockslag (`live_playlist()`). `CAM2_LAG_S` (4,8 s) gäller som förut: med en ny bit klar vid tid T togs bilden i bitens början ungefär vid T − 4,8 s. Det stämmer med mätningen 23 december (4,5 s). Besök som redan sparats ändras inte av rättelsen.
+
 ## Lägg in ett nekat besök i efterhand (2026-12-09)
 
 Har vakten missat ett djur går det att lägga in besöket i loggen i efterhand. Pausa klippet där djuret syns tydligt, välj djuret i rullistan och tryck **Lägg in som ACCESS DENIED** (`server/efterhand.py`). Rullistan har Skata, Kråka, Korp, Nötskrika, Duva, Sparv, Annan fågel, Katt och Annat djur. Den börjar på klippets märkning (Skata, Annan fågel eller Annat djur), annars Skata. Servern gör då följande:
