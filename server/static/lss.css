@@ -343,7 +343,10 @@ button { font:inherit; color:inherit; }
 .more { margin-top:1rem; }
 
 /* ---------- rapporten ---------- */
-.case { max-width:760px; margin:0 auto; padding-top:1rem; }
+/* Besöksrapporten var 760 px bred. Sedan 2026-12-23 bredare, så att klippet tar mer plats (Marcus): upp till 1080 px,
+   men inte bredare än att videon ryms på skärmens höjd, och aldrig smalare än förut. Texten under hålls läsbar. */
+.case { max-width:max(760px, min(1080px, calc((100vh - 15rem) * 16 / 9 + 3rem))); margin:0 auto; padding-top:1rem; }
+.case .report, .case .paper .note { max-width:52rem; }
 .case .back { display:inline-flex; align-items:center; gap:.4rem; min-height:44px; font-family:var(--mono); font-size:.85rem; text-decoration:none; }
 .paper {
   margin-top:.4rem; background:var(--paper); color:var(--paper-ink); border-radius:6px; padding:1rem 1rem 1.2rem;
