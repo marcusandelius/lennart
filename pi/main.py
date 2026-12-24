@@ -209,7 +209,9 @@ def timeout_screen(page: int, fed: int, limit: int) -> np.ndarray:
 
     ref = trailer_font(100, True)
     width = min(TIMEOUT_WIDTH, min(ink_width(t, ref) for t in big) * TIMEOUT_MAX_SIZE / 100)
-    rows = [(t, trailer_font(100 * width / ink_width(t, ref), True), color) for t in big]
+    # Hela pixlar: Pillow på Pi:n (9.4) tar bara heltal som teckenstorlek. Decimaler kraschade programmet
+    # vid första timeouten 2026-12-24, eftersom datorn där förhandsvisningarna gjordes har en nyare Pillow.
+    rows = [(t, trailer_font(max(8, round(100 * width / ink_width(t, ref))), True), color) for t in big]
     rows += [(t, trailer_font(22, False), dim) for t in sub]
     gaps = [12] * (len(big) - 1) + ([18] if sub else []) + [10] * max(0, len(sub) - 1)
     # Höjden räknas på radernas eget bläck, så att prickarna på Ö och Ä och ringen på Å inte krockar.
@@ -484,10 +486,13 @@ def main() -> int:
                 shown = None  # skicka ACCESS-bilden igen, i den nya hastigheten eller efter omstarten
                 threading.Thread(target=heartbeat.send_once, daemon=True).start()  # adminvyn ser ändringen direkt
         if display is not None and not show_camera and shown != screen_key:
-            if mode == "timeout":
-                img = timeout_screen(page, guard.fed_today, guard.limit)
-            else:
-                img = access_screen(mode)
+            try:
+                img = timeout_screen(page, guard.fed_today, guard.limit) if mode == "timeout" else access_screen(mode)
+            except Exception as e:
+                # En skärmbild som inte går att rita får aldrig stoppa slingan: kameran, videoströmmen och
+                # luckans rörelsemätning går i samma slinga (2026-12-24). ACCESS GRANTED visas i stället.
+                print(f"Skärmen: {screen_key} gick inte att rita: {type(e).__name__}: {e}", flush=True)
+                img = access_screen("granted")
             show(img, transition=shown is not None)
             shown = screen_key
         if display is not None and shown == "waiting" and now >= scan_next:

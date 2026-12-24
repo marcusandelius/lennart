@@ -62,6 +62,9 @@ OPEN_MAX_S = 180    # guard_max_open_s: efter så här länge räcker det att de
 EVENT_GAP_S = 120
 # Dagens nötter, så att timeouten håller även när stationen startar om (varje deploy startar om den).
 COUNT_PATH = STATE_DIR / "nuts_today.json"
+# Luckan öppen: finns filen när programmet startar stod luckan öppen när det slutade (krasch eller deploy).
+# Då stängs den med de vanliga reglerna i stället för att bli stående öppen (2026-12-24).
+DOOR_PATH = STATE_DIR / "door_open.json"
 
 
 def _share_box(raw) -> list[float] | None:
@@ -111,6 +114,11 @@ class Guard:
         self.fed_today = 0
         self.today = time.strftime("%Y-%m-%d")
         self._load_count()
+        if DOOR_PATH.exists():
+            # Stängningskommandot hämtas ur inställningarna när luckan ska stängas (_close).
+            self.door = {"opened": time.monotonic(), "close": None, "restored": True}
+            self.seen_at = time.monotonic()
+            print("Vakten: luckan stod öppen när programmet startade, den stängs med de vanliga reglerna", flush=True)
         self.last_event = ""
         self.seconds_per_look = None
         self.model_name = None
@@ -237,6 +245,17 @@ class Guard:
     def limit(self) -> int:
         return self.device.get("guard_max_per_day", 18)
 
+    def _set_door(self, door: dict | None) -> None:
+        self.door = door
+        try:
+            if door is None:
+                DOOR_PATH.unlink(missing_ok=True)
+            else:
+                DOOR_PATH.parent.mkdir(parents=True, exist_ok=True)
+                DOOR_PATH.write_text(json.dumps({"timeout": bool(door.get("timeout"))}))
+        except OSError as e:
+            print(f"Vakten: luckans läge kunde inte sparas: {type(e).__name__}: {e}", flush=True)
+
     def _granted(self, score: float, item: dict | None = None, look: tuple | None = None) -> None:
         now = time.monotonic()
         self._roll_day()
@@ -264,7 +283,7 @@ class Guard:
             self.last_feed = now
         if cmds.get("open") and cmds.get("close"):
             # Luckan står öppen så länge Lennart syns (_door_tick). Vakten fortsätter titta under tiden.
-            self.door = {"opened": now, "close": cmds["close"]}
+            self._set_door({"opened": now, "close": cmds["close"]})
             self.seen_at = now
             self.flash("granted", self._door_limits()[2] + CLOSE_MARGIN_S)   # kortas när luckan stängs
             self.busy_until = now
@@ -297,7 +316,7 @@ class Guard:
         matas ut. Skärmen visar timeoutsidorna. Luckan stängs med samma regler som annars (_door_tick)."""
         if cmds.get("open") and cmds.get("close"):
             self.servo.submit(cmds["open"])
-            self.door = {"opened": now, "close": cmds["close"], "timeout": True}
+            self._set_door({"opened": now, "close": cmds["close"], "timeout": True})
             self.seen_at = now
             self.flash("timeout", self._door_limits()[2] + CLOSE_MARGIN_S)   # kortas när luckan stängs
             self.busy_until = now
@@ -339,10 +358,15 @@ class Guard:
             self._close(f"öppen i {most:g} s, längsta tiden, och stilla i {gone_s:g} s")
 
     def _close(self, why: str) -> None:
-        door, self.door = self.door, None
+        door = self.door
         if door is None:
             return
-        self.servo.submit(door["close"])
+        close = door.get("close") or (self.device.get("guard_cmds") or {}).get("close")
+        if not close:
+            # Inställningarna har inte kommit än (strax efter start): luckan står kvar tills de finns.
+            return
+        self._set_door(None)
+        self.servo.submit(close)
         # ACCESS GRANTED (eller timeoutsidorna) medan luckan stängs, sedan VÄNTAR PÅ BESÖKARE…
         self.flash("timeout" if door.get("timeout") else "granted", CLOSE_MARGIN_S)
         self.busy_until = time.monotonic() + CLOSE_MARGIN_S
