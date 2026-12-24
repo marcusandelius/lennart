@@ -144,6 +144,9 @@ def report(e: dict, lang: str) -> str:
     return texts[e["reason"] or "granted"].format(**values)
 
 
+# Från 2026-12-24 00.00 svensk tid (23.00 UTC dagen före) har besöken dagens nötter (nuts). Gränsen var 18 hela dagen.
+NUTS_FROM, NUTS_FROM_LIMIT = 1798066800, 18
+
 # Kamera 2:s klockslag hade glidit 11 s (se EventStore). Från, till (Unix-tid för besöket) och sekunder.
 # 1797998400 = 2026-12-23 04.00 UTC, 1798027500 = 12.05 UTC (efter sista besöket före deployen, före den nya strömmen).
 CAM2_DRIFT_FIX = (1797998400, 1798027500, 11.0)
@@ -242,6 +245,23 @@ class EventStore:
         if drifted:
             self._save()
             print(f"Loggen: kamera 2 flyttad {CAM2_DRIFT_FIX[2]:g} s i {drifted} händelser (klockslagen hade glidit)", flush=True)
+        # 2026-12-24: dagens nötter per besök (nuts) skickas av stationen från och med i dag. Besöken i dag före det
+        # får siffran räknad ur loggen, med gränsen som gällde hela dagen (18). Äldre dagar visas som förut.
+        filled, fed = 0, 0
+        for e in self.events:
+            if not NUTS_FROM <= e["t"] < NUTS_FROM + 86400:
+                continue
+            if e["kind"] != "granted":
+                continue
+            fed += 1 if e["nut"] else 0
+            if "nuts" not in e:
+                e["nuts"] = [fed, NUTS_FROM_LIMIT]
+                filled += 1
+            else:
+                fed = e["nuts"][0]
+        if filled:
+            self._save()
+            print(f"Loggen: dagens nötter ifyllda i {filled} besök", flush=True)
         # Alla fåglar är skator (Marcus 2026-12-17, se _magpie). Gäller också besöken från före regeln.
         renamed = sum(_magpie(e) for e in self.events)
         if renamed:
@@ -324,6 +344,11 @@ class EventStore:
         reason = raw.get("reason", "")
         if reason not in REASONS:
             reason = ""
+        # nuts: [dagens nötter efter besöket, gränsen för timeouten], från vakten på stationen (2026-12-24).
+        nuts = raw.get("nuts")
+        if not (kind == "granted" and isinstance(nuts, list) and len(nuts) == 2
+                and all(isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 1000 for v in nuts)):
+            nuts = None
         photo, card = self._image(raw.get("jpeg")), self._image(raw.get("card"))
         with self.lock:
             if eid in self.by_id:
@@ -342,6 +367,8 @@ class EventStore:
                      "img": bool(photo), "card": bool(card)}
             if box2:
                 event["box2"] = [round(float(v), 4) for v in box2]
+            if nuts:
+                event["nuts"] = list(nuts)
             _magpie(event)
             if kind == "denied" and photo:
                 self._make_face(event)
@@ -550,7 +577,7 @@ class EventStore:
         squirrel = e["group"] == "ekorre" or e["class"] == "Squirrel"
         return {"id": e["id"], "t": e["t"], "kind": e["kind"], "no": e["no"], "group": e["group"],
                 "species": names, "who": {"sv": "Lennart", "en": "Lennart"} if squirrel else names,
-                "score": e["score"], "box": e["box"], "nut": e["nut"], "reason": e["reason"],
+                "score": e["score"], "box": e["box"], "nut": e["nut"], "reason": e["reason"], "nuts": e.get("nuts"),
                 "img": f"/media/e/{e['id']}.jpg{rev(e)}" if e.get("img") else None,
                 "card": f"/media/e/{e['id']}-card.jpg{rev(e)}" if e.get("card") else None,
                 "img2": f"/media/e/{e['id']}-cam2.jpg{rev(e)}" if e.get("img2") and e.get("img") else None,

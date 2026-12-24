@@ -145,6 +145,8 @@ class EventSender:
                  "group": item.get("group"), "score": round(float(item["score"]), 3),
                  "box": [round(min(1.0, max(0.0, v)), 4) for v in box], "nut": bool(nut), "reason": reason,
                  "person": bool(people), "via": "cam2" if item.get("via") == "cam2" else "cam1"}
+        if isinstance(item.get("nuts"), list):
+            event["nuts"] = item["nuts"]     # [dagens nötter efter besöket, gränsen för timeouten]
         if item.get("via") == "cam2" and item.get("box2"):
             # Rutan i kamera 2:s bild, redan i andelar (server/cam2.py). Ritas inte på kamera 1:s bild (2026-12-14).
             event["box2"] = [round(min(1.0, max(0.0, float(v))), 4) for v in item["box2"]]

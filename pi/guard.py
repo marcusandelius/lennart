@@ -207,6 +207,9 @@ class Guard:
             return
         self._logged[key] = now
         found, frame, frame_t = look
+        if kind == "granted":
+            # Dagens nötter efter besöket och gränsen, så att loggen kan visa till exempel 5/18 (2026-12-24).
+            item = dict(item, nuts=[self.fed_today, self.limit])
         try:
             self.on_event(kind, item, found, frame, frame_t, nut, reason)
         except Exception as e:

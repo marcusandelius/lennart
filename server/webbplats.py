@@ -92,6 +92,7 @@ STRINGS = {
         "action_denied": "Tillträde nekat, luckan stängd",
         "action_nut": "Luckan öppnad, 1 hasselnöt utdelad",
         "action_nonut": "Insläppt, ingen nöt",
+        "action_timeout": "Timeout: luckan öppnad, ingen nöt", "action_nuts_of": "{n}/{max} nötter i dag",
         "via_cam2": "sedd av CAM 02",
         "img_blocked": "BILDEN SPÄRRAD",
         "img_blocked_note": "En människa syntes i bilden. Sådana bilder publiceras aldrig.",
@@ -202,7 +203,7 @@ STRINGS = {
         "js_to_bowl": "SKÅLEN", "js_to_empty": "ÄR TOM", "js_to_see": "Se själv!",
         "js_ev_denied": "{who} nekad. Ärende nr {no}.",
         "js_granted": "INSLÄPPT", "js_denied": "NEKAD", "js_case": "ÄRENDE", "js_visit": "BESÖK",
-        "js_nut": "1 NÖT", "js_nonut": "INGEN NÖT",
+        "js_nut": "1 NÖT", "js_nonut": "INGEN NÖT", "js_nuts_of": "{n}/{max} NÖTTER", "js_timeout": "TIMEOUT",
         "js_empty_today": "Inga händelser idag än. Stationen vaktar.",
         "js_empty": "Inga händelser än. Stationen vaktar.",
         "js_loading": "Hämtar …",
@@ -269,6 +270,7 @@ STRINGS = {
         "action_denied": "Access denied, hatch closed",
         "action_nut": "Hatch opened, 1 hazelnut dispensed",
         "action_nonut": "Admitted, no nut",
+        "action_timeout": "Timeout: hatch opened, no nut", "action_nuts_of": "{n}/{max} nuts today",
         "via_cam2": "seen by CAM 02",
         "img_blocked": "IMAGE WITHHELD",
         "img_blocked_note": "A person was in the picture. Such pictures are never published.",
@@ -376,7 +378,7 @@ STRINGS = {
         "js_to_bowl": "THE BOWL", "js_to_empty": "IS EMPTY", "js_to_see": "See for yourself!",
         "js_ev_denied": "{who} denied. Case no. {no}.",
         "js_granted": "ADMITTED", "js_denied": "DENIED", "js_case": "CASE", "js_visit": "VISIT",
-        "js_nut": "1 NUT", "js_nonut": "NO NUT",
+        "js_nut": "1 NUT", "js_nonut": "NO NUT", "js_nuts_of": "{n}/{max} NUTS", "js_timeout": "TIMEOUT",
         "js_empty_today": "No events today yet. The station is on guard.",
         "js_empty": "No events yet. The station is on guard.",
         "js_loading": "Loading …",
@@ -530,11 +532,14 @@ def case_values(e: dict, lang: str, older: str | None = None, newer: str | None 
     name = e["species"][lang]
     heading = (s["case_no"] if denied else s["visit_no"]).format(no=no)
     who = s["who_unknown"].format(name=name, name_lower=name.lower()) if denied else "Lennart"
-    stamp = "ACCESS DENIED" if denied else "ACCESS GRANTED"
+    timeout = not denied and e.get("reason") == "daylimit"
+    stamp = "ACCESS DENIED" if denied else "TIMEOUT" if timeout else "ACCESS GRANTED"
     ordinal = events.ordinal(e["attempt"], lang)
     history = (s["history_denied"] if denied else s["history_granted"]).format(ord=ordinal)
     history = history[:1].upper() + history[1:]
-    action = s["action_denied"] if denied else s["action_nut"] if e["nut"] else s["action_nonut"]
+    action = s["action_denied"] if denied else s["action_timeout"] if timeout else s["action_nut"] if e["nut"] else s["action_nonut"]
+    if not denied and e.get("nuts"):
+        action = f'{action} ({s["action_nuts_of"].format(n=e["nuts"][0], max=e["nuts"][1])})'   # 2026-12-24
     threat = events.THREAT[lang][e["threat"]] if denied else s["threat_none"]
     if e.get("via") == "cam2":
         action = f"{action} ({s['via_cam2']})"
@@ -547,7 +552,7 @@ def case_values(e: dict, lang: str, older: str | None = None, newer: str | None 
                  f'<div class="detbox{" denied" if denied else ""}{" low" if y1 < 9 else ""}" '
                  f'style="left:{x1:.2f}%;top:{y1:.2f}%;width:{x2 - x1:.2f}%;height:{y2 - y1:.2f}%" aria-hidden="true">'
                  f'<span>{html.escape(label)}</span></div>'
-                 f'<span class="stampmark {e["kind"]}" aria-hidden="true">{stamp}</span>')
+                 f'<span class="stampmark {"timeout" if timeout else e["kind"]}" aria-hidden="true">{stamp}</span>')
         if (x2 - x1) < 1 and (y2 - y1) < 1:      # bara kamera 2 såg honom: ingen ruta på kamera 1:s bild
             photo = photo.split('<div class="detbox')[0] + photo[photo.index('<span class="stampmark'):]
     elif e["blocked"]:

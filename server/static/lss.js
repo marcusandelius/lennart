@@ -37,15 +37,22 @@
   const PLAY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
   const FS_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
   const ANGLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>';
+  // Nöten på besöket: "5/18 NÖTTER" när stationen skickat dagens nötter (sedan 2026-12-24), annars som förut.
+  function nutRef(e) {
+    if (!e.nuts) return e.nut ? L.nut : L.nonut;
+    const of = fmt(L.nuts_of, { n: e.nuts[0], max: e.nuts[1] });
+    return e.nut || e.reason === "daylimit" ? of : `${L.nonut} · ${of}`;
+  }
+  const isTimeout = e => e.kind === "granted" && e.reason === "daylimit";
   function rowHtml(e, withThumb) {
-    const denied = e.kind === "denied";
-    const what = denied ? `${L.denied} · ${e.who[lang].toUpperCase()}` : `${L.granted} · LENNART`;
-    const ref = denied ? `${L.case} ${no4(e.no)}` : (e.nut ? L.nut : L.nonut);
+    const denied = e.kind === "denied", to = isTimeout(e);
+    const what = denied ? `${L.denied} · ${e.who[lang].toUpperCase()}` : `${to ? L.timeout : L.granted} · LENNART`;
+    const ref = denied ? `${L.case} ${no4(e.no)}` : nutRef(e);
     const hasVideo = e.videos && Object.keys(e.videos).length > 0;
     const play = hasVideo ? `<span class="thumbplay" aria-hidden="true">${PLAY_SVG}</span>` : "";
     const thumb = !withThumb ? "" : e.img ? `<span class="thumbwrap"><img class="thumb" src="${esc(e.img)}" alt="" loading="lazy" width="60" height="44">${play}</span>`
       : `<span class="thumbwrap"><span class="thumb none">${e.blocked ? "■■■" : "—"}</span>${play}</span>`;
-    return `<li><a class="evrow ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}"${withThumb ? previewAttrs(e) : ""}>${thumb}`
+    return `<li><a class="evrow ${denied ? "denied" : to ? "timeout" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}"${withThumb ? previewAttrs(e) : ""}>${thumb}`
       + `<span class="time">${esc(clock(e.t))}</span>`
       + `<span class="what"><b>${esc(e.title || what)}</b><small>${e.hidden ? `<i class="hidetag">${esc(L.hidden_tag)}</i> ` : ""}${e.incident ? `<i class="inctag">${esc(L.incident)}</i> ` : ""}`
       + `${e.title ? `${esc(what)} · ` : ""}${esc(ref)}${e.via === "cam2" ? " · CAM 02" : ""}</small></span>${chevron}</a></li>`;
@@ -55,7 +62,7 @@
   function cardHtml(e, hl = false) {
     const denied = e.kind === "denied";
     const who = denied ? e.who[lang].toUpperCase() : "LENNART";
-    const ref = denied ? `${L.case} ${no4(e.no)}` : (e.nut ? L.nut : L.nonut);
+    const ref = denied ? `${L.case} ${no4(e.no)}` : nutRef(e);
     const cams = e.videos ? Object.keys(e.videos).length : 0;
     const [x1, y1, x2, y2] = e.box || [0, 0, 0, 0];
     const box = e.img && x2 - x1 > 0.02 && y2 - y1 > 0.02
@@ -67,10 +74,11 @@
     const pip = e.img2 ? `<span class="cardpip"><img src="${esc(e.img2)}" alt="" loading="lazy" width="480" height="270"><i>CAM 02</i></span>` : "";
     // Incidenten med luckan sticker ut: gul ram och märket INCIDENT (events.INCIDENT_EVENT).
     const inc = e.incident ? `<span class="cardinc">${esc(L.incident)}</span>` : "";
-    const stamp = hl ? `<span class="cardstamp hlstar" aria-label="${esc(L.hl_title)}">★</span>` : `<span class="cardstamp">${esc(denied ? L.denied : L.granted)}</span>`;
+    const to = isTimeout(e);   // timeout: gult kort och stämpeln TIMEOUT (2026-12-24)
+    const stamp = hl ? `<span class="cardstamp hlstar" aria-label="${esc(L.hl_title)}">★</span>` : `<span class="cardstamp">${esc(denied ? L.denied : to ? L.timeout : L.granted)}</span>`;
     // Dolda besök (2026-12-16) ser bara admin, med märket DOLT.
     const hid = e.hidden ? `<span class="cardhide">${esc(L.hidden_tag)}</span>` : "";
-    return `<li><a class="evcard ${denied ? "denied" : ""}${e.incident ? " incident" : ""}${hl ? " hl" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}"${previewAttrs(e)}>`
+    return `<li><a class="evcard ${denied ? "denied" : to ? "timeout" : ""}${e.incident ? " incident" : ""}${hl ? " hl" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}"${previewAttrs(e)}>`
       + `<span class="cardimg">${img}${box}${stamp}${inc}${hid}`
       + `<span class="cardtime">${esc(shortStamp(e.t))}</span>${pip}${clip}</span>`
       // Har besöket fått ett namn står det överst, och vem det var flyttar ner till raden under (2026-12-01).
@@ -361,7 +369,7 @@
         rpcap.href = caseUrl(e.id);
         // På mobilen utan "Se besöket", så att texten får plats bredvid knappen Byt vinkel. Hela texten är länken.
         const see = innerWidth > 600 ? ` · ${L.replay_see}` : "";
-        rpcap.textContent = e.title ? `${e.title}${see} →` : `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${e.nut ? L.nut : L.nonut}${see} →`;
+        rpcap.textContent = e.title ? `${e.title}${see} →` : `${e.kind === "denied" ? e.who[lang] : "Lennart"} · ${nutRef(e)}${see} →`;
         rp.box.hidden = false;
         // Texterna nere till vänster får inte gå in under knappen nere till höger (--rpbtn i lss.css).
         rp.box.style.setProperty("--rpbtn", two ? `${rp.angle.offsetWidth + 16}px` : "0px");
@@ -1169,7 +1177,7 @@
       // Remsan: de viktigaste först (nekade, incidenter, namngivna och utvalda, med klipp), annars de senaste.
       const pick = evs.filter(e => e.img).map((e, i) => [e, i]).sort((a, b) => stripScore(b[0]) - stripScore(a[0]) || a[1] - b[1]).slice(0, STRIP).map(x => x[0]);
       const rest = evs.length - pick.length;
-      d.strip.innerHTML = pick.map(e => `<a class="dcthumb${e.kind === "denied" ? " denied" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}" title="${esc(clock(e.t))}"${previewAttrs(e)}>`
+      d.strip.innerHTML = pick.map(e => `<a class="dcthumb${e.kind === "denied" ? " denied" : isTimeout(e) ? " timeout" : ""}${e.incident ? " incident" : ""}${e.hidden ? " hiddenev" : ""}" href="${esc(caseUrl(e.id))}" title="${esc(clock(e.t))}"${previewAttrs(e)}>`
         + `<img src="${esc(e.img)}" alt="" loading="lazy" width="160" height="90"><span>${esc(clock(e.t))}</span></a>`).join("")
         + (rest > 0 ? `<button type="button" class="dcmore">+${rest}</button>` : "");
       const m = d.strip.querySelector(".dcmore");
