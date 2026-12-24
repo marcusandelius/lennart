@@ -191,7 +191,7 @@ class Guard:
             parts.append(f"nekade tittar från kamera 2: {self.cam2_other_used}")
         if self.door:
             parts.append(f"luckan öppen sedan {time.monotonic() - self.door['opened']:.0f} s")
-        parts.append(f"nötter i dag {self.nuts_today} av {self.limit}" + (" (timeout)" if self.fed_today >= self.limit else ""))
+        parts.append(f"nötter i dag {self.nuts_today} av {self.limit}" + (" (nötstopp)" if self.fed_today >= self.limit else ""))
         if self.last_event:
             parts.append(f"senast: {self.last_event}")
         return " · ".join(parts)
@@ -328,9 +328,9 @@ class Guard:
             self.flash("timeout", TIMEOUT_SHOW_S)
             self.busy_until = now + TIMEOUT_SHOW_S
             what = "luckan rördes inte (dess lägen är inte sparade)"
-        self.last_event = f"ekorre {score:.2f} kl. {clock}, timeout ({self.fed_today}/{self.limit} nötter), {what}"
+        self.last_event = f"ekorre {score:.2f} kl. {clock}, nötstopp ({self.fed_today}/{self.limit} nötter), {what}"
         self._event("granted", item, look, False, "daylimit")
-        print(f"Vakten: ekorre ({score:.2f}), timeout, {self.fed_today}/{self.limit} nötter, {what}", flush=True)
+        print(f"Vakten: ekorre ({score:.2f}), nötstopp, {self.fed_today}/{self.limit} nötter, {what}", flush=True)
 
     def _door_limits(self) -> tuple[float, float, float]:
         """(minst öppen, stängs när Lennart varit borta så här länge, högst öppen) i sekunder."""

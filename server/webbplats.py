@@ -92,7 +92,7 @@ STRINGS = {
         "action_denied": "Tillträde nekat, luckan stängd",
         "action_nut": "Luckan öppnad, 1 hasselnöt utdelad",
         "action_nonut": "Insläppt, ingen nöt",
-        "action_timeout": "Timeout: luckan öppnad, ingen nöt", "action_nuts_of": "{n}/{max} nötter i dag",
+        "action_timeout": "Nötstopp: luckan öppnad, ingen nöt", "action_nuts_of": "{n}/{max} nötter i dag",
         "via_cam2": "sedd av CAM 02",
         "img_blocked": "BILDEN SPÄRRAD",
         "img_blocked_note": "En människa syntes i bilden. Sådana bilder publiceras aldrig.",
@@ -198,12 +198,12 @@ STRINGS = {
         "js_arrival_title": "● Lennart är här!",
         "js_ev_nut": "Lennart identifierad. 1 hasselnöt utdelad.", "js_ev_seen": "Lennart identifierad.",
         "js_ev_nonut": "Lennart identifierad. Ingen nöt den här gången.",
-        "js_ev_timeout": "Timeout: dagens nötter är slut. Luckan öppnades så att han ser den tomma skålen.",
+        "js_ev_timeout": "Nötstopp: dagens nötter är slut. Luckan öppnades så att han ser den tomma skålen.",
         "js_to_a": "INGA FLER", "js_to_b": "NÖTTER IDAG", "js_to_nuts": "NÖTTER", "js_to_given": "utdelade idag",
         "js_to_bowl": "SKÅLEN", "js_to_empty": "ÄR TOM", "js_to_see": "Se själv!",
         "js_ev_denied": "{who} nekad. Ärende nr {no}.",
         "js_granted": "INSLÄPPT", "js_denied": "NEKAD", "js_case": "ÄRENDE", "js_visit": "BESÖK",
-        "js_nut": "1 NÖT", "js_nonut": "INGEN NÖT", "js_nuts_of": "{n}/{max} NÖTTER", "js_timeout": "TIMEOUT",
+        "js_nut": "1 NÖT", "js_nonut": "INGEN NÖT", "js_nuts_of": "{n}/{max} NÖTTER", "js_timeout": "NÖTSTOPP",
         "js_empty_today": "Inga händelser idag än. Stationen vaktar.",
         "js_empty": "Inga händelser än. Stationen vaktar.",
         "js_loading": "Hämtar …",
@@ -270,7 +270,7 @@ STRINGS = {
         "action_denied": "Access denied, hatch closed",
         "action_nut": "Hatch opened, 1 hazelnut dispensed",
         "action_nonut": "Admitted, no nut",
-        "action_timeout": "Timeout: hatch opened, no nut", "action_nuts_of": "{n}/{max} nuts today",
+        "action_timeout": "Nut stop: hatch opened, no nut", "action_nuts_of": "{n}/{max} nuts today",
         "via_cam2": "seen by CAM 02",
         "img_blocked": "IMAGE WITHHELD",
         "img_blocked_note": "A person was in the picture. Such pictures are never published.",
@@ -373,12 +373,12 @@ STRINGS = {
         "js_arrival_title": "● Lennart is here!",
         "js_ev_nut": "Lennart identified. 1 hazelnut dispensed.", "js_ev_seen": "Lennart identified.",
         "js_ev_nonut": "Lennart identified. No nut this time.",
-        "js_ev_timeout": "Timeout: today's nuts are gone. The hatch opened so he can see the empty bowl.",
+        "js_ev_timeout": "Nut stop: today's nuts are gone. The hatch opened so he can see the empty bowl.",
         "js_to_a": "NO MORE", "js_to_b": "NUTS TODAY", "js_to_nuts": "NUTS", "js_to_given": "handed out today",
         "js_to_bowl": "THE BOWL", "js_to_empty": "IS EMPTY", "js_to_see": "See for yourself!",
         "js_ev_denied": "{who} denied. Case no. {no}.",
         "js_granted": "ADMITTED", "js_denied": "DENIED", "js_case": "CASE", "js_visit": "VISIT",
-        "js_nut": "1 NUT", "js_nonut": "NO NUT", "js_nuts_of": "{n}/{max} NUTS", "js_timeout": "TIMEOUT",
+        "js_nut": "1 NUT", "js_nonut": "NO NUT", "js_nuts_of": "{n}/{max} NUTS", "js_timeout": "NUT STOP",
         "js_empty_today": "No events today yet. The station is on guard.",
         "js_empty": "No events yet. The station is on guard.",
         "js_loading": "Loading …",
@@ -533,7 +533,7 @@ def case_values(e: dict, lang: str, older: str | None = None, newer: str | None 
     heading = (s["case_no"] if denied else s["visit_no"]).format(no=no)
     who = s["who_unknown"].format(name=name, name_lower=name.lower()) if denied else "Lennart"
     timeout = not denied and e.get("reason") == "daylimit"
-    stamp = "ACCESS DENIED" if denied else "TIMEOUT" if timeout else "ACCESS GRANTED"
+    stamp = "ACCESS DENIED" if denied else s["js_timeout"] if timeout else "ACCESS GRANTED"   # NÖTSTOPP (2026-12-24)
     ordinal = events.ordinal(e["attempt"], lang)
     history = (s["history_denied"] if denied else s["history_granted"]).format(ord=ordinal)
     history = history[:1].upper() + history[1:]

@@ -342,9 +342,9 @@
             <div class="flashrow">
               <button type="button" class="flash-granted" data-cmd='{"action":"display_flash","screen":"granted","seconds":8}' data-label="ACCESS GRANTED">ACCESS GRANTED</button>
               <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
-              <button type="button" class="flash-timeout" data-cmd='{"action":"display_flash","screen":"timeout","seconds":12}' data-label="Timeout" style="grid-column:1 / -1">TIMEOUT</button>
+              <button type="button" class="flash-timeout" data-cmd='{"action":"display_flash","screen":"timeout","seconds":12}' data-label="Nötstopp" style="grid-column:1 / -1">NÖTSTOPP</button>
             </div>
-            <p class="hint" style="margin:-.2rem 0 0">Visar bara bilden på stationens skärm, ACCESS-bilderna i 8 sekunder och timeoutens tre sidor i 12. Inget servo rör sig.</p>
+            <p class="hint" style="margin:-.2rem 0 0">Visar bara bilden på stationens skärm, ACCESS-bilderna i 8 sekunder och nötstoppets tre sidor i 12. Inget servo rör sig.</p>
             <div class="testrec">
               <b>Testklipp</b>
               <div class="seg" role="radiogroup" aria-label="Testklippets längd">
@@ -414,8 +414,8 @@
         <div class="nutlimit">
           <div class="nl-count"><b id="td-station">–</b><span id="td-stationtxt">nötter från stationen i dag</span></div>
           <div class="nl-set">
-            <label for="ov_max_per_day">Nötter per dag innan timeout</label>
-            <span class="stepper"><button type="button" class="secondary" data-step="-1" data-for="ov_max_per_day" aria-label="En nöt färre per dag">−</button><input type="number" id="ov_max_per_day" data-key="guard_max_per_day" data-label="Nötter per dag innan timeout" aria-label="Nötter per dag innan timeout"><button type="button" class="secondary" data-step="1" data-for="ov_max_per_day" aria-label="En nöt fler per dag">+</button></span>
+            <label for="ov_max_per_day">Nötter per dag innan nötstopp</label>
+            <span class="stepper"><button type="button" class="secondary" data-step="-1" data-for="ov_max_per_day" aria-label="En nöt färre per dag">−</button><input type="number" id="ov_max_per_day" data-key="guard_max_per_day" data-label="Nötter per dag innan nötstopp" aria-label="Nötter per dag innan nötstopp"><button type="button" class="secondary" data-step="1" data-for="ov_max_per_day" aria-label="En nöt fler per dag">+</button></span>
           </div>
           <p class="hint">När gränsen är nådd öppnas luckan ändå, men ingen nöt matas ut och skärmen visar INGA FLER NÖTTER IDAG. Räkningen börjar om vid midnatt. Ge nöt räknas inte. Samma inställning finns under Igenkänning.</p>
         </div>
@@ -523,8 +523,8 @@
             <div><span class="inline"><input type="number" id="guard_cooldown_s" data-key="guard_cooldown_s" data-label="Spärrtiden" step="10"><span class="unit">sekunder</span></span><p class="hint">Kommer Lennart tillbaka inom spärrtiden visas ACCESS GRANTED en kort stund, men ingen ny nöt matas ut.</p></div>
           </div>
           <div class="field">
-            <label for="guard_max_per_day">Nötter per dag innan timeout</label>
-            <div><span class="inline"><input type="number" id="guard_max_per_day" data-key="guard_max_per_day" data-label="Nötter per dag innan timeout"><span class="unit">nötter</span></span><p class="hint">När så många nötter är utdelade går timeouten igång: luckan öppnas fortfarande när Lennart känns igen, så att han ser att skålen är tom, men ingen nöt matas ut. Skärmen visar INGA FLER NÖTTER IDAG. Räkningen sparas på stationen och börjar om vid midnatt, inte när stationen startar om.</p></div>
+            <label for="guard_max_per_day">Nötter per dag innan nötstopp</label>
+            <div><span class="inline"><input type="number" id="guard_max_per_day" data-key="guard_max_per_day" data-label="Nötter per dag innan nötstopp"><span class="unit">nötter</span></span><p class="hint">När så många nötter är utdelade blir det nötstopp: luckan öppnas fortfarande när Lennart känns igen, så att han ser att skålen är tom, men ingen nöt matas ut. Skärmen visar INGA FLER NÖTTER IDAG. Räkningen sparas på stationen och börjar om vid midnatt, inte när stationen startar om.</p></div>
           </div>
       </div>
       <div class="card">
@@ -2258,7 +2258,7 @@
     $("td-station").textContent = fed === null ? `– / ${cap ?? "–"}` : `${fed} / ${cap}`;
     const full = fed !== null && cap !== null && fed >= cap;
     $("td-stationtxt").textContent = fed === null ? (on ? "stationen har inte skickat sin räkning än" : "stationen hörs inte av")
-      : full ? "timeout: inga fler nötter i dag" : `nötter från stationen i dag, ${cap - fed} kvar`;
+      : full ? "nötstopp: inga fler nötter i dag" : `nötter från stationen i dag, ${cap - fed} kvar`;
     $("td-station").closest(".nutlimit").classList.toggle("full", full);
 
     // Kamera

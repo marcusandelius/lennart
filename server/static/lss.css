@@ -329,6 +329,7 @@ button { font:inherit; color:inherit; }
 .evrow.timeout { background:var(--amber-bg); border-color:var(--amber-line); color:#F5E6C4; }
 .evrow.timeout:hover { border-color:var(--amber); }
 .evrow.timeout .time { color:var(--amber); }
+.evrow.timeout .what small { color:#D9B870; }
 .evrow .thumb { width:60px; height:44px; border-radius:5px; object-fit:cover; flex:none; background:#020604; }
 .evrow .thumb.none { display:grid; place-items:center; font-size:.5rem; color:var(--dim); text-align:center; line-height:1.1; padding:2px; }
 .evrow .time { font-weight:700; font-size:.82rem; width:3.1rem; flex:none; color:var(--green); font-variant-numeric:tabular-nums; }
