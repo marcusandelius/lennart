@@ -184,6 +184,7 @@ def scanner_strip(t: float | None) -> np.ndarray:
 # ACCESS GRANTED (grönt) och ACCESS DENIED (rött). Tre sidor som byts var fjärde sekund. Rubrikens rader är
 # lika breda på varje sida, korta ord gör raderna smalare i stället för större, och texten står mitt på skärmen.
 # Prickarna längst ner visar vilken sida som syns. Förhandsvisningarna godkändes av Marcus i chatten.
+MOTION_STALE_S = 3     # sekunder utan ny bild från kamera 1 innan rörelsevärdet räknas som gammalt
 TIMEOUT_PAGE_S = 4
 TIMEOUT_COLORS = ("#3a2a0d", "#FFC35C", "#c99a48", "#6b5020")   # bakgrund, rubrik, undertext, släckt prick
 TIMEOUT_WIDTH = 236          # rubrikradernas bredd i px (bläcket)
@@ -316,12 +317,16 @@ def main() -> int:
     sightings = Sightings(get_motion=lambda: recorder.motion)
     # Varje ACCESS GRANTED och ACCESS DENIED går till loggen på lennart.cam, med bild (events.py).
     events = EventSender(extra_blur=lambda rgb: sightings.blur(rgb, force=True))
+    # När kamera 1 senast gav en bild. Står slingan still är rörelsevärdet gammalt och räknas inte (2026-12-24):
+    # annars kan ett fruset värde hålla luckan öppen hur länge som helst.
+    frame_at = {"t": 0.0}
     guard = Guard(servo, device, flash, on_look=sightings.on_look,
                   look_always=lambda: streamer.wants_frames or live.active,
                   on_event=lambda kind, item, found, frame, t, nut, reason:
                   events.report(kind, item, found, frame, t, nut, reason),
                   # Rörelse håller luckan öppen (2026-12-19). Halva gränsen, som när ett klipp fortsätter: hellre öppen.
-                  is_moving=lambda: recorder.motion >= device.get("motion_sensitivity", 10) / 2)
+                  is_moving=lambda: time.monotonic() - frame_at["t"] < MOTION_STALE_S
+                  and recorder.motion >= device.get("motion_sensitivity", 10) / 2)
 
     def status() -> dict:
         # Felmeddelandet skickas med, så att fel kan felsökas från lennart.cam utan att logga in på Pi:n.
@@ -532,6 +537,7 @@ def main() -> int:
             print(f"Kameran slutade fungera: {camera_error}", flush=True)
             camera = None
             continue
+        frame_at["t"] = time.monotonic()
         rgb = np.ascontiguousarray(frame[..., ::-1])  # picamera2 levererar "RGB888" i ordningen blå, grön, röd
         rgb = rotate(rgb, device["camera_rotation"])
         # Videoströmmen och de enskilda bilderna får bilden med människor suddade (om det är påslaget).
