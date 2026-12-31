@@ -98,8 +98,15 @@ def _text_layer(items):
         big = Image.new("L", (W * SS, H * SS), 0)
         d = ImageDraw.Draw(big)
         f = font(kind, size * SS)
-        l, t, r, b = d.textbbox((0, 0), text, font=f)
-        d.text((cx * SS - (l + r) / 2, cy * SS - (t + b) / 2), text, font=f, fill=255)
+        if text and all(c in "0123456789:" for c in text):
+            # Siffror står still när de byts (Marcus 2026-12-31): bredden är teckenbredden, som är lika för alla
+            # siffror, och höjden mäts på en nolla. Annars flyttar sig talet lite när till exempel en etta kommer.
+            width = d.textlength(text, font=f)
+            l, t, r, b = d.textbbox((0, 0), "0", font=f)
+            d.text((cx * SS - width / 2, cy * SS - (t + b) / 2), text, font=f, fill=255)
+        else:
+            l, t, r, b = d.textbbox((0, 0), text, font=f)
+            d.text((cx * SS - (l + r) / 2, cy * SS - (t + b) / 2), text, font=f, fill=255)
         mask = big.resize((W, H), Image.LANCZOS)
         parts.append((color, mask))
         layer.paste(color, (0, 0), mask)
@@ -158,7 +165,7 @@ def screen(left, year):
         m, s = divmod(whole, 60)
         colon = GOLD if whole % 2 == 0 else (165, 122, 56)
         # Siffrorna för sig, så att kolonet kan blinka utan att något flyttar sig
-        items += [(f"{m:02d}", "sans", 66, GOLD, (W / 2 - 66, 120)), (":", "sans", 66, colon, (W / 2, 114)),
+        items += [(f"{m:02d}", "sans", 66, GOLD, (W / 2 - 66, 120)), (":", "sans", 66, colon, (W / 2, 120)),
                   (f"{s:02d}", "sans", 66, GOLD, (W / 2 + 66, 120))]
         items.append((_spaced("MINUTER KVAR" if whole > 120 else "MINUT KVAR"), "mono", 9, LAVENDER, (W / 2, 178)))
         im = _light(im, _text_layer(items), 5)

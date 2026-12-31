@@ -298,8 +298,16 @@
       ctx.font = `bold ${size}px ${font}`;
       if ("letterSpacing" in ctx) ctx.letterSpacing = `${spacing}px`;
       const m = ctx.measureText(str);
-      const x = cx - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 + m.actualBoundingBoxLeft;
-      const y = cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      let x, y;
+      if (/^[0-9:]+$/.test(str)) {
+        // Siffror står still när de byts: teckenbredden (lika för alla siffror) och höjden på en nolla
+        const zero = ctx.measureText("0");
+        x = cx - m.width / 2;
+        y = cy + (zero.actualBoundingBoxAscent - zero.actualBoundingBoxDescent) / 2;
+      } else {
+        x = cx - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 + m.actualBoundingBoxLeft;
+        y = cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      }
       ctx.fillStyle = color;
       if (glow) { ctx.shadowColor = color; ctx.shadowBlur = glow; }
       ctx.fillText(str, x, y);
@@ -317,7 +325,7 @@
         header(ctx, year);
         const m = String(Math.floor(whole / 60)).padStart(2, "0"), s = String(whole % 60).padStart(2, "0");
         text(ctx, m, SANS, 66, GOLD, W / 2 - 66, 120, 7);
-        text(ctx, ":", SANS, 66, whole % 2 === 0 ? GOLD : "#A57A38", W / 2, 114, whole % 2 === 0 ? 7 : 0);
+        text(ctx, ":", SANS, 66, whole % 2 === 0 ? GOLD : "#A57A38", W / 2, 120, whole % 2 === 0 ? 7 : 0);
         text(ctx, s, SANS, 66, GOLD, W / 2 + 66, 120, 7);
         text(ctx, whole > 120 ? T.min : T.min1, MONO, 9, LAVENDER, W / 2, 178, 2, 3);
         const lit = Math.ceil(whole / 60);
