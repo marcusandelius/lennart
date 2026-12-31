@@ -15,14 +15,18 @@ import math
 import random
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-TZ = ZoneInfo("Europe/Stockholm")
+try:
+    TZ = ZoneInfo("Europe/Stockholm")
+except Exception:
+    # Utan tidszonsfiler: svensk vintertid (UTC+1), som gäller på nyårsnatten. Programmet får aldrig stoppa här.
+    TZ = timezone(timedelta(hours=1))
 BEFORE_S = 600                 # nedräkningen börjar tio minuter före tolvslaget
 AFTER_S = 3 * 3600             # GOTT NYTT ÅR! till 03.00
 TEST_LEAD_S = 20               # provet från adminvyn börjar 20 s före ett låtsat tolvslag
