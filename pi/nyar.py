@@ -1,12 +1,12 @@
 """Nyårsskärmen på huset (Marcus 2026-12-31).
 
 Från 23.50 på nyårsafton visar skärmen en nedräkning i stället för VÄNTAR PÅ BESÖKARE…: minuter och sekunder,
-bara sekunderna under sista minuten och de sista tio sekunderna en stor siffra i en ring som töms. Vid tolvslaget
+och under sista minuten sekunderna i en ring som töms. Vid tolvslaget
 blir det fyrverkerier och GOTT NYTT ÅR! fram till 03.00. ACCESS-bilderna går före som vanligt när Lennart eller
 någon annan kommer. Tiden är svensk tid (Europe/Stockholm), oavsett vilken tidszon Pi:n är inställd på.
 
 Bilderna ritas i en egen tråd (NewYearScreen), så att huvudslingan med kameran bara skickar färdiga bilder till
-skärmen. Under nedräkningen byts bilden en gång i sekunden, de sista tio sekunderna och under fyrverkerierna
+skärmen. Under nedräkningen byts bilden en gång i sekunden, under sista minuten och under fyrverkerierna
 några gånger i sekunden. Mitt i natten kommer inga ekorrar, så den lägre bildtakten för kameran gör inget.
 
 Ringen och texten ritas i tre gångers storlek och skalas ner, så att kanterna blir mjuka på den lilla skärmen.
@@ -174,25 +174,16 @@ def screen(left, year):
         for i in range(10):
             x = 48 + i * 23
             d.rounded_rectangle([x, 200, x + 16, 205], radius=2, fill=GOLD if i < lit else TRACK)
-    elif whole > 10:
-        _header(items, year)
-        items.append((str(whole), "sans", 96, GOLD, (W / 2, 122)))
-        items.append((_spaced("SEKUNDER KVAR"), "mono", 9, LAVENDER, (W / 2, 184)))
-        im = _light(im, _text_layer(items), 6)
-        d = ImageDraw.Draw(im)
-        # En tunn linje som krymper mot mitten under den sista minuten
-        half = int(112 * left / 60)
-        d.rounded_rectangle([W / 2 - 112, 201, W / 2 + 112, 204], radius=2, fill=TRACK)
-        if half > 0:
-            d.rounded_rectangle([W / 2 - half, 201, W / 2 + half, 204], radius=2, fill=GOLD)
     else:
-        # De sista tio sekunderna: siffran mitt i ringen, och den slår till lite när den byts
+        # Sista minuten (Marcus 2026-12-31): sekunderna mitt i en ring som töms under 60 sekunder. Siffran slår
+        # till lite när den byts, och de sista tio sekunderna blir den större och ljusare.
         n = max(1, whole)
         since = whole - left              # 0 när siffran just byttes, nära 1 strax före nästa
-        pulse = max(0.0, 1 - since / 0.35)
-        size = (70 if n == 10 else 88) * (1 + 0.12 * pulse)
-        im = _ring(im, left / 10, pulse)
-        items.append((str(n), "sans", size, GOLD_LIGHT, (W / 2, 132)))
+        final = n <= 10
+        pulse = max(0.0, 1 - since / 0.35) * (1.0 if final else 0.5)
+        size = (66 if n >= 10 else 88) * (1 + 0.12 * pulse)
+        im = _ring(im, left / 60, pulse)
+        items.append((str(n), "sans", size, GOLD_LIGHT if final else GOLD, (W / 2, 132)))
         items.append((_spaced("GOTT NYTT OM"), "mono", 9, LAVENDER, (W / 2, 30)))
         im = _light(im, _text_layer(items), 6, 0.5 + 0.25 * pulse)
     return im
@@ -327,7 +318,7 @@ class NewYearScreen:
                 continue
             started = time.monotonic()
             rel, year = self._clock()
-            phase = "countdown" if rel < -10 else "ring" if rel < 0 else "fireworks"
+            phase = "countdown" if rel < -60 else "ring" if rel < 0 else "fireworks"
             key = (math.ceil(-rel), year) if phase == "countdown" else None
             if phase == "fireworks" and fw_key != (self.test_from, year):
                 fw, fw_key = Fireworks(seed=year), (self.test_from, year)

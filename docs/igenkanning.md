@@ -80,8 +80,8 @@ Byggt i `pi/guard.py`. Slås på genom att välja skärmläget **Igenkänning** 
 
 På nyårsnatten visar skärmen i huset något annat än VÄNTAR PÅ BESÖKARE… i skärmläget Igenkänning (`pi/nyar.py`, Marcus beslut och förhandsvisningar 2026-12-31):
 
-- **23.50–23.59.50:** nedräkning mot en natthimmel: NEDRÄKNING TILL 2027, minuter och sekunder (till exempel 07:17) med tio streck, ett per minut. Under sista minuten bara sekunderna, stort, och en linje som krymper mot mitten. Bilden byts en gång i sekunden.
-- **De sista tio sekunderna:** en stor siffra mitt i en ring som töms, några bilder i sekunden.
+- **23.50–23.59.50:** nedräkning mot en natthimmel: NEDRÄKNING TILL 2027, minuter och sekunder (till exempel 07:17) med tio streck, ett per minut. Bilden byts en gång i sekunden.
+- **Sista minuten** (sedan 2026-12-31, förut bara de sista tio sekunderna): sekunderna mitt i en ring som töms under 60 sekunder, några bilder i sekunden. De sista tio sekunderna blir siffran större och ljusare.
 - **00.00–03.00:** fyrverkerier och GOTT NYTT ÅR!.
 - ACCESS GRANTED, ACCESS DENIED och nötstoppet går före som vanligt, och därefter fortsätter nyårsskärmen.
 - Tiden räknas i svensk tid (Europe/Stockholm) från Pi:ns klocka, som ställs över nätet. Allt upprepas varje nyårsnatt med rätt år.

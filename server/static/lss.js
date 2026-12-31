@@ -249,8 +249,8 @@
   // Live
   // =====================================================================
   // =====================================================================
-  // Nyårsskärmen (2026-12-31), samma som på huset (pi/nyar.py): nedräkning från 23.50 svensk tid, de sista tio
-  // sekunderna en siffra i en ring, sedan fyrverkerier och GOTT NYTT ÅR! till 03.00. Ritas på en canvas i
+  // Nyårsskärmen (2026-12-31), samma som på huset (pi/nyar.py): nedräkning från 23.50 svensk tid, sista minuten
+  // sekunderna i en ring, sedan fyrverkerier och GOTT NYTT ÅR! till 03.00. Ritas på en canvas i
   // skärmen på startsidan, i stationens mått 320 × 240. Klockan är den riktiga (serverns tid), inte videons:
   // stämpeln slår om vid tolvslaget, skärmen i videon några sekunder senare.
   // ?nyar=prov på startsidan visar de sista 20 sekunderna och fyrverkerierna, för att prova.
@@ -260,8 +260,8 @@
     const GOLD = "#FFC454", GOLD_LIGHT = "#FFE8AA", LAVENDER = "#9696C8", TRACK = "#262446";
     const SANS = '"Lennart Nyår", "DejaVu Sans", Verdana, sans-serif', MONO = '"Lennart Mono", monospace';
     const T = lang === "en"
-      ? { to: "COUNTDOWN TO", min: "MINUTES LEFT", min1: "MINUTE LEFT", sec: "SECONDS LEFT", om: "HAPPY NEW YEAR IN", a: "HAPPY NEW", b: "YEAR!", bs: 64 }
-      : { to: "NEDRÄKNING TILL", min: "MINUTER KVAR", min1: "MINUT KVAR", sec: "SEKUNDER KVAR", om: "GOTT NYTT OM", a: "GOTT NYTT", b: "ÅR!", bs: 78 };
+      ? { to: "COUNTDOWN TO", min: "MINUTES LEFT", min1: "MINUTE LEFT", om: "HAPPY NEW YEAR IN", a: "HAPPY NEW", b: "YEAR!", bs: 64 }
+      : { to: "NEDRÄKNING TILL", min: "MINUTER KVAR", min1: "MINUT KVAR", om: "GOTT NYTT OM", a: "GOTT NYTT", b: "ÅR!", bs: 78 };
     const param = new URLSearchParams(location.search).get("nyar");
     const test = param === "prov" ? { rel0: -20, t0: performance.now() } : null;
     // Pseudoslump med fast frö, så att stjärnorna står på samma ställen varje gång
@@ -333,26 +333,20 @@
           ctx.fillStyle = i < lit ? GOLD : TRACK;
           ctx.beginPath(); ctx.roundRect ? ctx.roundRect(48 + i * 23, 200, 16, 5, 2) : ctx.rect(48 + i * 23, 200, 16, 5); ctx.fill();
         }
-      } else if (whole > 10) {
-        header(ctx, year);
-        text(ctx, String(whole), SANS, 96, GOLD, W / 2, 122, 9);
-        text(ctx, T.sec, MONO, 9, LAVENDER, W / 2, 184, 2, 3);
-        const half = 112 * left / 60;
-        ctx.fillStyle = TRACK; ctx.fillRect(W / 2 - 112, 201, 224, 3);
-        ctx.fillStyle = GOLD; ctx.shadowColor = GOLD; ctx.shadowBlur = 4;
-        ctx.fillRect(W / 2 - half, 201, half * 2, 3); ctx.shadowBlur = 0;
       } else {
-        const n = Math.max(1, whole), since = whole - left, pulse = Math.max(0, 1 - since / 0.35);
+        // Sista minuten: sekunderna mitt i en ring som töms under 60 sekunder (Marcus 2026-12-31)
+        const n = Math.max(1, whole), since = whole - left, final = n <= 10;
+        const pulse = Math.max(0, 1 - since / 0.35) * (final ? 1 : 0.5);
         const cx = W / 2, cy = 132, r = 78 - 3.5;
         ctx.lineWidth = 7; ctx.lineCap = "round";
         ctx.strokeStyle = TRACK; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
         if (left > 0) {
           ctx.strokeStyle = GOLD; ctx.shadowColor = GOLD; ctx.shadowBlur = 6 + 6 * pulse;
-          ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / 10); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / 60); ctx.stroke();
           ctx.shadowBlur = 0;
         }
         text(ctx, T.om, MONO, 9, LAVENDER, W / 2, 30, 2, 3);
-        text(ctx, String(n), SANS, (n === 10 ? 70 : 88) * (1 + 0.12 * pulse), GOLD_LIGHT, cx, cy, 8 + 6 * pulse);
+        text(ctx, String(n), SANS, (n >= 10 ? 66 : 88) * (1 + 0.12 * pulse), final ? GOLD_LIGHT : GOLD, cx, cy, 8 + 6 * pulse);
       }
     }
     // Fyrverkerier: raketer med svans som smäller i gnistor, som på huset
