@@ -267,6 +267,7 @@
   .flashrow button { font-size:.92rem !important; padding:.75rem .4rem !important; }
   button.flash-granted { background:var(--green-bg); color:var(--green); border:1px solid var(--green); }
   button.flash-timeout { background:#3a2a0d; color:#FFC35C; border:1px solid #FFC35C; }
+  button.flash-nyar { background:#0b0d24; color:#FFC454; border:1px solid #6b6bb0; }
   button.denied { background:var(--red-bg) !important; color:var(--red) !important; border:1px solid var(--red); }
   button.granted { background:var(--green) !important; color:#04140a !important; }
   .nutlimit { display:grid; grid-template-columns:auto 1fr; gap:.4rem 1rem; align-items:center; background:#3a2a0d22;
@@ -355,8 +356,9 @@
               <button type="button" class="flash-granted" data-cmd='{"action":"display_flash","screen":"granted","seconds":8}' data-label="ACCESS GRANTED">ACCESS GRANTED</button>
               <button type="button" class="denied" data-cmd='{"action":"display_flash","screen":"denied","seconds":8}' data-label="ACCESS DENIED">ACCESS DENIED</button>
               <button type="button" class="flash-timeout" data-cmd='{"action":"display_flash","screen":"timeout","seconds":12}' data-label="Nötstopp" style="grid-column:1 / -1">NÖTSTOPP</button>
+              <button type="button" class="flash-nyar" data-cmd='{"action":"display_flash","screen":"nyar","seconds":30}' data-label="Nyårsprov" style="grid-column:1 / -1">NYÅR (PROV, 30 S)</button>
             </div>
-            <p class="hint" style="margin:-.2rem 0 0">Visar bara bilden på stationens skärm, ACCESS-bilderna i 8 sekunder och nötstoppets tre sidor i 12. Inget servo rör sig.</p>
+            <p class="hint" style="margin:-.2rem 0 0">Visar bara bilden på stationens skärm, ACCESS-bilderna i 8 sekunder och nötstoppets tre sidor i 12. NYÅR visar de sista 20 sekunderna av nedräkningen och 10 sekunder fyrverkerier, som på nyårsnatten. Inget servo rör sig.</p>
             <div class="testrec">
               <b>Testklipp</b>
               <div class="seg" role="radiogroup" aria-label="Testklippets längd">

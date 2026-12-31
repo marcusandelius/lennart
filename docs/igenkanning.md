@@ -76,6 +76,19 @@ Byggt i `pi/guard.py`. Slås på genom att välja skärmläget **Igenkänning** 
 - **Status** syns i adminvyn under Igenkänning: hur lång tid modellen tar per bild, nötter i dag och det senaste beslutet.
 - Trösklarna är inte provade på riktiga besök än [verifiera på plats].
 
+## Nyårsskärmen (2026-12-31)
+
+På nyårsnatten visar skärmen i huset något annat än VÄNTAR PÅ BESÖKARE… i skärmläget Igenkänning (`pi/nyar.py`, Marcus beslut och förhandsvisningar 2026-12-31):
+
+- **23.50–23.59.50:** nedräkning mot en natthimmel: NEDRÄKNING TILL 2027, minuter och sekunder (till exempel 07:17) med tio streck, ett per minut. Under sista minuten bara sekunderna, stort, och en linje som krymper mot mitten. Bilden byts en gång i sekunden.
+- **De sista tio sekunderna:** en stor siffra mitt i en ring som töms, några bilder i sekunden.
+- **00.00–03.00:** fyrverkerier och GOTT NYTT ÅR!.
+- ACCESS GRANTED, ACCESS DENIED och nötstoppet går före som vanligt, och därefter fortsätter nyårsskärmen.
+- Tiden räknas i svensk tid (Europe/Stockholm) från Pi:ns klocka, som ställs över nätet. Allt upprepas varje nyårsnatt med rätt år.
+- Bilderna ritas i en egen tråd, så att kameraslingan bara skickar färdiga bilder. Under fyrverkerierna skickas cirka åtta hela bilder i sekunden (cirka 40 ms var vid 32 MHz), så kamerans bildtakt sjunker en del mitt i natten [verifiera]. Ekorrar är inte ute då.
+- Knappen **NYÅR (PROV, 30 S)** i kontrollrummet visar de sista 20 sekunderna av nedräkningen och 10 sekunder fyrverkerier, i alla skärmlägen. Inget servo rör sig.
+- Skärmen på lennart.cam visar inte nyårsskärmen, bara videoströmmen gör det.
+
 ## Ursprunglig plan (2026-11-20)
 
 

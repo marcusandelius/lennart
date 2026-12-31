@@ -27,6 +27,7 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 import glitch
+import nyar
 from guard import Guard
 import runner
 import settings_backup
@@ -304,7 +305,7 @@ def main() -> int:
 
     def flash(screen: str, seconds: float) -> None:
         """Visa en ACCESS-bild en stund. Används av adminvyn, statussidan och vakten."""
-        if screen in ACCESS_SCREENS or screen == "timeout":
+        if screen in ACCESS_SCREENS or screen in ("timeout", "nyar"):
             # Sluttiden sätts först, så att huvudslingan aldrig ser bilden med en gammal sluttid.
             if display_requests["flash"] != screen:
                 display_requests["flash_from"] = time.monotonic()   # timeoutsidorna börjar på första sidan
@@ -436,6 +437,9 @@ def main() -> int:
     frames, fps_since = 0, time.monotonic()
     shown = None  # vad skärmen senast fick, så att ACCESS-bilderna bara skickas när läget ändras
     scan_next, scan_failed = 0.0, False   # skanner-linjen under VÄNTAR PÅ BESÖKARE…
+    newyear = nyar.NewYearScreen()        # nedräkningen och fyrverkerierna på nyårsnatten (nyar.py)
+    newyear_check = 0.0                   # när det senast kollades om det är nyårsnatt (en gång i sekunden räcker)
+    newyear_on = False
     last_image = {"img": None}  # senast visade bilden, som glitch-övergången börjar från
 
     def show(img: np.ndarray, transition: bool) -> None:
@@ -457,14 +461,25 @@ def main() -> int:
         guard_on = mode == "auto"
         if guard_on:
             mode = "waiting"         # igenkänningen visar VÄNTAR PÅ BESÖKARE… tills vakten visar något annat
+            if now >= newyear_check:
+                newyear_check, newyear_on = now + 1, nyar.active()
+            if newyear_on:
+                mode = "nyar"        # nyårsnatten 23.50–03.00: nedräkning och fyrverkerier i stället (nyar.py)
         if display_requests["flash"] and now < display_requests["flash_until"]:
             mode = display_requests["flash"]  # en ACCESS-bild från statussidan går före allt annat en stund
         else:
             display_requests["flash"] = None
-        show_camera = display is not None and mode not in ACCESS_SCREENS and mode != "timeout"
+        show_camera = display is not None and mode not in ACCESS_SCREENS and mode not in ("timeout", "nyar")
         # Timeoutsidorna byts var fjärde sekund: varje sida är en egen skärmbild, med glitch emellan.
         page = int((now - display_requests["flash_from"]) // TIMEOUT_PAGE_S) % 3
         screen_key = f"timeout:{page}" if mode == "timeout" else mode
+        newyear_frame = None
+        if display is not None and mode == "nyar":
+            # Provet från adminvyn (display_flash "nyar") börjar 20 s före ett låtsat tolvslag. Bilderna ritas i
+            # nyårstrådens takt, och varje ny bild får en egen nyckel så att den skickas till skärmen en gång.
+            newyear.want(display_requests["flash_from"] if display_requests["flash"] == "nyar" else None)
+            frame_id, newyear_frame = newyear.latest()
+            screen_key = f"nyar:{frame_id}" if newyear_frame is not None else shown
         if display is not None:
             # SPI-hastigheten väljs i adminvyn (i MHz). LCD_SPI_HZ i .env gäller tills servern svarat.
             wanted_hz = int(device.get("lcd_spi_mhz", display.speed_hz / 1e6) * 1_000_000)
@@ -492,13 +507,17 @@ def main() -> int:
                 threading.Thread(target=heartbeat.send_once, daemon=True).start()  # adminvyn ser ändringen direkt
         if display is not None and not show_camera and shown != screen_key:
             try:
-                img = timeout_screen(page, guard.fed_today, guard.limit) if mode == "timeout" else access_screen(mode)
+                if mode == "nyar":
+                    img = newyear_frame
+                else:
+                    img = timeout_screen(page, guard.fed_today, guard.limit) if mode == "timeout" else access_screen(mode)
             except Exception as e:
                 # En skärmbild som inte går att rita får aldrig stoppa slingan: kameran, videoströmmen och
                 # luckans rörelsemätning går i samma slinga (2026-12-24). ACCESS GRANTED visas i stället.
                 print(f"Skärmen: {screen_key} gick inte att rita: {type(e).__name__}: {e}", flush=True)
                 img = access_screen("granted")
-            show(img, transition=shown is not None)
+            # Ingen glitch mellan två bilder i nyårsanimationen, bara när skärmen byter till eller från den.
+            show(img, transition=shown is not None and not (mode == "nyar" and str(shown).startswith("nyar:")))
             shown = screen_key
         if display is not None and shown == "waiting" and now >= scan_next:
             # Skanner-linjen: bara linjens ruta, några kB, så att kameran i samma slinga inte väntar.

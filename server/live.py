@@ -173,7 +173,7 @@ DEVICE_KEYS = ("recog_method", "recog_model", "recog_squirrel_min_pct", "blur_pe
 
 SERVOS = ("doser", "lucka")
 TEST_S = 3                      # så länge servona rör sig vid ett test från statussidan
-FLASH_SCREENS = ("granted", "denied", "timeout")   # timeout: de tre timeoutsidorna (2026-12-23)
+FLASH_SCREENS = ("granted", "denied", "timeout", "nyar")   # timeout: nötstoppets sidor (2026-12-23), nyar: provet av nyårsskärmen (2026-12-31)
 FLASH_S = (2, 30)               # så länge ACCESS-bilden får visas, i sekunder
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 MAX_ADMIN_VIEWERS = 3       # adminvyns kamerabild räknas för sig och fungerar även när livebilden är av
