@@ -1751,6 +1751,7 @@
     }
     status(); setInterval(status, 15000);
     headerOnly();
+    contactForm();
     try {
       const today = await getJSON("/api/today");
       $("d-visits").textContent = num(today.totals.visits);
@@ -1758,6 +1759,30 @@
       $("d-since").textContent = today.totals.since ? fDateY.format(new Date(today.totals.since * 1000)) : "–";
       habits(today.habits);
     } catch (e) { /* lämna strecken */ }
+  }
+
+  // Kontaktformuläret längst ner (2026-12-31). Meddelandet sparas och visas i adminvyn (server/kontakt.py).
+  // ms: hur länge formuläret varit öppet. Robotar som skickar direkt stoppas på servern.
+  function contactForm() {
+    const form = $("contactform");
+    if (!form) return;
+    const opened = Date.now(), btn = $("cf-btn"), state = $("cf-state");
+    const say = (text, cls) => { state.textContent = text; state.className = "cfstate" + (cls ? " " + cls : ""); };
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const text = $("cf-text").value.trim();
+      if (text.length < 3) { say(L.c_empty, "bad"); $("cf-text").focus(); return; }
+      btn.disabled = true; say(L.c_sending);
+      try {
+        const res = await fetch("/api/kontakt", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: $("cf-name").value, reply: $("cf-reply").value, text, webbplats: $("cf-web").value,
+            ms: Date.now() - opened, lang }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { say(data.fel || L.c_err, "bad"); return; }
+        form.reset(); say(L.c_ok, "good");
+      } catch (e) { say(L.c_err, "bad"); }
+      finally { btn.disabled = false; }
+    });
   }
 
   // Lennarts vanor: dagar i rad, vanligaste timmen och ett stapeldiagram per timme (events.habits).

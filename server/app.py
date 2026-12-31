@@ -22,6 +22,9 @@ Adresser:
   GET  /live.mjpg        Livebilden som bildström (startar när besökaren klickar).
   GET  /api/status       Senaste rapporten från Pi:n som JSON.
   POST /api/hello       En sida öppnades: räknas som unik besökare (en gång per dygn, inget sparas).
+  POST /api/kontakt     Kontaktformuläret på Om Lennart: sparas och visas i adminvyn (kontakt.py).
+  GET  /api/admin/kontakt  Meddelandena från kontaktformuläret (kräver inloggning).
+  POST /api/admin/kontakt/<id>  Markera som läst eller oläst ({"read": bool}) eller radera ({"delete": true}).
   POST /api/vote-click  Någon klickade på Rösta på Lennart (räknas, visas i adminvyn).
   POST /api/live/leave?s=  Startsidan stängs: räknas inte längre i Besökare nu.
   GET  /api/live/info    Om livebilden är på, antal tittare med mera.
@@ -70,6 +73,7 @@ import webbplats
 from clips import LABELS, MAX_CLIP_BYTES, MAX_THUMB_BYTES, ClipStore
 from hls import MAX_SEGMENT, HlsRelay
 from events import CAM2_DRIFT_FIX, EventStore
+from kontakt import ContactStore
 import efterhand
 import omklassa
 import affischer
@@ -181,6 +185,7 @@ _fixed = clips.fix_cam2_drift(*CAM2_DRIFT_FIX)
 if _fixed:
     print(f"Klippen: kamera 2 flyttad {CAM2_DRIFT_FIX[2]:g} s i {_fixed} klipp (klockslagen hade glidit)", flush=True)
 events = EventStore(DATA_DIR)
+contacts = ContactStore(DATA_DIR)     # kontaktformuläret på Om Lennart (kontakt.py)
 _cam2_motion_sent = 0.0       # när rörelse i kamera 2 senast skickades till stationen
 event_videos = EventVideos(events, hls, cam2)     # ett klipp från varje kamera till varje händelse
 # Besök 0243 var en katt, inte Lennart: görs om till nekat en gång (omklassa.py, Marcus 2026-12-15).
@@ -207,6 +212,7 @@ EVENT_WRONG = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/wrong$")
 EVENT_FEATURED = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/featured$")
 VIEW_COOKIE = "lss_vy"     # "besokare" när admin ser sidan som en besökare (lss.js)
 EVENT_HIDDEN = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/hidden$")
+CONTACT_ONE = re.compile(r"^/api/admin/kontakt/([0-9a-f]{16})$")
 EVENT_TITLE = re.compile(r"^/api/admin/events/([0-9a-f]{8,32})/title$")
 # Sökrobotar, förhandsvisningar och automatiska webbläsare räknas inte som besökare.
 BOT_UA = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|python|curl|wget", re.I)
@@ -447,6 +453,11 @@ class Handler(BaseHTTPRequestHandler):
                 found = events.page(before, limit + 1, kind if kind in ("granted", "denied") else None, admin=as_admin)
             self._send(200, json.dumps({"events": found[:limit], "more": len(found) > limit}, ensure_ascii=False).encode(),
                        "application/json; charset=utf-8", "private, no-store" if as_admin else "public, max-age=10")
+        elif path == "/api/admin/kontakt":
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            self._json(200, contacts.listing())
         elif path == "/api/admin/wrong":
             if not self._admin_ok():
                 self._json(401, {"fel": "Inte inloggad"})
@@ -821,6 +832,32 @@ class Handler(BaseHTTPRequestHandler):
             if not BOT_UA.search(ua):      # Marcus räknas också, även inloggad (2026-12-02)
                 stats.visitor(self._client_ip(), ua)
             self._send(204, b"", "text/plain; charset=utf-8")
+        elif path == "/api/kontakt":
+            # Kontaktformuläret på Om Lennart (2026-12-31). Bara från lennart.cam, se kontakt.py för skydden.
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(16_384)
+            if data is None:
+                return
+            code, fel = contacts.add(data, self._client_ip(), data.get("lang") if isinstance(data.get("lang"), str) else "sv")
+            self._json(code, {"ok": True} if code == 200 else {"fel": fel})
+        elif CONTACT_ONE.match(path):
+            if not self._admin_ok():
+                self._json(401, {"fel": "Inte inloggad"})
+                return
+            if not self._same_origin():
+                self._json(403, {"fel": "Fel ursprung"})
+                return
+            data = self._read_json(1024)
+            if data is None:
+                return
+            mid = CONTACT_ONE.match(path).group(1)
+            done = contacts.delete(mid) if data.get("delete") is True else contacts.set_read(mid, bool(data.get("read")))
+            if not done:
+                self._json(404, {"fel": "Meddelandet finns inte"})
+                return
+            self._json(200, {"ok": True, "unread": contacts.listing()["unread"]})
         elif path == "/api/vote-click":
             # Klick på Rösta på Lennart (navigator.sendBeacon från startsidan). Visas i adminvyn.
             stats.vote_click(self._client_ip(), self.headers.get("User-Agent", ""))

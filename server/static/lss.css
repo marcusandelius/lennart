@@ -434,6 +434,21 @@ button { font:inherit; color:inherit; }
 .dossier section h2 { margin:0 0 .6rem; font-family:var(--mono); font-size:1.05rem; color:var(--green); letter-spacing:.04em; }
 .dossier p { margin:0 0 .6rem; }
 .dossier p:last-child { margin-bottom:0; }
+/* Kontaktformuläret längst ner på Om Lennart (2026-12-31) */
+.contactform { display:grid; gap:.8rem; margin-top:.4rem; }
+@media (min-width:700px) { .contactform { grid-template-columns:repeat(2, minmax(0, 1fr)); } .contactform .cffull { grid-column:1 / -1; } }
+.cfrow { display:flex; flex-direction:column; gap:.3rem; }
+.cfrow label { font-family:var(--mono); font-size:.8rem; font-weight:700; letter-spacing:.04em; color:var(--bright); }
+.cfrow label small { font-weight:400; color:var(--dim); }
+.cfrow input, .cfrow textarea { width:100%; padding:.6rem .7rem; background:var(--deep); color:var(--text); border:1px solid var(--line-2);
+  border-radius:6px; font:inherit; resize:vertical; }
+.cfrow input:focus, .cfrow textarea:focus { outline:none; border-color:var(--green); }
+.cfhp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+.cfsend { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem 1rem; }
+.cfstate { font-family:var(--mono); font-size:.85rem; }
+.cfstate.good { color:var(--green); }
+.cfstate.bad { color:var(--red-text); }
+.dossier p.cfnote { margin:0; font-size:.8rem; color:var(--dim); }
 .subject { display:grid; gap:1rem; grid-template-columns:1fr; align-items:start; }
 @media (min-width:600px) { .subject { grid-template-columns:200px 1fr; } }
 .subject img { width:100%; max-width:220px; height:auto; border-radius:8px; background:var(--paper); padding:.5rem; }

@@ -23,6 +23,18 @@
   .card > .lead { color:var(--ink-2); margin:0 0 1rem; }
   .card h3 { font-size:1.02rem; font-weight:800; margin:0 0 .3rem; }
   .hint { color:var(--ink-2); font-size:.92rem; margin:.3rem 0 0; }
+  /* Meddelanden från kontaktformuläret (2026-12-31) */
+  .msgbadge { min-width:1.25rem; height:1.25rem; padding:0 .35rem; border-radius:999px; background:var(--denied); color:#fff; font-size:.72rem; font-weight:800; display:inline-grid; place-items:center; margin-left:.35rem; }
+  .msgbadge[hidden] { display:none; }
+  .msgcount { font-size:.85rem; font-weight:700; color:var(--ink-2); }
+  .msglist { list-style:none; margin:0; padding:0; display:grid; gap:.6rem; }
+  .msglist > li.msg { border:1px solid var(--line); border-radius:10px; padding:.75rem .85rem; background:var(--paper); }
+  .msglist > li.msg.unread { border-color:var(--ink); box-shadow:inset 4px 0 0 var(--denied); }
+  .msghead { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .7rem; font-size:.88rem; color:var(--ink-2); }
+  .msghead b { color:var(--ink); font-size:.95rem; }
+  .msgtext { white-space:pre-wrap; overflow-wrap:anywhere; margin:.45rem 0 .6rem; }
+  .msgbtns { display:flex; flex-wrap:wrap; gap:.4rem; }
+  .msgbtns button { padding:.35rem .7rem; font-size:.85rem; }
   .status { display:flex; gap:.6rem; align-items:flex-start; padding:.7rem .85rem; border-radius:10px; background:var(--paper); border:1px solid var(--line); margin:0 0 1rem; }
   .status > .dot { margin-top:.45rem; }
   .status p { margin:0; font-weight:600; }
@@ -297,7 +309,7 @@
   </div>
 </header>
 <nav class="tabs" role="tablist" aria-label="Kontrollrummet">
-  <button role="tab" id="tab-kontrollrum" aria-controls="p-kontrollrum" data-tab="kontrollrum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4"/></svg><span>Kontrollrum</span></button>
+  <button role="tab" id="tab-kontrollrum" aria-controls="p-kontrollrum" data-tab="kontrollrum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4"/></svg><span>Kontrollrum</span><span class="msgbadge" id="msgbadge" hidden title="Olästa meddelanden"></span></button>
   <button role="tab" id="tab-igenkanning" aria-controls="p-igenkanning" data-tab="igenkanning"><span class="dot" data-dot="guard"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><circle cx="12" cy="12" r="3"/></svg><span>Igenkänning</span></button>
   <a href="/admin/klipp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 9l5 3-5 3z"/></svg><span>Klipp</span></a>
   <button role="tab" id="tab-video" aria-controls="p-video" data-tab="video"><span class="dot" data-dot="live"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3z"/><path d="M15 10l6-3v10l-6-3"/></svg><span>Video</span></button>
@@ -426,6 +438,11 @@
         </div>
         <ul class="evlist" id="td-list"><li class="hint">Hämtar loggen …</li></ul>
         <p class="hint"><a href="/logg">Hela loggen på webbplatsen</a></p>
+      </div>
+      <div class="card" id="msgcard">
+        <h2>Meddelanden <span class="msgcount" id="msgcount"></span></h2>
+        <p class="lead">Från kontaktformuläret längst ner på Om Lennart. Bara du ser dem. Radera ett meddelande när du är klar med det, eller om avsändaren ber om det.</p>
+        <ul class="msglist" id="msglist"><li class="hint">Hämtar…</li></ul>
       </div>
       <div class="card" id="statscard">
         <h2>Statistik</h2>
@@ -2092,6 +2109,54 @@
 
   // ---------- i dag: loggen från webbplatsen ----------
   const hhmm = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+  // ---------- meddelanden från kontaktformuläret (2026-12-31, server/kontakt.py) ----------
+  const msgTime = t => new Date(t * 1000).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  function showUnread(n) {
+    $("msgbadge").textContent = n; $("msgbadge").hidden = !n;
+    $("msgcount").textContent = n ? `· ${n} olästa` : "";
+  }
+  async function loadMessages() {
+    let d;
+    try { const r = await fetch("/api/admin/kontakt", { cache: "no-store" }); if (!r.ok) return; d = await r.json(); }
+    catch (e) { return; }
+    showUnread(d.unread);
+    const list = $("msglist"); list.replaceChildren();
+    if (!d.messages.length) { const li = document.createElement("li"); li.className = "hint"; li.textContent = "Inga meddelanden än."; list.append(li); return; }
+    for (const m of d.messages) {
+      const li = document.createElement("li"); li.className = "msg" + (m.read ? "" : " unread");
+      const head = document.createElement("div"); head.className = "msghead";
+      const who = document.createElement("b"); who.textContent = m.name || "Utan namn";
+      const when = document.createElement("span"); when.textContent = msgTime(m.t) + (m.lang === "en" ? " · engelska" : "");
+      head.append(who, when);
+      if (m.reply) {
+        const rep = document.createElement("span");
+        // Ser kontaktuppgiften ut som en e-postadress blir den en länk som öppnar ett svar.
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.reply)) {
+          const a = document.createElement("a"); a.href = `mailto:${m.reply}?subject=${encodeURIComponent("Svar från Lennart.cam")}`; a.textContent = m.reply; rep.append(a);
+        } else rep.textContent = m.reply;
+        head.append(rep);
+      }
+      const text = document.createElement("p"); text.className = "msgtext"; text.textContent = m.text;
+      const btns = document.createElement("div"); btns.className = "msgbtns";
+      const read = document.createElement("button"); read.type = "button"; read.className = "secondary";
+      read.textContent = m.read ? "Markera som oläst" : "Markera som läst";
+      read.addEventListener("click", async () => {
+        const { ok } = await post(`/api/admin/kontakt/${m.id}`, { read: !m.read });
+        if (ok) loadMessages(); else toast("Kunde inte ändra meddelandet.", "no");
+      });
+      const del = document.createElement("button"); del.type = "button"; del.className = "secondary"; del.textContent = "Radera";
+      del.addEventListener("click", async () => {
+        if (!confirm("Radera meddelandet för gott? Det går inte att ångra.")) return;
+        const { ok } = await post(`/api/admin/kontakt/${m.id}`, { delete: true });
+        if (ok) { toast("Meddelandet är raderat."); loadMessages(); } else toast("Kunde inte radera meddelandet.", "no");
+      });
+      btns.append(read, del);
+      li.append(head, text, btns); list.append(li);
+    }
+  }
+  loadMessages();
+  setInterval(() => { if (!document.hidden) loadMessages(); }, 60000);
+
   async function loadToday() {
     if (currentTab !== "kontrollrum" || document.hidden) return;
     try {

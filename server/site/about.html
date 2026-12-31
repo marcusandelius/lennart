@@ -88,6 +88,33 @@
       <p>{{t:d_privacy_text}}</p>
     </section>
 
+    <!-- Kontaktformuläret (2026-12-31): meddelandena sparas och visas i adminvyn, inget mejl skickas (kontakt.py). -->
+    <section class="panel wide" id="kontakt" aria-labelledby="dContact">
+      <h2 id="dContact">{{t:d_contact}}</h2>
+      <p>{{t:d_contact_text}}</p>
+      <form class="contactform" id="contactform" novalidate>
+        <div class="cfrow">
+          <label for="cf-name">{{t:c_name}} <small>{{t:c_optional}}</small></label>
+          <input type="text" id="cf-name" name="name" maxlength="80" autocomplete="name">
+        </div>
+        <div class="cfrow">
+          <label for="cf-reply">{{t:c_reply}} <small>{{t:c_optional}}</small></label>
+          <input type="text" id="cf-reply" name="reply" maxlength="160" autocomplete="email" placeholder="{{t:c_reply_ph}}">
+        </div>
+        <div class="cfrow cffull">
+          <label for="cf-text">{{t:c_text}}</label>
+          <textarea id="cf-text" name="text" rows="5" maxlength="3000" required></textarea>
+        </div>
+        <!-- Lämnas tomt av människor. Robotar som fyller i alla fält stoppas (kontakt.py). -->
+        <div class="cfhp" aria-hidden="true"><label for="cf-web">Webbplats</label><input type="text" id="cf-web" name="webbplats" tabindex="-1" autocomplete="off"></div>
+        <div class="cfsend cffull">
+          <button type="submit" class="btn primary" id="cf-btn">{{t:c_send}}</button>
+          <span class="cfstate" id="cf-state" role="status" aria-live="polite"></span>
+        </div>
+        <p class="cfnote cffull">{{t:c_note}}</p>
+      </form>
+    </section>
+
   </div>
 </div>
 <script src="/static/house3d.js?v={{v:server_version}}"></script>
