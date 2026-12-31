@@ -108,6 +108,7 @@ ALLOWED_FIELDS = {
     "fps": (int, float),
     "message": str,
     "throttled": str,
+    "clock": (int, float),
     "camera_rotation": int,
     "display_mode": str,
     "display_info": str,
@@ -126,7 +127,7 @@ ALLOWED_FIELDS = {
 }
 LONG_FIELDS = ("message", "servo_info", "guard_info", "recording_info", "display_info", "demo_info", "runner_info", "stream_info")
 # Visas bara i adminvyn. Wifinätets namn kan avslöja var stationen står.
-PRIVATE_FIELDS = ("wifi", "runner", "runner_info", "throttled")   # strypningen bara i adminvyn (2026-12-02)
+PRIVATE_FIELDS = ("wifi", "runner", "runner_info", "throttled", "clock")   # strypningen bara i adminvyn (2026-12-02)
 
 HERE = Path(__file__).parent
 PAGES = {name: (HERE / f"{name}.html").read_text(encoding="utf-8") for name in ("demo", "admin", "login", "clips", "kamera2", "tv")}
@@ -242,12 +243,16 @@ def status_payload(public: bool = False) -> dict:
                 "server_version": SERVER_VERSION, "heartbeats": 0}
     ago = now - latest["received_at"]
     report = latest["report"]
+    # Hur mycket stationens klocka skiljer sig från serverns, med nätets fördröjning (oftast under en sekund).
+    clock = report.get("clock")
+    clock_offset = round(clock - latest["received_at"], 2) if isinstance(clock, (int, float)) else None
     if public:
         report = {k: v for k, v in report.items() if k not in PRIVATE_FIELDS}
     return {
         "online": ago < STALE_AFTER_S,
         "seen_ago_s": round(ago),
         "report": report,
+        **({} if public else {"clock_offset_s": clock_offset, "now": round(now, 3)}),
         "server_version": SERVER_VERSION,
         "heartbeats": count,
     }

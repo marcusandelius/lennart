@@ -23,6 +23,16 @@
   .card > .lead { color:var(--ink-2); margin:0 0 1rem; }
   .card h3 { font-size:1.02rem; font-weight:800; margin:0 0 .3rem; }
   .hint { color:var(--ink-2); font-size:.92rem; margin:.3rem 0 0; }
+  /* Stationens klocka överst i Kontrollrum (2026-12-31) */
+  .clockbar { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem 1rem; padding:.7rem 1rem; margin-bottom:1rem;
+    border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+  .clocklabel { font-size:.85rem; font-weight:700; color:var(--ink-2); text-transform:uppercase; letter-spacing:.06em; }
+  .clocktime { font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size:1.9rem; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+  .clockstate { font-size:.9rem; color:var(--ink-2); }
+  .clockbar.ok .clockstate { color:var(--granted); }
+  .clockbar.bad { border-color:var(--denied); }
+  .clockbar.bad .clockstate, .clockbar.bad .clocktime { color:var(--denied); }
+  .clockbar.off .clocktime { color:var(--ink-2); }
   /* Meddelanden från kontaktformuläret (2026-12-31) */
   .msgbadge { min-width:1.25rem; height:1.25rem; padding:0 .35rem; border-radius:999px; background:var(--denied); color:#fff; font-size:.72rem; font-weight:800; display:inline-grid; place-items:center; margin-left:.35rem; }
   .msgbadge[hidden] { display:none; }
@@ -323,6 +333,12 @@
 
     <!-- ===================== Kontrollrum: det som används varje dag ===================== -->
     <section role="tabpanel" id="p-kontrollrum" aria-labelledby="tab-kontrollrum" hidden>
+      <!-- Stationens klocka (2026-12-31): nyårsskärmen, besökens tider och klippen bygger på den. -->
+      <div class="clockbar" id="clockbar">
+        <span class="clocklabel">Stationens klocka</span>
+        <b class="clocktime" id="clocktime">––:––:––</b>
+        <span class="clockstate" id="clockstate">Väntar på stationen…</span>
+      </div>
       <div class="problems" id="problems" aria-live="polite"></div>
       <div class="card">
         <h2>Styr stationen</h2>
@@ -2111,6 +2127,33 @@
 
   // ---------- i dag: loggen från webbplatsen ----------
   const hhmm = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+  // ---------- stationens klocka (2026-12-31) ----------
+  // Klockan räknas här i sidan, varje sekund: serverns tid plus hur mycket stationens klocka skilde sig vid senaste
+  // hjärtslaget. Skillnaden innehåller nätets fördröjning, oftast under en sekund. Över 5 s visas en varning.
+  let clockState = null;
+  const CLOCK_WARN_S = 5;
+  function clockTick() {
+    const bar = $("clockbar");
+    if (!bar || !clockState) return;
+    const { offset, server, on } = clockState;
+    if (offset == null) {
+      bar.className = "clockbar off";
+      $("clocktime").textContent = "––:––:––";
+      $("clockstate").textContent = on ? "Stationen skickar inte sin klocka än (äldre version)." : "Stationen hörs inte av.";
+      return;
+    }
+    const t = new Date((Date.now() / 1000 + server + offset) * 1000);
+    $("clocktime").textContent = t.toLocaleTimeString("sv-SE", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const diff = Math.abs(offset);
+    const bad = diff > CLOCK_WARN_S;
+    bar.className = "clockbar " + (!on ? "off" : bad ? "bad" : "ok");
+    const amount = diff < 1 ? "under en sekund" : `${diff.toFixed(1).replace(".", ",")} s`;
+    $("clockstate").textContent = !on ? "Senast kända, stationen hörs inte av."
+      : bad ? `Går ${amount} ${offset > 0 ? "före" : "efter"} servern. Nyårsskärmen och besökens tider blir fel.`
+      : `Stämmer med servern (skillnad ${amount}), svensk tid.`;
+  }
+  setInterval(clockTick, 1000);
+
   // ---------- meddelanden från kontaktformuläret (2026-12-31, server/kontakt.py) ----------
   const msgTime = t => new Date(t * 1000).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   function showUnread(n) {
@@ -2299,6 +2342,8 @@
     $("notpersisted").hidden = s.persisted;
     statsCard(s.stats || {});
     const st = s.status, rep = st.report || {}, on = st.online;
+    clockState = { offset: st.clock_offset_s, server: st.now != null ? st.now - Date.now() / 1000 : 0, on };
+    clockTick();
     const known = v => on ? v : undefined;
     const offline = st.report ? "Stationen hörs inte av." : "Ingen kontakt med stationen än.";
 

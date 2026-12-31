@@ -86,6 +86,9 @@ class Heartbeat:
             "cpu_temp_c": cpu_temp_c(),
             "network": default_interface(),
             "throttled": throttled(),
+            # Pi:ns klocka när rapporten skickas. Servern jämför med sin egen, och Kontrollrum visar
+            # stationens klocka överst (2026-12-31): nyårsskärmen, besökens tider och klippen bygger på den.
+            "clock": round(time.time(), 2),
         }
         data.update(self.status_fn())
         return {k: v for k, v in data.items() if v is not None}
