@@ -182,6 +182,7 @@ STRINGS = {
         "c_note": "Meddelandet sparas på servern för lennart.cam och läses bara av Marcus. Lämna en kontaktuppgift bara om du vill ha svar. IP-adressen sparas inte.",
         "js_c_sending": "Skickar…", "js_c_ok": "Tack! Meddelandet är skickat till Marcus.", "js_c_empty": "Skriv ett meddelande först.",
         "js_c_err": "Det gick inte att skicka. Försök igen om en stund.",
+        "js_ny_before": "Nedräkning till {y} på skärmen i huset", "js_ny_after": "Gott nytt {y} från Lennart!",
         "d_privacy_text": "Människor suddas ut i livevideon, och en bild där en människa syns publiceras aldrig i loggen: händelsen sparas, men bilden spärras. Inga cookies och inga sparade IP-adresser. Unika besökare räknas med en engångskod som slängs varje natt, och klick på Rösta räknas utan att något om dig sparas. Trailern hämtas från YouTube först när du trycker på play. Bilder tas bort på begäran. Meddelanden från kontaktformuläret sparas tills Marcus raderar dem, och raderas på begäran.",
         # Skripten
         "js_waking": "VÄCKER KAMERAN …",
@@ -365,6 +366,7 @@ STRINGS = {
         "c_note": "The message is stored on the lennart.cam server and read only by Marcus. Leave contact details only if you'd like a reply. Your IP address is not stored.",
         "js_c_sending": "Sending…", "js_c_ok": "Thanks! Your message has been sent to Marcus.", "js_c_empty": "Please write a message first.",
         "js_c_err": "The message couldn't be sent. Please try again in a moment.",
+        "js_ny_before": "Countdown to {y} on the screen in the house", "js_ny_after": "Happy {y} from Lennart!",
         "d_privacy_text": "People are blurred in the live video, and a picture showing a person is never published in the log: the event is kept, but the picture is withheld. No cookies and no stored IP addresses. Unique visitors are counted with a one-time code that is discarded every night, and clicks on Vote for Lennart are counted without storing anything about you. The trailer is loaded from YouTube only when you press play. Pictures are removed on request. Messages from the contact form are kept until Marcus deletes them, and are deleted on request.",
         "js_waking": "WAKING THE CAMERA …",
         "js_ai_none": "AI · NOTHING IN VIEW", "js_ai_one": "AI · 1 ANIMAL", "js_ai_many": "AI · {n} ANIMALS",

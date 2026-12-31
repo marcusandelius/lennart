@@ -248,6 +248,188 @@
   // =====================================================================
   // Live
   // =====================================================================
+  // =====================================================================
+  // Nyårsskärmen (2026-12-31), samma som på huset (pi/nyar.py): nedräkning från 23.50 svensk tid, de sista tio
+  // sekunderna en siffra i en ring, sedan fyrverkerier och GOTT NYTT ÅR! till 03.00. Ritas på en canvas i
+  // skärmen på startsidan, i stationens mått 320 × 240. Klockan är den riktiga (serverns tid), inte videons:
+  // stämpeln slår om vid tolvslaget, skärmen i videon några sekunder senare.
+  // ?nyar=prov på startsidan visar de sista 20 sekunderna och fyrverkerierna, för att prova.
+  // =====================================================================
+  const NewYear = (() => {
+    const W = 320, H = 240, BEFORE = 600, AFTER = 3 * 3600;
+    const GOLD = "#FFC454", GOLD_LIGHT = "#FFE8AA", LAVENDER = "#9696C8", TRACK = "#262446";
+    const SANS = '"Lennart Nyår", "DejaVu Sans", Verdana, sans-serif', MONO = '"Lennart Mono", monospace';
+    const T = lang === "en"
+      ? { to: "COUNTDOWN TO", min: "MINUTES LEFT", min1: "MINUTE LEFT", sec: "SECONDS LEFT", om: "HAPPY NEW YEAR IN", a: "HAPPY NEW", b: "YEAR!", bs: 64 }
+      : { to: "NEDRÄKNING TILL", min: "MINUTER KVAR", min1: "MINUT KVAR", sec: "SEKUNDER KVAR", om: "GOTT NYTT OM", a: "GOTT NYTT", b: "ÅR!", bs: 78 };
+    const param = new URLSearchParams(location.search).get("nyar");
+    const test = param === "prov" ? { rel0: -20, t0: performance.now() } : null;
+    // Pseudoslump med fast frö, så att stjärnorna står på samma ställen varje gång
+    const rand = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const r0 = rand(2027);
+    const stars = Array.from({ length: 55 }, () => [Math.floor(r0() * W), Math.floor(r0() * (H - 40)), r0() * 6.28, r0()]);
+
+    // Sekunder från tolvslaget (negativt före) och året som börjar. Nyårsdagen 00.00 i Sverige är 23.00 UTC dagen före.
+    function clock(nowS) {
+      if (test) return { rel: test.rel0 + (performance.now() - test.t0) / 1000, year: new Date().getFullYear() + 1 };
+      const d = new Date(nowS * 1000), y = d.getUTCMonth() === 11 ? d.getUTCFullYear() + 1 : d.getUTCFullYear();
+      return { rel: nowS - (Date.UTC(y, 0, 1) / 1000 - 3600), year: y };
+    }
+    function active(nowS) {
+      const { rel } = clock(nowS);
+      return test ? rel < 30 : rel >= -BEFORE && rel < AFTER;
+    }
+
+    // ---------- ritning ----------
+    function sky(ctx, t) {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, "#040614"); g.addColorStop(1, "#120C2A");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      for (const [x, y, ph, big] of stars) {
+        const v = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 0.8 + ph));
+        ctx.fillStyle = `rgb(${150 * v | 0},${150 * v | 0},${190 * v | 0})`;
+        ctx.fillRect(x, y, 1, 1);
+        if (big > 0.85) { ctx.globalAlpha = 0.45; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.globalAlpha = 1; }
+      }
+    }
+    // Text centrerad på bläckets mitt (inte textrutans), med ett svagt sken bakom
+    function text(ctx, str, font, size, color, cx, cy, glow = 6, spacing = 0) {
+      ctx.font = `bold ${size}px ${font}`;
+      if ("letterSpacing" in ctx) ctx.letterSpacing = `${spacing}px`;
+      const m = ctx.measureText(str);
+      const x = cx - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 + m.actualBoundingBoxLeft;
+      const y = cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      ctx.fillStyle = color;
+      if (glow) { ctx.shadowColor = color; ctx.shadowBlur = glow; }
+      ctx.fillText(str, x, y);
+      ctx.shadowBlur = 0;
+      if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    }
+    function header(ctx, year) {
+      text(ctx, T.to, MONO, 10, LAVENDER, W / 2, 22, 3, 3.2);
+      text(ctx, String(year), MONO, 22, GOLD_LIGHT, W / 2, 46, 5);
+    }
+    function countdown(ctx, left, year) {
+      sky(ctx, BEFORE - left);
+      const whole = Math.ceil(left);
+      if (whole > 60) {
+        header(ctx, year);
+        const m = String(Math.floor(whole / 60)).padStart(2, "0"), s = String(whole % 60).padStart(2, "0");
+        text(ctx, m, SANS, 66, GOLD, W / 2 - 66, 120, 7);
+        text(ctx, ":", SANS, 66, whole % 2 === 0 ? GOLD : "#A57A38", W / 2, 114, whole % 2 === 0 ? 7 : 0);
+        text(ctx, s, SANS, 66, GOLD, W / 2 + 66, 120, 7);
+        text(ctx, whole > 120 ? T.min : T.min1, MONO, 9, LAVENDER, W / 2, 178, 2, 3);
+        const lit = Math.ceil(whole / 60);
+        for (let i = 0; i < 10; i++) {
+          ctx.fillStyle = i < lit ? GOLD : TRACK;
+          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(48 + i * 23, 200, 16, 5, 2) : ctx.rect(48 + i * 23, 200, 16, 5); ctx.fill();
+        }
+      } else if (whole > 10) {
+        header(ctx, year);
+        text(ctx, String(whole), SANS, 96, GOLD, W / 2, 122, 9);
+        text(ctx, T.sec, MONO, 9, LAVENDER, W / 2, 184, 2, 3);
+        const half = 112 * left / 60;
+        ctx.fillStyle = TRACK; ctx.fillRect(W / 2 - 112, 201, 224, 3);
+        ctx.fillStyle = GOLD; ctx.shadowColor = GOLD; ctx.shadowBlur = 4;
+        ctx.fillRect(W / 2 - half, 201, half * 2, 3); ctx.shadowBlur = 0;
+      } else {
+        const n = Math.max(1, whole), since = whole - left, pulse = Math.max(0, 1 - since / 0.35);
+        const cx = W / 2, cy = 132, r = 78 - 3.5;
+        ctx.lineWidth = 7; ctx.lineCap = "round";
+        ctx.strokeStyle = TRACK; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        if (left > 0) {
+          ctx.strokeStyle = GOLD; ctx.shadowColor = GOLD; ctx.shadowBlur = 6 + 6 * pulse;
+          ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / 10); ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+        text(ctx, T.om, MONO, 9, LAVENDER, W / 2, 30, 2, 3);
+        text(ctx, String(n), SANS, (n === 10 ? 70 : 88) * (1 + 0.12 * pulse), GOLD_LIGHT, cx, cy, 8 + 6 * pulse);
+      }
+    }
+    // Fyrverkerier: raketer med svans som smäller i gnistor, som på huset
+    const COLORS = [[255, 90, 80], [255, 196, 84], [110, 190, 255], [200, 120, 255], [95, 224, 143], [255, 255, 255], [255, 140, 200]];
+    let fw = null;
+    function fireworks(ctx, t, dt) {
+      if (!fw || t < fw.t) fw = { r: rand(Math.floor(t) + 7), rockets: [], sparks: [], next: t, t };
+      fw.t = t;
+      const r = fw.r;
+      if (fw.next < t - 2) fw.next = t;
+      while (t >= fw.next) {
+        fw.next += 0.18 + r() * 0.32;
+        fw.rockets.push({ x: 40 + r() * (W - 80), y: H + 2, vx: -14 + r() * 28, vy: -185 + r() * 35, fuse: 0.9 + r() * 0.4,
+                          c: COLORS[Math.floor(r() * COLORS.length)], trail: [] });
+      }
+      for (const k of fw.rockets) {
+        k.trail.unshift([k.x, k.y]); k.trail.length = Math.min(k.trail.length, 6);
+        k.x += k.vx * dt; k.y += k.vy * dt; k.vy += 70 * dt; k.fuse -= dt;
+        if (k.fuse <= 0) {
+          k.dead = true;
+          const n = 40 + Math.floor(r() * 20), ring = r() < 0.3, c2 = COLORS[Math.floor(r() * COLORS.length)];
+          for (let i = 0; i < n; i++) {
+            const a = 2 * Math.PI * i / n + (r() - 0.5) * 0.12, s = ring ? 80 : 40 + r() * 55;
+            fw.sparks.push({ x: k.x, y: k.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1.4 + r() * 0.7, c: i % 3 ? k.c : c2, ph: r() });
+          }
+        }
+      }
+      fw.rockets = fw.rockets.filter(k => !k.dead);
+      const drag = Math.pow(0.965, dt * 15);
+      for (const s of fw.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= drag; s.vy = s.vy * drag + 45 * dt; s.life -= dt; }
+      fw.sparks = fw.sparks.filter(s => s.life > 0);
+
+      sky(ctx, BEFORE + t);
+      ctx.globalCompositeOperation = "lighter";
+      for (const k of fw.rockets) {
+        k.trail.forEach(([x, y], i) => { const v = 1 - i / 6; ctx.fillStyle = `rgba(255,220,160,${v * 0.85})`; ctx.fillRect(x, y, 1, 1); });
+        ctx.fillStyle = "#FFF0D2"; ctx.fillRect(k.x - 1, k.y - 1, 2, 2);
+      }
+      for (const s of fw.sparks) {
+        let f = Math.min(1, s.life / 0.9);
+        if (s.life < 0.6) f *= 0.5 + 0.5 * Math.sin(t * 40 + s.ph * 10);   // gnistrar på slutet
+        const [cr, cg, cb] = s.c;
+        ctx.fillStyle = `rgba(${cr},${cg},${cb},${f * 0.22})`; ctx.fillRect(s.x - 3, s.y - 3, 6, 6);   // skenet
+        ctx.fillStyle = `rgba(${cr},${cg},${cb},${f})`; ctx.fillRect(s.x - 1, s.y - 1, 2, 2);
+      }
+      ctx.globalCompositeOperation = "source-over";
+      if (t < 0.25) { ctx.fillStyle = `rgba(255,250,235,${1 - t / 0.25})`; ctx.fillRect(0, 0, W, H); }   // blixten vid tolvslaget
+      const fade = Math.min(1, Math.max(0, (t - 0.3) / 0.6));
+      if (fade > 0) {
+        ctx.globalAlpha = fade;
+        const sh = 0.5 + 0.5 * Math.sin(t * 4), mix = (a, b) => Math.round(a + (b - a) * sh);
+        const gold = `rgb(${mix(255, 255)},${mix(196, 232)},${mix(84, 170)})`;
+        text(ctx, T.a, SANS, 40, "#FFFFFF", W / 2, 82, 6);
+        text(ctx, T.b, SANS, T.bs, gold, W / 2, 150, 8);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // ---------- start och stopp ----------
+    let raf = 0, canvas = null, last = 0, nowFn = null;
+    function frame(ts) {
+      raf = requestAnimationFrame(frame);
+      if (!canvas || !canvas.isConnected) { stop(); return; }
+      if (ts - last < 33) return;                       // cirka 30 bilder i sekunden räcker
+      const dt = last ? Math.min(0.1, (ts - last) / 1000) : 1 / 30;
+      last = ts;
+      const box = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      const pw = Math.round(box.width * dpr), ph = Math.round(box.height * dpr);
+      if (!pw || !ph) return;
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(pw / W, 0, 0, ph / H, 0, 0);
+      const { rel, year } = clock(nowFn());
+      if (rel < 0) countdown(ctx, -rel, year); else fireworks(ctx, rel, dt);
+    }
+    function start(el, now) { canvas = el; nowFn = now; last = 0; fw = null; if (!raf) raf = requestAnimationFrame(frame); }
+    function stop() { cancelAnimationFrame(raf); raf = 0; canvas = null; }
+    function sub(nowS) {
+      const { rel, year } = clock(nowS);
+      return rel < 0 ? fmt(L.ny_before, { y: year }) : fmt(L.ny_after, { y: year });
+    }
+    if (document.fonts && document.fonts.load) document.fonts.load('bold 20px "Lennart Nyår"').catch(() => {});
+    return { active, start, stop, sub };
+  })();
+
   function livePage() {
     const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
     let live = { enabled: false }, liveAt = 0, stationOnline = false, watching = false, startedAt = 0;
@@ -866,6 +1048,11 @@
         key = `${e.kind}:${e.id}`; cls = e.kind;
         big = `<span>ACCESS</span><span>${e.kind === "granted" ? "GRANTED" : "DENIED"}</span>`;
         sub = `${clock(e.t)} · ${eventText(e)}`;
+      } else if (NewYear.active(now)) {
+        // Nyårsnatten 23.50–03.00: nedräkningen och fyrverkerierna, som på huset (NewYear ovan, pi/nyar.py)
+        key = "nyar"; cls = "nyar";
+        big = '<canvas class="nycanvas" aria-hidden="true"></canvas>';
+        sub = NewYear.sub(now);
       } else if (!stationOnline && liveAt) {
         // Stationen hörs inte av: skärmen på huset är avstängd på riktigt
         key = "off"; cls = "waiting off";
@@ -884,6 +1071,8 @@
         stampKey = key;
         stamp.className = `stamp ${cls}`;
         $("stampbig").innerHTML = big;
+        if (key === "nyar") NewYear.start(stamp.querySelector(".nycanvas"), () => Date.now() / 1000 + clockOffset);
+        else NewYear.stop();
         if (glitch) { stamp.classList.remove("glitch"); void stamp.offsetWidth; stamp.classList.add("glitch"); }
       }
       if ($("stampsub").textContent !== sub) $("stampsub").textContent = sub;

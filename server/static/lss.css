@@ -9,6 +9,9 @@
   src:url(/static/fonts/liberation-mono-regular-latin.woff2) format("woff2"); }
 @font-face { font-family:"Bricolage Grotesque"; font-weight:400 800; font-display:swap;
   src:url(/static/fonts/bricolage-grotesque-latin.woff2) format("woff2"); }
+/* Bara siffrorna och GOTT NYTT ÅR till nyårsskärmen (2026-12-31), samma typsnitt som på huset (pi/nyar.py) */
+@font-face { font-family:"Lennart Nyår"; font-weight:700; font-display:swap;
+  src:url(/static/fonts/dejavu-sans-bold-nyar.woff2) format("woff2"); }
 @font-face { font-family:"Special Elite"; font-weight:400; font-display:swap;
   src:url(/static/fonts/special-elite-latin.woff2) format("woff2"); }
 
@@ -239,6 +242,9 @@ button { font:inherit; color:inherit; }
 .stamp.timeout .big span.dots { top:auto; bottom:6.5%; transform:none; display:flex; justify-content:center; gap:2.5cqw; text-shadow:none; }
 .stamp.timeout .big span.dots i { width:1.9cqw; height:1.9cqw; border-radius:50%; background:#6B5020; }
 .stamp.timeout .big span.dots i.on { background:#FFC35C; }
+/* Nyårsskärmen: canvasen fyller skärmytan innanför ramen (lss.js, NewYear) */
+.stamp.nyar { background:#040614; }
+.stamp.nyar .big .nycanvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
 .stamp.off { background:#0b0f0c; } .stamp.off .big { color:#5d7566; } .stamp.off .big span { text-shadow:none; }
 .screenbox .sub { margin:0; font-family:var(--mono); font-size:.86rem; color:var(--text); }
 /* Glitchen liknar stationens (pi/glitch.py): förskjutna band, rött och blått som glider isär och
