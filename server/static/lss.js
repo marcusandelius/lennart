@@ -263,7 +263,15 @@
       ? { to: "COUNTDOWN TO", min: "MINUTES LEFT", min1: "MINUTE LEFT", om: "HAPPY NEW YEAR IN", a: "HAPPY NEW", b: "YEAR!", bs: 64 }
       : { to: "NEDRÄKNING TILL", min: "MINUTER KVAR", min1: "MINUT KVAR", om: "GOTT NYTT OM", a: "GOTT NYTT", b: "ÅR!", bs: 78 };
     const param = new URLSearchParams(location.search).get("nyar");
-    const test = param === "prov" ? { rel0: -20, t0: performance.now() } : null;
+    // Provet: ?nyar=prov, eller när någon trycker på NYÅR (PROV) i adminvyn (remote nedan). Huset börjar 20 s
+    // före ett låtsat tolvslag och visar provet i seconds sekunder.
+    let test = param === "prov" ? { rel0: -20, t0: performance.now(), end: 30 } : null;
+    function remote(info) {
+      if (info && info.at !== (test && test.at)) {
+        test = { rel0: -20 + info.ago, t0: performance.now(), end: -20 + info.seconds, at: info.at };
+        fw = null;
+      }
+    }
     // Pseudoslump med fast frö, så att stjärnorna står på samma ställen varje gång
     const rand = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
       t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -278,7 +286,8 @@
     }
     function active(nowS) {
       const { rel } = clock(nowS);
-      return test ? rel < 30 : rel >= -BEFORE && rel < AFTER;
+      if (test && rel >= test.end && test.at) test = null;   // provet från adminvyn är slut
+      return test ? rel < test.end : rel >= -BEFORE && rel < AFTER;
     }
 
     // ---------- ritning ----------
@@ -429,7 +438,7 @@
       return rel < 0 ? fmt(L.ny_before, { y: year }) : fmt(L.ny_after, { y: year });
     }
     if (document.fonts && document.fonts.load) document.fonts.load('bold 20px "Lennart Nyår"').catch(() => {});
-    return { active, start, stop, sub };
+    return { active, start, stop, sub, remote };
   })();
 
   function livePage() {
@@ -931,6 +940,7 @@
       try {
         const [info, st] = await Promise.all([getJSON(`/api/live/info?s=${sid}${document.hidden ? "&h=1" : ""}&t=${Date.now()}`), getJSON("/api/status")]);
         live = info; liveAt = Date.now(); stationOnline = st.online; seenAgo = st.seen_ago_s;
+        NewYear.remote(info.nyar_test);
         if (watching && !live.enabled) stopPause();
         else if (watching && !stationOnline) stopPause();
         else if (watching && mode === "mjpeg" && live.hls && live.hls.available && !hlsBroken) { watching = false; stopMedia(); startLive(); }
@@ -960,6 +970,7 @@
       try {
         const r = await getJSON(`/api/live/sightings?since=${lastLook}`);
         clockOffset = r.now - Date.now() / 1000;
+        NewYear.remote(r.nyar_test);
         for (const lk of r.looks) {
           looks.push(lk); lastLook = Math.max(lastLook, lk.t);
         }

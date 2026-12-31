@@ -548,6 +548,9 @@ class LiveRelay:
         self.frame_time = 0.0
         self.commands: list[dict] = []   # väntar på att Pi:n ska hämta dem
         self.next_command_id = 1
+        # Provet av nyårsskärmen (2026-12-31): när Pi:n hämtade kommandot och hur länge det visas, så att skärmen på
+        # startsidan kan visa samma sak som huset samtidigt.
+        self.nyar_test: tuple[float, int] | None = None
 
     @property
     def wanted(self) -> bool:
@@ -592,6 +595,9 @@ class LiveRelay:
             now = time.time()
             fresh = [c for c in self.commands if now - c["created"] <= COMMAND_MAX_AGE_S]
             self.commands = []
+            for c in fresh:
+                if c.get("action") == "display_flash" and c.get("screen") == "nyar":
+                    self.nyar_test = (now, c.get("seconds", 4))
             return [{k: v for k, v in c.items() if k != "created"} for c in fresh]
 
     def wait_for_device(self, known_version: int, timeout: float) -> None:
@@ -646,4 +652,13 @@ class LiveRelay:
             "fps": self.settings.values["fps"],
             "idle_s": self.settings.values["live_idle_s"],
             "last_frame_age_s": round(age) if age is not None else None,
+            "nyar_test": self.nyar_test_info(),
         }
+
+    def nyar_test_info(self) -> dict | None:
+        """Pågående prov av nyårsskärmen: at är när Pi:n fick kommandot, ago sekunder sedan dess."""
+        if not self.nyar_test:
+            return None
+        at, seconds = self.nyar_test
+        ago = time.time() - at
+        return {"at": round(at, 3), "ago": round(ago, 3), "seconds": seconds} if ago < seconds else None
