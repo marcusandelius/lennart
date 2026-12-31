@@ -249,14 +249,14 @@
   // Live
   // =====================================================================
   // =====================================================================
-  // Nyårsskärmen (2026-12-31), samma som på huset (pi/nyar.py): nedräkning från 23.50 svensk tid, sista minuten
+  // Nyårsskärmen (2026-12-31), samma som på huset (pi/nyar.py): nedräkning från 23.00 svensk tid, sista minuten
   // sekunderna i en ring, sedan fyrverkerier och GOTT NYTT ÅR! till 03.00. Ritas på en canvas i
   // skärmen på startsidan, i stationens mått 320 × 240. Klockan är den riktiga (serverns tid), inte videons:
   // stämpeln slår om vid tolvslaget, skärmen i videon några sekunder senare.
   // ?nyar=prov på startsidan visar de sista 20 sekunderna och fyrverkerierna, för att prova.
   // =====================================================================
   const NewYear = (() => {
-    const W = 320, H = 240, BEFORE = 600, AFTER = 3 * 3600;
+    const W = 320, H = 240, BEFORE = 3600, AFTER = 3 * 3600;   // en timme före (Marcus 2026-12-31)
     const GOLD = "#FFC454", GOLD_LIGHT = "#FFE8AA", LAVENDER = "#9696C8", TRACK = "#262446";
     const SANS = '"Lennart Nyår", "DejaVu Sans", Verdana, sans-serif', MONO = '"Lennart Mono", monospace';
     const T = lang === "en"
@@ -337,7 +337,7 @@
         text(ctx, ":", SANS, 66, whole % 2 === 0 ? GOLD : "#A57A38", W / 2, 120, whole % 2 === 0 ? 7 : 0);
         text(ctx, s, SANS, 66, GOLD, W / 2 + 66, 120, 7);
         text(ctx, whole > 120 ? T.min : T.min1, MONO, 9, LAVENDER, W / 2, 178, 2, 3);
-        const lit = Math.ceil(whole / 60);
+        const lit = Math.ceil(whole / (BEFORE / 10));   // tio streck, 6 minuter vardera
         for (let i = 0; i < 10; i++) {
           ctx.fillStyle = i < lit ? GOLD : TRACK;
           ctx.beginPath(); ctx.roundRect ? ctx.roundRect(48 + i * 23, 200, 16, 5, 2) : ctx.rect(48 + i * 23, 200, 16, 5); ctx.fill();
@@ -1062,7 +1062,7 @@
         big = `<span>ACCESS</span><span>${e.kind === "granted" ? "GRANTED" : "DENIED"}</span>`;
         sub = `${clock(e.t)} · ${eventText(e)}`;
       } else if (NewYear.active(now)) {
-        // Nyårsnatten 23.50–03.00: nedräkningen och fyrverkerierna, som på huset (NewYear ovan, pi/nyar.py)
+        // Nyårsnatten 23.00–03.00: nedräkningen och fyrverkerierna, som på huset (NewYear ovan, pi/nyar.py)
         key = "nyar"; cls = "nyar";
         big = '<canvas class="nycanvas" aria-hidden="true"></canvas>';
         sub = NewYear.sub(now);

@@ -1,6 +1,6 @@
 """Nyårsskärmen på huset (Marcus 2026-12-31).
 
-Från 23.50 på nyårsafton visar skärmen en nedräkning i stället för VÄNTAR PÅ BESÖKARE…: minuter och sekunder,
+Från 23.00 på nyårsafton visar skärmen en nedräkning i stället för VÄNTAR PÅ BESÖKARE…: minuter och sekunder,
 och under sista minuten sekunderna i en ring som töms. Vid tolvslaget
 blir det fyrverkerier och GOTT NYTT ÅR! fram till 03.00. ACCESS-bilderna går före som vanligt när Lennart eller
 någon annan kommer. Tiden är svensk tid (Europe/Stockholm), oavsett vilken tidszon Pi:n är inställd på.
@@ -27,7 +27,7 @@ try:
 except Exception:
     # Utan tidszonsfiler: svensk vintertid (UTC+1), som gäller på nyårsnatten. Programmet får aldrig stoppa här.
     TZ = timezone(timedelta(hours=1))
-BEFORE_S = 600                 # nedräkningen börjar tio minuter före tolvslaget
+BEFORE_S = 3600                # nedräkningen börjar en timme före tolvslaget (Marcus 2026-12-31, förut tio minuter)
 AFTER_S = 3 * 3600             # GOTT NYTT ÅR! till 03.00
 TEST_LEAD_S = 20               # provet från adminvyn börjar 20 s före ett låtsat tolvslag
 FPS = {"countdown": 1, "ring": 12, "fireworks": 8}
@@ -171,7 +171,7 @@ def screen(left, year):
         items.append((_spaced("MINUTER KVAR" if whole > 120 else "MINUT KVAR"), "mono", 9, LAVENDER, (W / 2, 178)))
         im = _light(im, _text_layer(items), 5)
         d = ImageDraw.Draw(im)
-        lit = math.ceil(whole / 60)
+        lit = math.ceil(whole / (BEFORE_S / 10))   # tio streck, ett per sjättedel av timmen (6 minuter)
         for i in range(10):
             x = 48 + i * 23
             d.rounded_rectangle([x, 200, x + 16, 205], radius=2, fill=GOLD if i < lit else TRACK)
