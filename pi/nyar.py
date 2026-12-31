@@ -37,6 +37,7 @@ FONT_DIR = Path(__file__).parent / "fonts"
 GOLD = (255, 196, 84)
 GOLD_LIGHT = (255, 232, 170)
 LAVENDER = (150, 150, 200)
+LAVENDER_LIGHT = (205, 205, 245)   # GOTT NYTT OM, större och ljusare (Marcus 2026-12-31)
 TRACK = (38, 36, 70)
 _fonts = {}
 
@@ -184,7 +185,7 @@ def screen(left, year):
         size = (66 if n >= 10 else 88) * (1 + 0.12 * pulse)
         im = _ring(im, left / 60, pulse)
         items.append((str(n), "sans", size, GOLD_LIGHT if final else GOLD, (W / 2, 132)))
-        items.append((_spaced("GOTT NYTT OM"), "mono", 9, LAVENDER, (W / 2, 30)))
+        items.append((_spaced("GOTT NYTT OM"), "mono", 15, LAVENDER_LIGHT, (W / 2, 27)))
         im = _light(im, _text_layer(items), 6, 0.5 + 0.25 * pulse)
     return im
 

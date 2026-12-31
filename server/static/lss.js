@@ -345,7 +345,7 @@
           ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / 60); ctx.stroke();
           ctx.shadowBlur = 0;
         }
-        text(ctx, T.om, MONO, 9, LAVENDER, W / 2, 30, 2, 3);
+        text(ctx, T.om, MONO, 15, "#CDCDF5", W / 2, 27, 4, 4);   // större och ljusare (Marcus 2026-12-31)
         text(ctx, String(n), SANS, (n >= 10 ? 66 : 88) * (1 + 0.12 * pulse), final ? GOLD_LIGHT : GOLD, cx, cy, 8 + 6 * pulse);
       }
     }
